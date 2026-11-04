@@ -119,3 +119,48 @@ where the IRT's middle doors are. `GapFillers.clearance(...)` is public for the 
   Verified at Sea Cliff with a real train (21 fillers linked "Sea Cliff · L", reach 4..24 px, plates out
   under the open doors along the curve; screenshots 20:29), then restored from a snapshot.
 - Not done: rolling-stock-specific half widths, South Ferry's "first five cars only".
+
+## BUILT (2026-10-29): curved edges by hand, concrete joint lines, materials, packed shapes
+
+Thomas's answers: memory `curved-edge-manual-materials` (do not re-ask).
+- **Hand placement** (`mtr/CurvedEdgeItem`, `mtr/CurvedEdgeAuto`): next to a curved edge, curved gap
+  filler or straight `platform_edge`, the new block CONTINUES that edge — the neighbour's line carried on
+  straight ("Go straight") or along a circle fitted (Kåsa least squares) through the corner points of up
+  to 8 blocks of edge behind it ("Keep bending"; one block's 2 px rounding is too coarse to read a bend
+  from). The cut is measured exactly like the Creator (rays from the two track-face corners), so shared
+  corners match. Neighbours with a CLAMPED end (stored 0 or 20) are avoided and kept out of the fit.
+  Boundary cells (all gap / all platform but within 24 px) snap to the nearest shape. Sneak = the item's
+  picked shape; nothing to follow = the picked shape facing where you look. Right-click air =
+  `client/mtr/CurvedEdgeScreen` (left/right end ± 2 px, move both, flush, mirror, bend/straight, base
+  Concrete | material via `MaterialPickerScreen.forCallback`, tactile strip on/off, top-down preview).
+  MTR brush on a placed edge = the same screen for that block (+ turn the track side). C2S
+  `curved_edge_item` / `curved_edge_block` (`mtr/CurvedEdgeNetworking`, edits need ≤12 blocks,
+  canModifyBlocks — spectators can't).
+- **Surface** (`surface` 0..39, enum `mtr/EdgeSurface` with plain-number names): 0..7 concrete (bit0
+  joint north, bit1 joint west, bit2 clean — adopted from concrete floors / straight edges within 4
+  blocks, joints from the world position, also on /setblock and Creator builds); materials from a
+  16-slot curved palette inside `MaterialPalette` (`curvedIndexFor`, saved as `"curved"` in
+  materials.json, sent as a trailing part of the palette packet): 8..11 slots 0..3 with strip, 12..15
+  slots 0..3 without (3.4.24's layout, kept so placed edges keep their look), 16..27 slots 4..15 with
+  strip, 28..39 slots 4..15 without. 4 → 16 slots on 2026-10-29 once Thomas added FerriteCore
+  (players without it pay ~+161 MB for this block; 43,520 states). Concrete grime is a weighted
+  per-block variant via the new `ShapeModel.Geometry.variantWeights`
+  (vanilla's pick from the render random, so Sodium sees it). Drops/pick keep material + strip.
+- **Packed shapes** (`mtr/CurvedCut`): only the cuts that can occur (|b−a| ≤ 9 steps — 45° plus rounding
+  — with body and strip in the block) = 259 per facing, stored as `cut_hi` 0..16 × `cut_lo` 0..15
+  (old: `cut_a`/`cut_b` 21×21). Also used by both curved gap fillers. OLD SAVES CONVERT ON LOAD:
+  `mixin/StateCodecCurvedCutMixin` wraps every state codec's decode and `NbtHelperCurvedCutMixin`
+  covers structures (`CurvedCut.rewriteLegacy`). Verified: 8 old-format placements (edges + both
+  fillers) loaded with identical shapes; impossible ones snap to the nearest.
+- **Material count / why an enum**: Minecraft keeps ~2–4 KB per block state (no FerriteCore);
+  measured extra RAM 16 materials = +161 MB, 4 = +43 MB. Int-only properties also make the per-state
+  table's hash sums collide — 43k states took 14 s to build; one enum property brings it to ~1 s.
+  FerriteCore 6.0.3 on the scratch server: 663 → 264 MB heap after start (−399 MB, all mods' states).
+- Dev: `/rigcurve buildat x1 y z1 A1 x2 z2 A2 sx sz` (Creator without a player), `/rigcurve auto x y z
+  [straight]`, `/rigcurve dump x1 z1 x2 z2 y`, `/rigcurve states`; client `#curved-edge [x y z]`,
+  `#curved-edge-send …`, `#place x y z` (a real right-click on the block below).
+- Verified on a scratch server + client (screenshots 19:53–19:55): Creator curve over a pitch-3 floor
+  carries the joint grid through the edge cells, oak with strip / stone bricks without, both screens;
+  real item right-clicks continue a Creator curve with matching corners; console tests: straight and 45°
+  runs re-placed exactly, curves within one 2 px step with continuous corners. NOT verified: sneak
+  placement, mouse clicks in the screens, the brush opening the editor in game, item icon (plain).

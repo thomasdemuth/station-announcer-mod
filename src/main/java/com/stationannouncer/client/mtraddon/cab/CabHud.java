@@ -121,11 +121,18 @@ public final class CabHud {
 
     private static void tick(MinecraftClient client) {
         AddonClientConfig config = AddonClientConfig.get();
+        // Both keys only mean something on a train; off-train they are drained so a
+        // press never rewrites the HUD layout or nags with "not driving".
+        boolean onTrain = com.stationannouncer.client.mtraddon.DrivingHud.isRidingTrain();
         while (detailKey.wasPressed()) {
-            cycleDetail(config);
+            if (onTrain && snapshot != null) {
+                cycleDetail(config);
+            }
         }
         while (menuKey.wasPressed()) {
-            CabScreen.open(client);
+            if (onTrain) {
+                CabScreen.open(client);
+            }
         }
         CabStartup.tick(client);
         if (!config.hudEnabled || config.isClassicHud() || client.player == null) {
@@ -153,6 +160,12 @@ public final class CabHud {
             }
         }
         return Text.literal("?");
+    }
+
+    /** The latest cab snapshot (null = the cab HUD is not drawing live data). Client thread. */
+    @org.jetbrains.annotations.Nullable
+    public static CabSnapshot current() {
+        return snapshot;
     }
 
     public static Text menuKeyName() {
@@ -388,7 +401,7 @@ public final class CabHud {
 
     /** The guard's bottom-left panel: doors, the two ready lamps, and the speed for reference. */
     private static void guardPanel(Draw d, CabSnapshot s, int screenH, boolean open) {
-        int coreH = 44;
+        int coreH = 56;
         int extraH = open ? 14 : 0;
         int ph = coreH + extraH;
         int x = MARGIN;
@@ -408,13 +421,83 @@ public final class CabHud {
         d.text(tr("gui.station_announcer.cab.driver"), x + 92, cy + 19, driverReady ? TEXT : FAINT);
         String speed = Math.round(s.speedKph) + " km/h";
         d.text(speed, x + 24, cy + 32, DIM);
-        d.text(CrewView.hasDriver() ? tr("gui.station_announcer.cab.driver_aboard") : tr("gui.station_announcer.cab.no_driver"),
-                x + 72, cy + 32, CrewView.hasDriver() ? DIM : FAINT);
+        boolean solo = CrewView.flag2(CrewProtocol.FLAG2_SOLO);
+        d.text(solo ? tr("gui.station_announcer.cab.solo") : CrewView.hasDriver() ? tr("gui.station_announcer.cab.driver_aboard")
+                        : tr("gui.station_announcer.cab.no_driver"),
+                x + 72, cy + 32, solo ? BLUE : CrewView.hasDriver() ? DIM : FAINT);
+        // Conductor row (CONDUCTOR_PLAN.md): window, the two door parts (lit = shut), zebra point.
+        int ry = cy + 44;
+        boolean window = CrewView.flag2(CrewProtocol.FLAG2_WINDOW_DOWN)
+                || com.stationannouncer.client.mtraddon.crew.ConductorClient.windowDown();
+        int lx = x + 6;
+        lx = lamp(d, lx, ry, window ? GREEN : OFF, tr("gui.station_announcer.cab.window"), window);
+        boolean indication = CrewView.flag2(CrewProtocol.FLAG2_INDICATION);
+        if (CrewView.flag2(CrewProtocol.FLAG2_HAS_REAR)) {
+            boolean rear = indication || CrewView.flag2(CrewProtocol.FLAG2_REAR_CLOSED);
+            lx = lamp(d, lx, ry, rear ? GREEN : AMBER, tr("gui.station_announcer.cab.part_rear"), rear);
+        }
+        boolean front = indication || CrewView.flag2(CrewProtocol.FLAG2_FRONT_CLOSED);
+        lx = lamp(d, lx, ry, front ? GREEN : AMBER, tr("gui.station_announcer.cab.part_front"), front);
+        if (CrewView.flag2(CrewProtocol.FLAG2_POINT_NEEDED) || CrewView.flag2(CrewProtocol.FLAG2_POINTED)) {
+            boolean pointed = CrewView.flag2(CrewProtocol.FLAG2_POINTED);
+            lamp(d, lx, ry, pointed ? GREEN : AMBER, tr("gui.station_announcer.cab.zebra"), pointed);
+        }
         if (open) {
             d.text(Text.translatable("gui.station_announcer.cab.buzz_key", CrewView.buzzerKeyName()).getString(),
                     x + 6, y + 4, FAINT);
             d.fill(x + 4, y + extraH - 1, DRIVE_W - 8, 1, EDGE);
         }
+    }
+
+    /** A 5×5 lamp and its label; returns the x for the next one. */
+    private static int lamp(Draw d, int x, int y, int color, String label, boolean lit) {
+        d.fill(x, y + 1, 5, 5, color);
+        d.text(label, x + 8, y, lit ? TEXT : DIM);
+        return x + 8 + d.width(label) + 8;
+    }
+
+    /**
+     * The conductor's next step at a platform (window → zebra board → open → rear part → front
+     * part); null when the usual guard lines (boarding, buzz the driver) apply.
+     */
+    private static String conductorPrompt(CabSnapshot s) {
+        if (!s.atPlatform || s.speedKph > 0.5) {
+            return null;
+        }
+        boolean solo = CrewView.flag2(CrewProtocol.FLAG2_SOLO);
+        if (!solo && !(CrewView.hasDriver() && CrewView.flag(CrewProtocol.FLAG_GUARD_OWNS_DOORS))) {
+            return null;
+        }
+        boolean window = CrewView.flag2(CrewProtocol.FLAG2_WINDOW_DOWN)
+                || com.stationannouncer.client.mtraddon.crew.ConductorClient.windowDown();
+        boolean doorsOpen = CrewView.flag(CrewProtocol.FLAG_DOORS_OPEN);
+        if (!CrewView.flag(CrewProtocol.FLAG_DOORS_THIS_STOP)) {
+            if (!window) {
+                return Text.translatable("gui.station_announcer.cab.event_window", CabCamera.leanKeyName()).getString();
+            }
+            if (CrewView.flag2(CrewProtocol.FLAG2_POINT_NEEDED)) {
+                return tr("gui.station_announcer.cab.event_point");
+            }
+            return Text.translatable("gui.station_announcer.cab.event_open", doorKeyName()).getString();
+        }
+        if (!doorsOpen) {
+            return null;
+        }
+        if (CrewView.flag(CrewProtocol.FLAG_GUARD_WAITS) && !CrewView.flag(CrewProtocol.FLAG_DRIVER_READY) && !solo) {
+            return null;
+        }
+        int boarding = CabPassengers.boardingCount();
+        if (boarding > 0) {
+            return boardingText(boarding);
+        }
+        if (!window) {
+            return Text.translatable("gui.station_announcer.cab.event_window", CabCamera.leanKeyName()).getString();
+        }
+        if (CrewView.flag2(CrewProtocol.FLAG2_HAS_REAR) && !CrewView.flag2(CrewProtocol.FLAG2_REAR_CLOSED)) {
+            return Text.translatable("gui.station_announcer.cab.event_close_rear", doorKeyName()).getString();
+        }
+        return Text.translatable("gui.station_announcer.cab.event_close_front", doorKeyName(),
+                com.stationannouncer.client.mtraddon.crew.ConductorClient.reopenKeyName()).getString();
     }
 
     // ------------------------------------------------------------------- run
@@ -508,7 +591,9 @@ public final class CabHud {
         int[][] icon = Icons.WARN;
         boolean blinkOn = (wallNow / BLINK_MILLIS) % 2 == 0;
         byte vigilance = CrewView.vigilanceState();
-        boolean bothAboard = CrewView.hasDriver() && CrewView.hasGuard();
+        // Solo conductor: the computer drives, so the guard's lines apply without a driver aboard.
+        boolean bothAboard = (CrewView.hasDriver() || CrewView.flag2(CrewProtocol.FLAG2_SOLO)) && CrewView.hasGuard();
+        String conductor = s.guardView && demo == null ? conductorPrompt(s) : null;
         if (demo != null && demoEvent != null) {
             text = demoEvent;
             color = demoEventColor;
@@ -538,6 +623,10 @@ public final class CabHud {
             text = incident == 1 ? Text.translatable(key, doorKeyName()).getString()
                     : incident == 4 ? tr(key) : Text.translatable(key, left).getString();
             color = incident == 4 || incident == 1 ? RED : AMBER;
+        } else if (conductor != null) {
+            text = conductor;
+            color = BLUE;
+            icon = Icons.GUARD;
         } else if (bothAboard && CrewView.flag(CrewProtocol.FLAG_DOORS_THIS_STOP) && !CrewView.flag(CrewProtocol.FLAG_GUARD_READY)) {
             boolean doorsOpen = CrewView.flag(CrewProtocol.FLAG_DOORS_OPEN);
             if (!s.guardView && CrewView.flag(CrewProtocol.FLAG_DRIVER_WAITS)) {

@@ -19,6 +19,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,7 +41,7 @@ import java.util.Objects;
  * Click targets are recorded while drawing, so they always match what is on screen.</p>
  */
 @Environment(EnvType.CLIENT)
-public final class CabSettingsScreen extends Screen {
+public final class CabSettingsScreen extends Screen implements com.stationannouncer.client.gui.EscGuard.Guarded {
     private static final int HIT_SLIDER = -1;
 
     // Toggles (hit id = T_*).
@@ -51,9 +52,11 @@ public final class CabSettingsScreen extends Screen {
     private static final int T_SKIP = 5;
     private static final int T_CREW_PANEL = 6;
     private static final int T_PASSENGERS = 7;
+    private static final int T_CCTV = 40;
     // Segmented rows (arg = cell index).
     private static final int SEG_STYLE = 10;
     private static final int SEG_UNITS = 11;
+    private static final int SEG_QUESTIONS = 12;
     // Buttons.
     private static final int B_SAVE = 20;
     private static final int B_CANCEL = 21;
@@ -89,14 +92,15 @@ public final class CabSettingsScreen extends Screen {
             "cabSeatEnabled", "cabSeatInset", "cabSeatLateral", "cabSeatEyeOffset",
             "cabLeanEnabled", "cabLeanMax",
             "crewVigilanceEnabled", "crewVigilanceSeconds", "crewSkipStartup", "crewPanelEnabled",
-            "cabPassengers", "cabPassengersMax"};
+            "cabPassengers", "cabPassengersMax", "cabQuestions", "cabCctv"};
 
     /** Key bindings listed read-only in the Keys section (translation keys). */
     private static final String[] KEYS = {
             "key.station_announcer.crew_buzzer", "key.station_announcer.crew_horn",
             "key.station_announcer.crew_vigilance", "key.station_announcer.cab_detail",
             "key.station_announcer.cab_menu", "key.station_announcer.cab_seat",
-            "key.station_announcer.cab_lean", "key.station_announcer.driving_hud_settings"};
+            "key.station_announcer.cab_lean", "key.station_announcer.cab_answer", "key.station_announcer.conductor_pa",
+            "key.station_announcer.driving_hud_settings"};
 
     private static final int ROW = 15;
     private static final int PAD = 8;
@@ -222,6 +226,8 @@ public final class CabSettingsScreen extends Screen {
         int hz = MathHelper.clamp(config.hudUpdateHz, 1, 20);
         slider(c, mx, my, S_RATE, tr("gui.station_announcer.cab_settings.update_rate"), hz, 1, 20, hz + " Hz", true, x, y, w);
         y += ROW;
+        toggleRow(c, mx, my, tr("gui.station_announcer.cab_settings.cctv"), config.cabCctv, !classic, x, y, w, T_CCTV);
+        y += ROW;
 
         y = heading(c, "gui.station_announcer.cab_settings.section_seat", x, y + 4, w);
         toggleRow(c, mx, my, tr("gui.station_announcer.cab_settings.seat_enabled"), config.cabSeatEnabled, true, x, y, w, T_SEAT);
@@ -282,6 +288,11 @@ public final class CabSettingsScreen extends Screen {
         int passengersMax = MathHelper.clamp(config.cabPassengersMax, PASSENGERS_MIN, PASSENGERS_MAX);
         slider(c, mx, my, S_PASSENGERS, tr("gui.station_announcer.cab_settings.passengers_max"), passengersMax,
                 PASSENGERS_MIN, PASSENGERS_MAX, Integer.toString(passengersMax), passengersOn, x, y, w);
+        y += ROW;
+        segRow(c, mx, my, tr("gui.station_announcer.cab_settings.questions"),
+                new String[]{tr("gui.station_announcer.cab_settings.questions_off"), tr("gui.station_announcer.cab_settings.questions_rare"),
+                        tr("gui.station_announcer.cab_settings.questions_normal"), tr("gui.station_announcer.cab_settings.questions_often")},
+                MathHelper.clamp(config.cabQuestions, 0, 3), x, y, w, SEG_QUESTIONS);
         y += ROW;
 
         y = heading(c, "gui.station_announcer.cab_settings.section_keys", x, y + 4, w);
@@ -402,8 +413,10 @@ public final class CabSettingsScreen extends Screen {
             case T_SKIP -> config.crewSkipStartup = !config.crewSkipStartup;
             case T_CREW_PANEL -> config.crewPanelEnabled = !config.crewPanelEnabled;
             case T_PASSENGERS -> config.cabPassengers = !config.cabPassengers;
+            case T_CCTV -> config.cabCctv = !config.cabCctv;
             case SEG_STYLE -> config.hudStyle = arg == 1 ? "classic" : "cab";
             case SEG_UNITS -> config.cabMph = arg == 1;
+            case SEG_QUESTIONS -> config.cabQuestions = MathHelper.clamp(arg, 0, 3);
             case B_SEAT_DEFAULTS -> {
                 AddonClientConfig defaults = new AddonClientConfig();
                 config.cabSeatInset = defaults.cabSeatInset;
@@ -499,7 +512,7 @@ public final class CabSettingsScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            cancel();
+            com.stationannouncer.client.gui.EscGuard.requestClose(this);
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
@@ -513,6 +526,21 @@ public final class CabSettingsScreen extends Screen {
     private void save() {
         AddonClientConfig.persist();
         close();
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return !Arrays.equals(capture(AddonClientConfig.get()), original);
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+    }
+
+    @Override
+    public void discardAndClose() {
+        cancel();
     }
 
     private void cancel() {

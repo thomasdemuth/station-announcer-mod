@@ -38,7 +38,7 @@ import java.util.List;
  * was last on screen.</p>
  */
 @Environment(EnvType.CLIENT)
-public class PosterEditScreen extends Screen {
+public class PosterEditScreen extends Screen implements com.stationannouncer.client.gui.EscGuard.Guarded {
     private static final int PAD = 4;
     private static final int TOP_BAR = 22;
     /** Pane widths, narrowed on small logical screens (a Mac at auto GUI scale is ~430 x 270). */
@@ -146,6 +146,26 @@ public class PosterEditScreen extends Screen {
         if (!draft.blocks.isEmpty()) {
             select(0);
         }
+        savedSnapshot = draft.build().toJson().toString();
+    }
+
+    /** What Save would write when the editor opened (Esc asks before throwing edits away). */
+    private final String savedSnapshot;
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return !draft.build().toJson().toString().equals(savedSnapshot);
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+        close();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     private static TextBox box(net.minecraft.client.font.TextRenderer font, int max, String value,
@@ -463,7 +483,7 @@ public class PosterEditScreen extends Screen {
                 focus(null);
                 return true;
             }
-            close();
+            com.stationannouncer.client.gui.EscGuard.requestClose(this);
             return true;
         }
         if (Screen.hasControlDown() && keyCode == 83) { // ctrl+S

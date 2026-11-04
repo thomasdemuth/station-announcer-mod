@@ -251,6 +251,83 @@ def band_model():
     }
 
 
+#: The vertical leg of a step: the band's two middle tile COLUMNS, so the
+#: climb is exactly as thick as the band itself.
+LEG_LEFT = 4
+LEG_RIGHT = 12
+
+#: A step drawn as rectangles in the x-y plane, authored rising toward +X
+#: (east). Each entry is (x1, y1, x2, y2, is_band). Together they tile the
+#: whole block face; every box runs the full depth, so the pattern shows on
+#: the front and back alike and the block stays a solid cube.
+STEP_LOWER = [
+    # Low run comes in from the left on the band rows and turns up.
+    (0, 0, 16, BAND_BOTTOM, False),
+    (0, BAND_BOTTOM, LEG_RIGHT, BAND_TOP, True),
+    (LEG_RIGHT, BAND_BOTTOM, 16, BAND_TOP, False),
+    (0, BAND_TOP, LEG_LEFT, 16, False),
+    (LEG_LEFT, BAND_TOP, LEG_RIGHT, 16, True),
+    (LEG_RIGHT, BAND_TOP, 16, 16, False),
+]
+STEP_UPPER = [
+    # Comes up from below and turns toward the high side on the band rows.
+    (0, 0, LEG_LEFT, BAND_BOTTOM, False),
+    (LEG_LEFT, 0, LEG_RIGHT, BAND_BOTTOM, True),
+    (LEG_RIGHT, 0, 16, BAND_BOTTOM, False),
+    (0, BAND_BOTTOM, LEG_LEFT, BAND_TOP, False),
+    (LEG_LEFT, BAND_BOTTOM, 16, BAND_TOP, True),
+    (0, BAND_TOP, 16, 16, False),
+]
+
+
+def step_model(pieces):
+    """One half of a band step, built like band_model: tinted band boxes and
+    untinted white-tile boxes, auto-UV so the tile grid runs straight through
+    every join. Only faces on the block's surface are drawn; the ones where
+    two boxes meet are buried."""
+    elements = []
+    for x1, y1, x2, y2, is_band in pieces:
+        texture = "#band" if is_band else "#tile"
+        faces = {}
+        sides = ["north", "south"]
+        if x1 == 0:
+            sides.append("west")
+        if x2 == 16:
+            sides.append("east")
+        if y1 == 0:
+            sides.append("down")
+        if y2 == 16:
+            sides.append("up")
+        for side in sides:
+            face = {"texture": texture, "cullface": side}
+            if is_band:
+                face["tintindex"] = 0
+            faces[side] = face
+        elements.append({"from": [x1, y1, 0], "to": [x2, y2, 16], "faces": faces})
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {"band": "station_announcer:block/subway_tile_band",
+                     "tile": "station_announcer:block/subway_tile_white",
+                     "particle": "station_announcer:block/subway_tile_band"},
+        "elements": elements,
+    }
+
+
+def band_blockstate():
+    """Straight band whatever the rise; steps rotated so +X maps to RISE.
+    Vanilla y rotation turns north->east, so east->south etc."""
+    variants = {}
+    turns = {"east": 0, "south": 90, "west": 180, "north": 270}
+    for rise, y in turns.items():
+        variants["rise=%s,shape=straight" % rise] = {"model": "station_announcer:block/subway_tile_band"}
+        for shape in ("lower", "upper"):
+            entry = {"model": "station_announcer:block/subway_tile_band_step_" + shape}
+            if y:
+                entry["y"] = y
+            variants["rise=%s,shape=%s" % (rise, shape)] = entry
+    return {"variants": variants}
+
+
 def rotated_variants(model):
     """The four horizontal rotations of a north-authored model."""
     variants = {}
@@ -279,7 +356,7 @@ def recipe(result, count, pattern, key):
         "type": "minecraft:crafting_shaped",
         "pattern": pattern,
         "key": key,
-        "result": {"id": "station_announcer:" + result, "count": count},
+        "result": {"item": "station_announcer:" + result, "count": count},
         "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["mtr"]}],
     }
 
@@ -308,6 +385,8 @@ def main():
     write(os.path.join(models, "subway_tile_wall_clean.json"), cube("subway_tile_white_clean"))
     write(os.path.join(models, "subway_tile_dark.json"), cube("subway_tile_dark"))
     write(os.path.join(models, "subway_tile_band.json"), band_model())
+    write(os.path.join(models, "subway_tile_band_step_lower.json"), step_model(STEP_LOWER))
+    write(os.path.join(models, "subway_tile_band_step_upper.json"), step_model(STEP_UPPER))
     write(os.path.join(models, "no_clearance_stripe.json"), stripe_model())
     write(os.path.join(models, "subway_tile_alcove.json"), alcove("subway_tile_white"))
     write(os.path.join(models, "subway_tile_alcove_dark.json"), alcove("subway_tile_dark"))
@@ -316,7 +395,8 @@ def main():
     write(os.path.join(models, "subway_name_tablet.json"), cube("subway_tile_white"))
 
     states = os.path.join(ASSETS, "blockstates")
-    for block in ("subway_tile_wall", "subway_tile_wall_clean", "subway_tile_band",
+    write(os.path.join(states, "subway_tile_band.json"), band_blockstate())
+    for block in ("subway_tile_wall", "subway_tile_wall_clean",
                   "subway_tile_dark", "no_clearance_stripe"):
         write(os.path.join(states, block + ".json"),
               {"variants": {"": {"model": "station_announcer:block/" + block}}})

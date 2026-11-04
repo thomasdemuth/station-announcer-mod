@@ -75,6 +75,7 @@ public final class AddonInit {
         com.stationannouncer.mtr.track.TrackService.register();
         AnalyticsCommand.register();
         com.stationannouncer.mtraddon.crew.CrewService.register(); // train crews: roles, buzzer, horn, vigilance
+        com.stationannouncer.mtraddon.crew.CrewPa.register(); // conductor PA mic phrases
         // Journey directions: /nav and /navpair. Registered AFTER AnalyticsCommand on
         // purpose — see NavCommand's javadoc for why pairing gets its own ungated root
         // instead of merging into the op-gated /dispatch tree.

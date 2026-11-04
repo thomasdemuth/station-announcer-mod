@@ -46,6 +46,7 @@ public final class EarthworksService {
         final BlockState[] before;
         final boolean undo;
         final String summary;
+        String slot = SLOT_EARTHWORKS;
         int cursor;
         boolean fixShapes;
         int fixCursor;
@@ -65,7 +66,14 @@ public final class EarthworksService {
     }
 
     private static final Map<UUID, Job> RUNNING = new HashMap<>();
-    private static final Map<UUID, Undo> LAST = new HashMap<>();
+    /** Undo slots: earthworks tools and the Structure Sweeper keep separate last builds. */
+    public static final String SLOT_EARTHWORKS = "earthworks";
+    public static final String SLOT_SWEEP = "sweep";
+
+    private record Slot(UUID owner, String tool) {
+    }
+
+    private static final Map<Slot, Undo> LAST = new HashMap<>();
 
     private EarthworksService() {
     }
@@ -235,6 +243,12 @@ public final class EarthworksService {
     /** {@link #submit} for any owner (a player's UUID, or the console's NIL_UUID — the summary then goes to the log). */
     public static void submit(UUID owner, ServerWorld world, Map<BlockPos, BlockState> changes,
                               String summary, boolean fixShapes) {
+        submit(owner, world, changes, summary, fixShapes, SLOT_EARTHWORKS);
+    }
+
+    /** {@link #submit} into a named undo slot ({@link #SLOT_EARTHWORKS} / {@link #SLOT_SWEEP}). */
+    public static void submit(UUID owner, ServerWorld world, Map<BlockPos, BlockState> changes,
+                              String summary, boolean fixShapes, String slot) {
         List<Map.Entry<BlockPos, BlockState>> removals = new ArrayList<>();
         List<Map.Entry<BlockPos, BlockState>> placements = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> e : changes.entrySet()) {
@@ -255,6 +269,7 @@ public final class EarthworksService {
         }
         Job job = new Job(owner, world, pos, target, false, summary);
         job.fixShapes = fixShapes;
+        job.slot = slot;
         RUNNING.put(owner, job);
     }
 
@@ -288,7 +303,7 @@ public final class EarthworksService {
                         StationAnnouncer.LOGGER.info("Build undone: {} block changes", job.pos.length);
                     }
                 } else {
-                    LAST.put(job.player, new Undo(job.world, job.pos, job.before));
+                    LAST.put(new Slot(job.player, job.slot), new Undo(job.world, job.pos, job.before));
                     if (player != null) {
                         player.sendMessage(Text.literal(job.summary), false);
                     } else {
@@ -330,23 +345,32 @@ public final class EarthworksService {
     }
 
     public static void undo(ServerPlayerEntity player) {
-        undo(player.getUuid(), player.getServerWorld(), text -> player.sendMessage(text, true));
+        undo(player, SLOT_EARTHWORKS);
     }
 
-    /** Puts back the owner's last build (in that build's world, which must be {@code world}). */
+    public static void undo(ServerPlayerEntity player, String slot) {
+        undo(player.getUuid(), player.getServerWorld(), text -> player.sendMessage(text, true), slot);
+    }
+
     public static void undo(UUID owner, ServerWorld world, java.util.function.Consumer<Text> feedback) {
+        undo(owner, world, feedback, SLOT_EARTHWORKS);
+    }
+
+    /** Puts back the owner's last build in that slot (in that build's world, which must be {@code world}). */
+    public static void undo(UUID owner, ServerWorld world, java.util.function.Consumer<Text> feedback, String slot) {
         if (RUNNING.containsKey(owner)) {
             feedback.accept(Text.translatable("msg.station_announcer.earthworks.busy"));
             return;
         }
-        Undo undo = LAST.remove(owner);
+        Slot key = new Slot(owner, slot);
+        Undo undo = LAST.remove(key);
         if (undo == null) {
-            feedback.accept(Text.translatable("msg.station_announcer.bridge.nothing_to_undo"));
+            feedback.accept(Text.translatable("msg.station_announcer.curved_platform.nothing_to_undo"));
             return;
         }
         if (world != undo.world) {
-            LAST.put(owner, undo);
-            feedback.accept(Text.translatable("msg.station_announcer.bridge.undo_other_world"));
+            LAST.put(key, undo);
+            feedback.accept(Text.translatable("msg.station_announcer.creator.undo_other_world"));
             return;
         }
         int n = undo.pos.length;

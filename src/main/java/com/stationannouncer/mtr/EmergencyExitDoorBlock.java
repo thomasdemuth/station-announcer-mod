@@ -226,7 +226,7 @@ public class EmergencyExitDoorBlock extends Block implements com.stationannounce
         boolean entering = approach < 0;
 
         trigger(world, pos, state);
-        if (entering) {
+        if (entering && !player.isCreative()) { // builders walking through their own door are not fare evaders
             fine(world, player);
         }
     }

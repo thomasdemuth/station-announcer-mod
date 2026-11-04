@@ -564,8 +564,12 @@ public class PidsNycRenderer implements BlockEntityRenderer<PidsBlockEntity> {
                 && liveElapsed * CanvasPainter.SCROLL_ONCE_SPEED * 9 / 1000.0f < 116 + painter.width(live, 9);
 
         if (arrivals.isEmpty() && !announcing) {
-            String hint = noPlatforms ? "NO NEARBY PLATFORM" : "NO SCHEDULED TRAINS";
-            painter.textCentered(hint, 64, canvasHeight / 2.0f - 3, 6, TEXT_GRAY);
+            if (noPlatforms) { // say how to fix it, not just what is wrong
+                painter.textCentered("NO NEARBY PLATFORM", 64, canvasHeight / 2.0f - 7.5f, 6, TEXT_GRAY);
+                painter.textCentered("USE MTR BRUSH", 64, canvasHeight / 2.0f + 1.5f, 6, TEXT_GRAY);
+            } else {
+                painter.textCentered("NO SCHEDULED TRAINS", 64, canvasHeight / 2.0f - 3, 6, TEXT_GRAY);
+            }
             return;
         }
         if (!arrivals.isEmpty()) {
@@ -582,8 +586,12 @@ public class PidsNycRenderer implements BlockEntityRenderer<PidsBlockEntity> {
     /** Mini hanging clock: just the next departure (~27-unit canvas). */
     private void paintHangingMini(CanvasPainter painter, List<ArrivalResponse> arrivals, boolean noPlatforms, int canvasHeight) {
         if (arrivals.isEmpty()) {
-            String hint = noPlatforms ? "NO NEARBY PLATFORM" : "NO SCHEDULED TRAINS";
-            painter.textCentered(hint, 64, canvasHeight / 2.0f - 3, 6, TEXT_GRAY);
+            if (noPlatforms) { // say how to fix it, not just what is wrong
+                painter.textCentered("NO NEARBY PLATFORM", 64, canvasHeight / 2.0f - 7.5f, 6, TEXT_GRAY);
+                painter.textCentered("USE MTR BRUSH", 64, canvasHeight / 2.0f + 1.5f, 6, TEXT_GRAY);
+            } else {
+                painter.textCentered("NO SCHEDULED TRAINS", 64, canvasHeight / 2.0f - 3, 6, TEXT_GRAY);
+            }
             return;
         }
         paintDepartureRow(painter, arrivals.get(0), 1.5f, canvasHeight - 3, 8, 12, 8);

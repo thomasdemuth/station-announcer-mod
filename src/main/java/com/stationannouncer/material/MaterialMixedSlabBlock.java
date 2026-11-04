@@ -10,8 +10,7 @@ import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.DirectionProperty;
-import net.minecraft.state.property.IntProperty;
-import net.minecraft.state.property.Properties;
+import net.minecraft.state.property.EnumProperty;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
@@ -38,9 +37,13 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>One half wears the usual {@link MaterialPalette} slot ({@code mat_hi/mat_lo},
  * the "base"), the other a second slot ({@code top_hi/top_lo}). {@link #FACING} is
- * the side the SECOND half sits on: up (as placed, base below), down, or a
- * horizontal side for a split down the middle. The MTR brush cycles it
- * (sneak = backwards). 64 × 64 × 6 = 24,576 states.</p>
+ * the side the SECOND half sits on, and only ever a POSITIVE side: up, south or
+ * east. A split with the second half down / north / west is the same block as
+ * the mirror split with the two slots swapped, so it is stored that way
+ * ({@link #of} does it) — 64 × 64 × 3 = 12,288 states instead of 24,576. Saves
+ * from before that are converted as they load
+ * ({@link com.stationannouncer.LegacyStates}). The MTR brush still cycles all
+ * six layouts (sneak = backwards).</p>
  *
  * <p>Mining takes only the half under the crosshair and leaves the other as a
  * plain material slab (a {@link MaterialVerticalSlabBlock} for a side-by-side
@@ -50,10 +53,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * mined one. Explosions and other non-player breaks drop both halves.</p>
  */
 public class MaterialMixedSlabBlock extends Block implements MaterialBlock {
-    public static final IntProperty TOP_HI = IntProperty.of("top_hi", 0, 7);
-    public static final IntProperty TOP_LO = IntProperty.of("top_lo", 0, 7);
-    /** The side the second half is on. */
-    public static final DirectionProperty FACING = Properties.FACING;
+    public static final EnumProperty<PaletteDigit> TOP_HI = EnumProperty.of("top_hi", PaletteDigit.class);
+    public static final EnumProperty<PaletteDigit> TOP_LO = EnumProperty.of("top_lo", PaletteDigit.class);
+    /** The side the second half is on: positive sides only (see the class comment). */
+    public static final DirectionProperty FACING = DirectionProperty.of("facing",
+            Direction.UP, Direction.SOUTH, Direction.EAST);
     /** Brush cycle order. */
     private static final Direction[] CYCLE = {Direction.UP, Direction.DOWN, Direction.NORTH, Direction.EAST,
             Direction.SOUTH, Direction.WEST};
@@ -75,12 +79,12 @@ public class MaterialMixedSlabBlock extends Block implements MaterialBlock {
     }
 
     public static int topSlot(BlockState state) {
-        return state.contains(TOP_HI) ? state.get(TOP_HI) * 8 + state.get(TOP_LO) : 0;
+        return state.contains(TOP_HI) ? state.get(TOP_HI).ordinal() * 8 + state.get(TOP_LO).ordinal() : 0;
     }
 
     public static BlockState withTopSlot(BlockState state, int slot) {
         int s = Math.max(0, Math.min(MaterialPalette.SLOTS - 1, slot));
-        return state.with(TOP_HI, s / 8).with(TOP_LO, s % 8);
+        return state.with(TOP_HI, PaletteDigit.of(s / 8)).with(TOP_LO, PaletteDigit.of(s % 8));
     }
 
     /** The state with both halves; a single double slab when they wear the same slot. */
@@ -88,11 +92,18 @@ public class MaterialMixedSlabBlock extends Block implements MaterialBlock {
         return of(bottomSlot, topSlot, Direction.UP);
     }
 
-    /** Base half + second half on {@code secondSide}; a plain double slab when both wear the same slot. */
+    /**
+     * Base half + second half on {@code secondSide}; a plain double slab when both
+     * wear the same slot. Any side works: a negative one is stored as the mirror
+     * split (second half on the opposite side, slots swapped).
+     */
     public static BlockState of(int baseSlot, int secondSlot, Direction secondSide) {
         if (baseSlot == secondSlot) {
             return MaterialPalette.withSlot(MaterialBlocks.MATERIAL_SLAB.getDefaultState()
                     .with(MaterialSlabBlock.TYPE, SlabType.DOUBLE), baseSlot);
+        }
+        if (secondSide.getDirection() == Direction.AxisDirection.NEGATIVE) {
+            return of(secondSlot, baseSlot, secondSide.getOpposite());
         }
         return withTopSlot(MaterialPalette.withSlot(MaterialBlocks.MATERIAL_MIXED_SLAB.getDefaultState(), baseSlot), secondSlot)
                 .with(FACING, secondSide);
@@ -153,23 +164,29 @@ public class MaterialMixedSlabBlock extends Block implements MaterialBlock {
             return ActionResult.PASS;
         }
         if (!world.isClient) {
-            Direction now = state.get(FACING);
+            // Stored facing is always positive (the halves swap instead), so cycle a layout
+            // read with the lower slot as the base: where the higher-slot half sits.
+            int base = MaterialPalette.slot(state);
+            int second = topSlot(state);
+            int low = Math.min(base, second);
+            int high = Math.max(base, second);
+            Direction now = second == high ? state.get(FACING) : state.get(FACING).getOpposite();
             int i = 0;
             while (CYCLE[i] != now) {
                 i++;
             }
             Direction next = CYCLE[Math.floorMod(i + (player.isSneaking() ? -1 : 1), CYCLE.length)];
-            world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_ALL);
+            world.setBlockState(pos, of(low, high, next), Block.NOTIFY_ALL);
             player.sendMessage(Text.translatable("msg.station_announcer.material.mixed_facing." + next.asString(),
-                    MaterialPalette.displayName(MaterialPalette.materialAt(topSlot(state), false)),
-                    MaterialPalette.displayName(MaterialPalette.materialAt(MaterialPalette.slot(state), false))), true);
+                    MaterialPalette.displayName(MaterialPalette.materialAt(high, false)),
+                    MaterialPalette.displayName(MaterialPalette.materialAt(low, false))), true);
         }
         return ActionResult.success(world.isClient);
     }
 
     @Override
     public BlockState rotate(BlockState state, BlockRotation rotation) {
-        return state.with(FACING, rotation.rotate(state.get(FACING)));
+        return of(MaterialPalette.slot(state), topSlot(state), rotation.rotate(state.get(FACING)));
     }
 
     @Override

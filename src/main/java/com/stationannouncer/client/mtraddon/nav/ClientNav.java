@@ -28,6 +28,8 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.ArrivalsCacheClient;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 /**
@@ -171,6 +173,7 @@ public final class ClientNav {
                     client.execute(() -> apply(parsed));
                 });
         ClientTickEvents.END_CLIENT_TICK.register(ClientNav::tick);
+        TransitGuideScreen.register();  // the Transit Guide item's planner screen
         NavHud.register();
         NavWaypointRenderer.register();
     }
@@ -282,7 +285,23 @@ public final class ClientNav {
             }
         }
         long plannedArriveMs = buf.readLong();
-        return new Journey(destination, List.copyOf(legs), plannedArriveMs);
+        // optional trailer: boarding tips (front / middle / rear), see NavNetworking
+        Map<Integer, Tip> tips = new HashMap<>();
+        if (buf.isReadable()) {
+            int tipCount = buf.readVarInt();
+            if (tipCount < 0 || tipCount > MAX_LEGS) {
+                throw new IllegalArgumentException("tip count " + tipCount);
+            }
+            for (int t = 0; t < tipCount; t++) {
+                int leg = buf.readVarInt();
+                int zone = buf.readByte();
+                String reason = buf.readString(MAX_NAME_LENGTH);
+                if (leg >= 0 && leg < legCount && zone >= 0 && zone <= 2) {
+                    tips.put(leg, new Tip(zone, reason));
+                }
+            }
+        }
+        return new Journey(destination, List.copyOf(legs), plannedArriveMs, Map.copyOf(tips));
     }
 
     /** A walk endpoint: kind byte, optional platform id, position, name. */
@@ -435,11 +454,91 @@ public final class ClientNav {
             ride = leg.type() == LEG_RIDE ? ride(current, leg) : null;
         }
 
-        return switch (leg.type()) {
+        Snapshot base = switch (leg.type()) {
             case LEG_RIDE -> rideSnapshot(client, current, leg, ride, player, now);
             case LEG_TRANSFER -> transferSnapshot(leg, player);
             default -> walkSnapshot(leg, player);
         };
+        Tip tip = leg.type() == LEG_RIDE ? current.tips().get(legIndex) : null;
+        return base.withExtras(tip == null ? "" : tip.text(), thenText(current, legIndex));
+    }
+
+    /** "Then: change to the 2 at Albany" — the step after {@code index}, for the HUD's preview line. */
+    private static String thenText(Journey current, int index) {
+        int next = index + 1;
+        if (next >= current.legs().size()) {
+            return Text.translatable("gui.station_announcer.nav.then_arrive", firstLang(current.destination())).getString();
+        }
+        Leg leg = current.legs().get(next);
+        if (leg.type() == LEG_TRANSFER && next + 1 < current.legs().size()
+                && current.legs().get(next + 1).type() == LEG_RIDE) {
+            leg = current.legs().get(next + 1); // "change to the 2", not "walk to platform 3"
+        }
+        return switch (leg.type()) {
+            case LEG_RIDE -> {
+                String name = routeName(leg.routeId(), leg.routeName());
+                String label = bulletLabel(leg.routeLabel(), name);
+                String head = headsign(leg.routeId(), leg.headsign());
+                yield Text.translatable("gui.station_announcer.nav.then_ride",
+                        label.isEmpty() ? displayRoute(label, name) : label, head.isEmpty() ? "?" : head).getString();
+            }
+            case LEG_TRANSFER -> Text.translatable("gui.station_announcer.nav.then_transfer",
+                    endpointNameOrUnknown(leg.to())).getString();
+            default -> Text.translatable("gui.station_announcer.nav.then_walk",
+                    endpointNameOrUnknown(leg.to())).getString();
+        };
+    }
+
+    // ------------------------------------------------------- guide screen view
+
+    /** One row of the Transit Guide's trip list. */
+    public record StepView(int color, String label, String title, String detail, String tip, boolean done,
+                           boolean current) {
+    }
+
+    /** The whole itinerary as plain rows (client thread), or an empty list. */
+    public static List<StepView> steps() {
+        Journey current = journey;
+        List<StepView> out = new ArrayList<>();
+        if (current == null) {
+            return out;
+        }
+        for (int i = 0; i < current.legs().size(); i++) {
+            Leg leg = current.legs().get(i);
+            boolean done = arrived || i < legIndex;
+            boolean now = !arrived && i == legIndex;
+            switch (leg.type()) {
+                case LEG_RIDE -> {
+                    String name = routeName(leg.routeId(), leg.routeName());
+                    String label = bulletLabel(leg.routeLabel(), name);
+                    int color = routeColor(leg.routeId(), leg.routeColor());
+                    String head = headsign(leg.routeId(), leg.headsign());
+                    Tip tip = current.tips().get(i);
+                    out.add(new StepView(color, label,
+                            Text.translatable("gui.station_announcer.nav.board",
+                                    displayRoute(label, name), head.isEmpty() ? "?" : head).getString(),
+                            Text.translatable("gui.station_announcer.nav.guide_ride",
+                                    endpointNameOrUnknown(leg.from()), leg.stops(),
+                                    endpointNameOrUnknown(leg.to())).getString(),
+                            tip == null ? "" : tip.text(), done, now));
+                }
+                case LEG_TRANSFER -> out.add(new StepView(0, "",
+                        Text.translatable("gui.station_announcer.nav.transfer", endpointNameOrUnknown(leg.to())).getString(),
+                        Text.translatable("gui.station_announcer.nav.distance", leg.metres()).getString(), "", done, now));
+                default -> out.add(new StepView(0, "",
+                        endpointName(leg.to()).isEmpty()
+                                ? Text.translatable("gui.station_announcer.nav.walk").getString()
+                                : Text.translatable("gui.station_announcer.nav.walk_to", endpointName(leg.to())).getString(),
+                        Text.translatable("gui.station_announcer.nav.distance", leg.metres()).getString(), "", done, now));
+            }
+        }
+        return out;
+    }
+
+    /** The trip's destination, "" when none is loaded. */
+    public static String destination() {
+        Journey current = journey;
+        return current == null ? "" : firstLang(current.destination());
     }
 
     private static void markArrived(MinecraftClient client, long now, String destination) {
@@ -464,7 +563,7 @@ public final class ClientNav {
                 : Text.translatable("gui.station_announcer.nav.walk_to", where).getString();
         String detail = detailDistance(target, player, leg.metres());
         return new Snapshot(true, 0, "", title, detail, 0, 0, false, NavHud.COLOR_TEXT,
-                target, where, distance(target, player));
+                target, where, distance(target, player), "", "");
     }
 
     private static Snapshot transferSnapshot(Leg leg, Vec3d player) {
@@ -473,7 +572,7 @@ public final class ClientNav {
         String title = Text.translatable("gui.station_announcer.nav.transfer", where).getString();
         String detail = detailDistance(target, player, leg.metres());
         return new Snapshot(true, 0, "", title, detail, 0, 0, false, NavHud.COLOR_TEXT,
-                target, where, distance(target, player));
+                target, where, distance(target, player), "", "");
     }
 
     private static String detailDistance(@Nullable Vec3d target, Vec3d player, int metres) {
@@ -566,7 +665,7 @@ public final class ClientNav {
         }
 
         return new Snapshot(true, color, label, title, detail, total, done, alert, alertColor,
-                target, targetLabel, distance(target, player));
+                target, targetLabel, distance(target, player), "", "");
     }
 
     private static String stopsDetail(int remaining, String alightName) {
@@ -1087,11 +1186,18 @@ public final class ClientNav {
      */
     public record Snapshot(boolean active, int bulletColor, String bulletLabel, String title,
                            String detail, int stopsTotal, int stopsDone, boolean alert, int alertColor,
-                           @Nullable Vec3d target, String targetLabel, double distance) {
+                           @Nullable Vec3d target, String targetLabel, double distance,
+                           String tip, String then) {
         static Snapshot arrivedAt(String destination) {
             return new Snapshot(true, 0, "",
                     Text.translatable("gui.station_announcer.nav.arrived").getString(),
-                    destination, 0, 0, false, NavHud.COLOR_GREEN, null, destination, -1);
+                    destination, 0, 0, false, NavHud.COLOR_GREEN, null, destination, -1, "", "");
+        }
+
+        /** The same instruction with the tip / "then" lines filled in. */
+        Snapshot withExtras(String tip, String then) {
+            return new Snapshot(active, bulletColor, bulletLabel, title, detail, stopsTotal, stopsDone, alert,
+                    alertColor, target, targetLabel, distance, tip == null ? "" : tip, then == null ? "" : then);
         }
     }
 
@@ -1154,7 +1260,15 @@ public final class ClientNav {
         }
     }
 
-    private record Journey(String destination, List<Leg> legs, long plannedArriveMs) {
+    private record Journey(String destination, List<Leg> legs, long plannedArriveMs, Map<Integer, Tip> tips) {
+    }
+
+    /** Where to stand on the train for one ride: zone 0 rear, 1 middle, 2 front. */
+    private record Tip(int zone, String reason) {
+        String text() {
+            String where = zone == 2 ? "FRONT" : zone == 0 ? "REAR" : "MIDDLE";
+            return Text.translatable("gui.station_announcer.nav.tip", where, reason).getString();
+        }
     }
 
     /**

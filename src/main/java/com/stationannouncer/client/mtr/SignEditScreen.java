@@ -38,7 +38,7 @@ import java.util.List;
  * editable. Ctrl+S saves, Escape drops focus then cancels, Tab cycles boxes.</p>
  */
 @Environment(EnvType.CLIENT)
-public class SignEditScreen extends Screen {
+public class SignEditScreen extends Screen implements com.stationannouncer.client.gui.EscGuard.Guarded {
     private static final int PAD = 4;
     private static final int TOP_BAR = 22;
     private static final int CARD = 20;
@@ -258,6 +258,14 @@ public class SignEditScreen extends Screen {
                     st -> com.stationannouncer.mtr.ElNameBoardBlock.sameSign(state, st));
             canvasWidth = 64 * run - 8;
             canvasHeight = 28;
+        } else if (block instanceof com.stationannouncer.mtr.EsiWindscreenSignBlock) {
+            // one sign across the merged windscreen, between its two end posts, both faces
+            int run = world == null ? 1 : MtaSignPainter.legacyRun(world, entity.getPos(),
+                    state.get(com.stationannouncer.block.FacingDecorBlock.FACING).rotateYClockwise(),
+                    st -> com.stationannouncer.mtr.EsiWindscreenSignBlock.sameSign(state, st));
+            doubleSided = true;
+            canvasWidth = com.stationannouncer.mtr.EsiWindscreenSignBlock.signWidth(run);
+            canvasHeight = com.stationannouncer.mtr.EsiWindscreenSignBlock.SIGN_HEIGHT;
         } else if (block instanceof com.stationannouncer.mtr.StationColumnBlock column) {
             doubleSided = true;
             canvasWidth = column.boardWidth();
@@ -279,11 +287,21 @@ public class SignEditScreen extends Screen {
         SignFaces faces = entity.getSign() != null ? entity.getSign()
                 : block instanceof MtaSignBlock ? SignFaces.EMPTY
                 : com.stationannouncer.mtr.sign.LegacySigns.of(entity);
+        if (entity.getSign() == null && hangingMount(state)) {
+            // Thomas: a sign that was never edited and hangs from the ceiling starts with a blank back
+            faces = new SignFaces(faces.frontOn(), faces.front(), SignFaces.BackMode.OFF, SignSpec.EMPTY);
+        }
         locate(state, world);
         frontDraft = new Draft(faces.front());
         backDraft = new Draft(faces.back());
         frontOn = faces.frontOn();
         backMode = faces.backMode();
+        // Open on the face the player is looking at. A back that mirrors the front (Same) is
+        // edited through the front, so it stays linked; a blank back starts empty, not a copy.
+        if (doubleSided && backMode != SignFaces.BackMode.SAME && playerBehind()) {
+            editingBack = true;
+            backMode = SignFaces.BackMode.OWN;
+        }
 
         TextRenderer font = MinecraftClient.getInstance().textRenderer;
         textBox = new TextBox(font, SignSpec.MAX_TEXT, true);
@@ -303,9 +321,68 @@ public class SignEditScreen extends Screen {
         customBox = new TextBox(font, SignSpec.MAX_TEXT, false);
         customBox.placeholder = "Uptown & The Bronx";
         customBox.onChange(v -> updateTile(t -> t.withText(v)));
-        if (!frontDraft.rows.isEmpty() && !frontDraft.rows.get(0).tiles.isEmpty()) {
+        if (!draft().rows.isEmpty() && !draft().rows.get(0).tiles.isEmpty()) {
             select(0, 0);
         }
+        savedSnapshot = snapshot();
+    }
+
+    /** A sign hung from the ceiling (MTA sign or el sign). */
+    private static boolean hangingMount(net.minecraft.block.BlockState state) {
+        if (state.getBlock() instanceof MtaSignBlock) {
+            return state.get(MtaSignBlock.MOUNT) == MtaSignBlock.Mount.HANGING;
+        }
+        if (state.getBlock() instanceof com.stationannouncer.mtr.ElNameBoardBlock) {
+            return state.get(com.stationannouncer.mtr.ElNameBoardBlock.MOUNT)
+                    == com.stationannouncer.mtr.ElNameBoardBlock.Mount.HANGING;
+        }
+        return false;
+    }
+
+    /** The player stands on the back side of the sign (behind the front face's plane). */
+    private boolean playerBehind() {
+        var player = MinecraftClient.getInstance().player;
+        if (player == null || frontNormal == null || signAnchor == null) {
+            return false;
+        }
+        net.minecraft.util.math.Vec3d d = player.getEyePos().subtract(signAnchor);
+        return d.x * frontNormal.getOffsetX() + d.z * frontNormal.getOffsetZ() < 0;
+    }
+
+    /** What Save would write when the editor opened (Esc asks before throwing edits away). */
+    private final String savedSnapshot;
+
+    /**
+     * What Save would write, normalised so a back face that merely copies the
+     * front (opening the Back tab does that) counts the same as "same as front".
+     */
+    private String snapshot() {
+        SignFaces faces = build();
+        String front = faces.front().toJson().toString();
+        SignFaces.BackMode mode = faces.backMode();
+        String back = mode == SignFaces.BackMode.OWN ? faces.back().toJson().toString() : "";
+        if (mode == SignFaces.BackMode.OWN && back.equals(front)) {
+            mode = SignFaces.BackMode.SAME;
+            back = "";
+        }
+        return faces.frontOn() + "|" + front + "|" + mode + "|" + back;
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return !snapshot().equals(savedSnapshot);
+    }
+
+    @Override
+    public void saveAndClose() {
+        if (save()) { // an oversize sign is refused with a toast: stay open
+            close();
+        }
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     // ------------------------------------------------------------ in world
@@ -335,6 +412,9 @@ public class SignEditScreen extends Screen {
             family = st -> com.stationannouncer.mtr.ElNameBoardBlock.sameSign(state, st);
             yFrac = state.get(com.stationannouncer.mtr.ElNameBoardBlock.MOUNT)
                     == com.stationannouncer.mtr.ElNameBoardBlock.Mount.STANDING ? 0.6f : 0.53f;
+        } else if (block instanceof com.stationannouncer.mtr.EsiWindscreenSignBlock) {
+            family = st -> com.stationannouncer.mtr.EsiWindscreenSignBlock.sameSign(state, st);
+            yFrac = (com.stationannouncer.mtr.EsiWindscreenSignBlock.SIGN_TOP - 3.75f) / 16.0f; // sign centre, upper cell
         } else if (block instanceof com.stationannouncer.mtr.StationColumnBlock) {
             yFrac = 0.625f;
         } else if (block instanceof com.stationannouncer.mtr.ElEntranceSignBlock
@@ -1233,7 +1313,7 @@ public class SignEditScreen extends Screen {
                 focus(null);
                 return true;
             }
-            close();
+            com.stationannouncer.client.gui.EscGuard.requestClose(this);
             return true;
         }
         if (Screen.hasControlDown() && keyCode == 83) { // ctrl+S

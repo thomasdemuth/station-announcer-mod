@@ -1,0 +1,135 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "axis": "x"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_core"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "neg": "join"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_neg_join"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "pos": "join"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_pos_join"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "neg": "wall"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_neg_wall"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "pos": "wall"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_pos_wall"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "neg": "open"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_neg_open"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "pos": "open"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_pos_open"
+   }
+  },
+  {
+   "when": {
+    "axis": "z"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_core",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "neg": "join"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_neg_join",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "pos": "join"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_pos_join",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "neg": "wall"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_neg_wall",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "pos": "wall"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_pos_wall",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "neg": "open"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_neg_open",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "pos": "open"
+   },
+   "apply": {
+    "model": "station_announcer:block/mta_sign_arm_pos_open",
+    "y": 90
+   }
+  }
+ ]
+}

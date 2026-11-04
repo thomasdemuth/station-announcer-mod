@@ -1,6 +1,7 @@
 package com.stationannouncer.client.mtr;
 
 import com.stationannouncer.StationAnnouncer;
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.mtr.ExitMarkerBlockEntity;
 import com.stationannouncer.mtr.Wayfinding;
@@ -41,7 +42,7 @@ import java.util.Set;
  * <p>Players without MTR's dashboard permission see the exits read-only and
  * can still pin the marker.</p>
  */
-public class ExitMarkerScreen extends Screen {
+public class ExitMarkerScreen extends Screen implements EscGuard.Guarded {
     private static final int MAX_W = 430;
     private static final int MAX_H = 262;
     private static final int LIST_W = 128;
@@ -74,6 +75,9 @@ public class ExitMarkerScreen extends Screen {
     private final List<Row> rows = new ArrayList<>();
     /** Snapshot of the station's exits as loaded, to know whether MTR needs an update. */
     private final List<String> loadedSignature = new ArrayList<>();
+    /** What Save would send, as first loaded (for the Esc unsaved-changes prompt). */
+    @Nullable
+    private String savedState;
     private int selected = -1;
     @Nullable
     private Row pinRow;
@@ -130,7 +134,35 @@ public class ExitMarkerScreen extends Screen {
                 }
             });
             loadStation(initialStation());
+            savedState = saveState();
         }
+    }
+
+    /** Everything Save sends: station, pinned exit, and every exit row (original name, name, destinations). */
+    private String saveState() {
+        List<String> parts = new ArrayList<>();
+        for (Row row : rows) {
+            Row clean = cleaned(row);
+            parts.add(row.original + "\u0002" + signature(clean));
+        }
+        parts.sort(String::compareTo);
+        return (station == null ? 0 : station.getId()) + "\u0003" + (pinRow == null ? "" : pinRow.name)
+                + "\u0003" + String.join("\u0004", parts);
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return savedState != null && !savedState.equals(saveState());
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     @Override
@@ -1248,6 +1280,8 @@ public class ExitMarkerScreen extends Screen {
                     return true;
                 }
             }
+            EscGuard.requestClose(this);
+            return true;
         }
         if (key == GLFW.GLFW_KEY_S && hasControlDown()) {
             save();

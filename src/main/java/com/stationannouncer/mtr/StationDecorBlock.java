@@ -33,6 +33,9 @@ public class StationDecorBlock extends FacingDecorBlock implements BlockEntityPr
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (player.getStackInHand(hand).getItem() instanceof net.minecraft.item.BlockItem) {
+            return ActionResult.PASS; // holding a block: place it against this one, don't open the editor
+        }
         if (world.isClient) {
             if (world.getBlockEntity(pos) instanceof StationDecorBlockEntity decor) {
                 StationAnnouncer.GUI_OPENER.accept(decor);

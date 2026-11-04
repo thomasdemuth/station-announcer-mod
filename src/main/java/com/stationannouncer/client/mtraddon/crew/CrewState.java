@@ -39,6 +39,8 @@ final class CrewState {
     /** Current incident on the train (see IncidentEngine) and the time left when the status arrived. */
     static byte incident;
     static int incidentMillisLeft;
+    /** Second flag byte (CrewProtocol.FLAG2_*): conductor window, door parts, berth check, solo. */
+    static int flags2;
 
     // ---- buzz codes ----
     static byte buzzRole = CrewProtocol.ROLE_NONE;
@@ -90,6 +92,7 @@ final class CrewState {
     static void clear() {
         incident = 0;
         incidentMillisLeft = 0;
+        flags2 = 0;
         vehicleId = 0;
         myRole = CrewProtocol.ROLE_NONE;
         hasDriver = false;

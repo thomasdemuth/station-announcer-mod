@@ -32,7 +32,8 @@ public final class CabScreen extends Screen {
     private static final long REFRESH_MILLIS = 4_000;
 
     record Option(long autoSidingId, int index, long slotYard, long manualYard, String firstStop, long firstDeparture,
-                  String routeName, String routeNumber, int routeColor, String destination, boolean claimedByYou) {
+                  String routeName, String routeNumber, int routeColor, String destination, boolean claimedByYou,
+                  boolean conductor) {
     }
 
     /** Last slot list from the server (client thread). */
@@ -46,7 +47,7 @@ public final class CabScreen extends Screen {
     private long lastRequest;
     private final List<Hit> hits = new ArrayList<>();
     private int scroll;
-    /** 0 = Start up, 1 = Service. Opens on Start up while the ritual is pending. */
+    /** 0 = Start up, 1 = Service. Opens on Start up while the ritual is pending (the driver's only). */
     private int tab = CabStartup.pending() ? 0 : 1;
 
     private record Hit(int x, int y, int w, int h, Runnable action) {
@@ -67,7 +68,7 @@ public final class CabScreen extends Screen {
             for (int i = 0; i < count; i++) {
                 options.add(new Option(buf.readLong(), buf.readVarInt(), buf.readLong(), buf.readLong(), buf.readString(64),
                         buf.readLong(), buf.readString(64), buf.readString(64), buf.readInt(), buf.readString(64),
-                        buf.readBoolean()));
+                        buf.readBoolean(), buf.readBoolean()));
             }
             client.execute(() -> {
                 optionsSidingId = sidingId;
@@ -160,8 +161,15 @@ public final class CabScreen extends Screen {
             renderTrain(c, x, y + 24, w, mouseX, mouseY);
             return;
         }
-        FlatUi.label(c, textRenderer, tr(manualTrain ? "gui.station_announcer.cab.pick_service_hint"
-                : "gui.station_announcer.cab.pick_service_auto"), x + 8, y + 26);
+        // A guard (no driver role) takes runs in CONDUCTOR MODE: the computer drives, the guard works
+        // the doors. With a driver on the train the driver picks; the guard only sees the list.
+        boolean guard = com.stationannouncer.client.mtraddon.crew.CrewView.isGuard()
+                && !com.stationannouncer.client.mtraddon.crew.CrewView.isDriver();
+        boolean guardBlocked = guard && com.stationannouncer.client.mtraddon.crew.CrewView.hasDriver();
+        FlatUi.label(c, textRenderer, fit(tr(!manualTrain ? "gui.station_announcer.cab.pick_service_auto"
+                : guardBlocked ? "gui.station_announcer.cab.guard_has_driver"
+                : guard ? "gui.station_announcer.cab.pick_service_guard"
+                : "gui.station_announcer.cab.pick_service_hint"), w - 16), x + 8, y + 26);
 
         int listY = y + 40;
         int listH = h - 40 - 40;
@@ -192,28 +200,32 @@ public final class CabScreen extends Screen {
             String label = option.routeNumber().isEmpty() ? initial(option.routeName()) : option.routeNumber();
             c.drawText(textRenderer, label, cx - textRenderer.getWidth(label) / 2 + 1, cy - 3, 0xFFFFFFFF, false);
             // Text.
+            // Action (drawn first so the text knows how much room it has).
+            String action = option.claimedByYou() ? tr("gui.station_announcer.cab.give_back")
+                    : guard ? tr("gui.station_announcer.cab.conductor_mode") : tr("gui.station_announcer.cab.take");
+            int bw = Math.max(58, textRenderer.getWidth(action) + 12);
+            int bx = x + w - 8 - bw;
+            if (option.claimedByYou()) {
+                FlatUi.button(c, textRenderer, action, bx, ry + 4, bw, 16, mouseX, mouseY, FlatUi.ButtonStyle.DANGER);
+                hits.add(new Hit(bx, ry + 4, bw, 16, this::release));
+            } else if (!guardBlocked) {
+                FlatUi.button(c, textRenderer, action, bx, ry + 4, bw, 16, mouseX, mouseY, FlatUi.ButtonStyle.PRIMARY);
+                hits.add(new Hit(bx, ry + 4, bw, 16, () -> claim(option)));
+            }
+            int textW = bx - (x + 28) - 6;
             String line1 = CabHud.hhmm(option.firstDeparture()) + "  " + option.firstStop() + " → " + option.destination();
-            c.drawText(textRenderer, fit(line1, w - 100), x + 28, ry + 3, FlatUi.TEXT, false);
+            c.drawText(textRenderer, fit(line1, textW), x + 28, ry + 3, FlatUi.TEXT, false);
             long untilYard = option.manualYard() - serverNow;
-            String line2 = Text.translatable("gui.station_announcer.cab.leave_yard", CabHud.hhmmss(option.manualYard()),
+            String line2 = Text.translatable(option.conductor() ? "gui.station_announcer.cab.computer_leaves"
+                            : "gui.station_announcer.cab.leave_yard", CabHud.hhmmss(option.manualYard()),
                     untilYard >= 0 ? Text.translatable("gui.station_announcer.cab.in_minutes", untilYard / 60_000, (untilYard / 1000) % 60).getString()
                             : tr("gui.station_announcer.cab.late_already")).getString();
-            c.drawText(textRenderer, fit(line2, w - 100), x + 28, ry + 14, untilYard >= 0 ? FlatUi.TEXT_DIM : 0xFFFFC04D, false);
-            // Action.
-            int bx = x + w - 66;
-            if (option.claimedByYou()) {
-                FlatUi.button(c, textRenderer, tr("gui.station_announcer.cab.give_back"), bx, ry + 4, 58, 16,
-                        mouseX, mouseY, FlatUi.ButtonStyle.DANGER);
-                hits.add(new Hit(bx, ry + 4, 58, 16, this::release));
-            } else {
-                FlatUi.button(c, textRenderer, tr("gui.station_announcer.cab.take"), bx, ry + 4, 58, 16,
-                        mouseX, mouseY, FlatUi.ButtonStyle.PRIMARY);
-                hits.add(new Hit(bx, ry + 4, 58, 16, () -> claim(option)));
-            }
+            c.drawText(textRenderer, fit(line2, textW), x + 28, ry + 14, untilYard >= 0 ? FlatUi.TEXT_DIM : 0xFFFFC04D, false);
         }
         c.disableScissor();
 
-        c.drawText(textRenderer, fit(tr("gui.station_announcer.cab.slot_rules"), w - 16), x + 8, by - 12, FlatUi.TEXT_FAINT, false);
+        c.drawText(textRenderer, fit(tr(guard ? "gui.station_announcer.cab.slot_rules_guard"
+                : "gui.station_announcer.cab.slot_rules"), w - 16), x + 8, by - 12, FlatUi.TEXT_FAINT, false);
     }
 
     /** The startup: one big button that plays the cinematic ({@link CabCinematic}), and Skip. */

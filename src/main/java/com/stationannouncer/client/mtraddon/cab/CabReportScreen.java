@@ -53,16 +53,31 @@ public final class CabReportScreen extends Screen {
 
         // Summary: each line coloured by how it went.
         int sy = y + 38;
+        // A conductor's run counts no departures, stops or brakes: show only what a guard is scored on.
+        boolean conductor = run.stops() == 0 && run.perfectStops() == 0 && run.overruns() == 0 && run.emergencyBrakes() == 0;
+        if (conductor) {
+            stat(c, x, sy, Text.translatable("gui.station_announcer.cab.report_left", run.leftBehind()).getString(),
+                    run.leftBehind() > 0 ? RED : GREEN);
+            stat(c, x, sy + 11, Text.translatable("gui.station_announcer.cab.report_customer",
+                    (run.customer() >= 0 ? "+" : "−") + Math.abs(run.customer())).getString(),
+                    run.customer() > 0 ? GREEN : run.customer() < 0 ? AMBER : FlatUi.TEXT_DIM);
+            sy += 22;
+        }
         boolean mostlyOnTime = run.stops() > 0 && run.onTime() * 2 >= run.stops();
-        stat(c, x, sy, Text.translatable("gui.station_announcer.cab.report_on_time", run.onTime(), run.stops()).getString(),
-                run.stops() == 0 ? FlatUi.TEXT_DIM : mostlyOnTime ? GREEN : AMBER);
-        stat(c, x, sy + 11, Text.translatable("gui.station_announcer.cab.report_worst",
-                CabHud.deviation(Math.max(0, run.worstLateMillis()))).getString(), CabHud.deviationColor(Math.max(0, run.worstLateMillis())));
-        stat(c, x, sy + 22, Text.translatable("gui.station_announcer.cab.report_stops", run.perfectStops(), run.overruns()).getString(),
-                run.overruns() > 0 ? AMBER : run.perfectStops() > 0 ? GREEN : FlatUi.TEXT);
-        stat(c, x, sy + 33, Text.translatable("gui.station_announcer.cab.report_eb_left", run.emergencyBrakes(), run.leftBehind()).getString(),
-                run.emergencyBrakes() + run.leftBehind() > 0 ? RED : GREEN);
-        sy += 44;
+        if (!conductor) {
+            stat(c, x, sy, Text.translatable("gui.station_announcer.cab.report_on_time", run.onTime(), run.stops()).getString(),
+                    run.stops() == 0 ? FlatUi.TEXT_DIM : mostlyOnTime ? GREEN : AMBER);
+            stat(c, x, sy + 11, Text.translatable("gui.station_announcer.cab.report_worst",
+                    CabHud.deviation(Math.max(0, run.worstLateMillis()))).getString(), CabHud.deviationColor(Math.max(0, run.worstLateMillis())));
+            stat(c, x, sy + 22, Text.translatable("gui.station_announcer.cab.report_stops", run.perfectStops(), run.overruns()).getString(),
+                    run.overruns() > 0 ? AMBER : run.perfectStops() > 0 ? GREEN : FlatUi.TEXT);
+            stat(c, x, sy + 33, Text.translatable("gui.station_announcer.cab.report_eb_left", run.emergencyBrakes(), run.leftBehind()).getString(),
+                    run.emergencyBrakes() + run.leftBehind() > 0 ? RED : GREEN);
+            stat(c, x, sy + 44, Text.translatable("gui.station_announcer.cab.report_customer",
+                    (run.customer() >= 0 ? "+" : "−") + Math.abs(run.customer())).getString(),
+                    run.customer() > 0 ? GREEN : run.customer() < 0 ? AMBER : FlatUi.TEXT_DIM);
+            sy += 55;
+        }
         FlatUi.rect(c, x + 8, sy + 2, w - 16, 1, FlatUi.BORDER);
 
         // Lines: the event on the left, its points right-aligned in green or red, alternate rows shaded.

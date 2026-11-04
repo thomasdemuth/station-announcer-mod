@@ -33,7 +33,8 @@ import net.minecraft.util.Identifier;
  *       | {@link #FLAG_DOORS_THIS_STOP} | {@link #FLAG_DOORS_OPEN}), {@code byte vigilanceState}, {@code varint
  *       vigilanceMillisLeft} (time to the trip while {@link #VIGIL_WARNING}, else 0),
  *       {@code byte horn}, {@code byte incident} (0 none, 1 door fault, 2 held, 3 sick passenger,
- *       4 passenger alarm), {@code varint incidentMillisLeft} (0 = open-ended). Sent to each crew
+ *       4 passenger alarm), {@code varint incidentMillisLeft} (0 = open-ended), {@code byte flags2} ({@link #FLAG2_WINDOW_DOWN}
+ *       …, the conductor's window / door parts / berth / solo state). Sent to each crew
  *       member whenever any of it changes.</li>
  *   <li>{@link #BUZZ_S2C} {@code crew_buzz_in}: {@code byte fromRole}. One buzz from
  *       the other end of the train; the client groups presses into codes.</li>
@@ -66,6 +67,52 @@ public final class CrewProtocol {
     public static final Identifier HORN_SET_C2S = StationAnnouncer.id("crew_horn_set");
     /** Empty: the driver finished (or skipped) the startup ritual; the train may take power. */
     public static final Identifier STARTUP_C2S = StationAnnouncer.id("crew_startup");
+    /**
+     * Conductor actions (CONDUCTOR_PLAN.md): {@code byte action} = {@link #ACT_WINDOW_DOWN} …
+     * {@link #ACT_POINTED}. The window and the zebra-board berth check are reported by the
+     * client (it owns the camera and sees the blocks); the server enforces them on the doors.
+     */
+    public static final Identifier CONDUCTOR_C2S = StationAnnouncer.id("crew_conductor");
+    /**
+     * Two-part doors, to every player near the train: {@code long vehicleId}, {@code varint
+     * splitCar} (the guard's car), {@code byte mask} ({@link #PART_REAR} | {@link #PART_FRONT},
+     * 0 = every door follows MTR again). Cars behind the split car (in the direction of travel)
+     * are the REAR part; the split car and the cars ahead are the FRONT part. A closed part is
+     * drawn shut by each client (MTR itself only knows one door value per train). Resent every
+     * second while a part is closed; a client forgets a mask not refreshed for 3 s.
+     */
+    public static final Identifier DOOR_PARTS_S2C = StationAnnouncer.id("crew_door_parts");
+
+    public static final byte ACT_WINDOW_DOWN = 1;
+    public static final byte ACT_WINDOW_UP = 2;
+    /** Reopen every door at this stop (the conductor's reopen key). */
+    public static final byte ACT_REOPEN = 3;
+    /** Berth check: no zebra board in sight of the conductor's spot here (no check). */
+    public static final byte ACT_BERTH_NONE = 4;
+    /** Berth check: a zebra board is in sight and has not been pointed at yet. */
+    public static final byte ACT_BERTH_BOARD = 5;
+    /** Berth check: the conductor pointed at the zebra board. */
+    public static final byte ACT_POINTED = 6;
+
+    public static final int PART_REAR = 1;
+    public static final int PART_FRONT = 2;
+
+    /** Second status flag byte (appended to STATUS): the conductor's window is down. */
+    public static final int FLAG2_WINDOW_DOWN = 1;
+    /** The rear part's doors are closed (MTR's doors still open). */
+    public static final int FLAG2_REAR_CLOSED = 1 << 1;
+    /** The front part's doors are closed. */
+    public static final int FLAG2_FRONT_CLOSED = 1 << 2;
+    /** The train has cars behind the guard (two-part doors apply). */
+    public static final int FLAG2_HAS_REAR = 1 << 3;
+    /** A zebra board is in sight here and still needs pointing at. */
+    public static final int FLAG2_POINT_NEEDED = 1 << 4;
+    /** The conductor pointed at the zebra board at this stop. */
+    public static final int FLAG2_POINTED = 1 << 5;
+    /** Solo conductor on an automatic train: the computer drives, the guard works the doors. */
+    public static final int FLAG2_SOLO = 1 << 6;
+    /** Every door is shut ("indication"). */
+    public static final int FLAG2_INDICATION = 1 << 7;
 
     public static final byte ROLE_NONE = 0;
     public static final byte ROLE_DRIVER = 1;
@@ -118,6 +165,22 @@ public final class CrewProtocol {
     public static final byte MSG_HORN_NOT_ALLOWED = 23;
     /** The manual siding has no generated path (no stop times): its train would go straight back into the depot. */
     public static final byte MSG_SLOT_NO_PATH = 24;
+    /** Pull the window down (lean out) before working the doors. */
+    public static final byte MSG_WINDOW_FIRST = 25;
+    /** Point at the zebra board before opening the doors. */
+    public static final byte MSG_POINT_FIRST = 26;
+    /** Rear part closed; the next door press closes the front part. */
+    public static final byte MSG_REAR_CLOSED = 27;
+    /** Solo conductor: the computer drives this train, you work the doors. */
+    public static final byte MSG_SOLO_START = 28;
+    /** Solo conductor: the train left without you closing up (you took too long). */
+    public static final byte MSG_SOLO_TIMEOUT = 29;
+    /** Doors reopened. */
+    public static final byte MSG_REOPENED = 30;
+    /** Conductor mode: run taken; the train leaves the yard by itself at its time, the guard works the doors. */
+    public static final byte MSG_CONDUCTOR_CLAIMED = 31;
+    /** Conductor mode refused: a driver holds this train's driver role (they pick the run). */
+    public static final byte MSG_CONDUCTOR_HAS_DRIVER = 32;
 
     /** Horn options, index = the {@code byte horn} on the wire; sound id {@code station_announcer:horn_<name>}. */
     public static final String[] HORNS = {"nyc", "lirr", "euro", "steam"};

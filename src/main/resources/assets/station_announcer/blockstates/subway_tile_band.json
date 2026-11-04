@@ -1,7 +1,46 @@
 {
   "variants": {
-    "": {
+    "rise=east,shape=straight": {
       "model": "station_announcer:block/subway_tile_band"
+    },
+    "rise=east,shape=lower": {
+      "model": "station_announcer:block/subway_tile_band_step_lower"
+    },
+    "rise=east,shape=upper": {
+      "model": "station_announcer:block/subway_tile_band_step_upper"
+    },
+    "rise=south,shape=straight": {
+      "model": "station_announcer:block/subway_tile_band"
+    },
+    "rise=south,shape=lower": {
+      "model": "station_announcer:block/subway_tile_band_step_lower",
+      "y": 90
+    },
+    "rise=south,shape=upper": {
+      "model": "station_announcer:block/subway_tile_band_step_upper",
+      "y": 90
+    },
+    "rise=west,shape=straight": {
+      "model": "station_announcer:block/subway_tile_band"
+    },
+    "rise=west,shape=lower": {
+      "model": "station_announcer:block/subway_tile_band_step_lower",
+      "y": 180
+    },
+    "rise=west,shape=upper": {
+      "model": "station_announcer:block/subway_tile_band_step_upper",
+      "y": 180
+    },
+    "rise=north,shape=straight": {
+      "model": "station_announcer:block/subway_tile_band"
+    },
+    "rise=north,shape=lower": {
+      "model": "station_announcer:block/subway_tile_band_step_lower",
+      "y": 270
+    },
+    "rise=north,shape=upper": {
+      "model": "station_announcer:block/subway_tile_band_step_upper",
+      "y": 270
     }
   }
 }

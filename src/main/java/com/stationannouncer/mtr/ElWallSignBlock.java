@@ -25,6 +25,13 @@ public class ElWallSignBlock extends ElWallBlock implements BlockEntityProvider 
         super(settings);
     }
 
+    /** The sign board's model draws its run end from LEFT. */
+    @Override
+    protected boolean drawsLeft() {
+        return true;
+    }
+
+
     @Nullable
     @Override
     public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {

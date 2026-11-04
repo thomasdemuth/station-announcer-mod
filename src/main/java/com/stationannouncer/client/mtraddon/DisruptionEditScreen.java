@@ -39,7 +39,7 @@ import java.util.Set;
  * screen at large GUI scales.</p>
  */
 @Environment(EnvType.CLIENT)
-public class DisruptionEditScreen extends Screen {
+public class DisruptionEditScreen extends Screen implements com.stationannouncer.client.gui.EscGuard.Guarded {
     private static final int PANEL_WIDTH = 360;
     private static final int WIDGET_HEIGHT = 20;
     private static final int SMALL_HEIGHT = 18;
@@ -96,6 +96,44 @@ public class DisruptionEditScreen extends Screen {
             routeIds.addAll(existing.routeIds());
         }
         this.picker = new LinePicker(routeIds, PANEL_WIDTH);
+        this.savedSnapshot = snapshot();
+    }
+
+    /** What Save would write when the screen opened (Esc asks before throwing edits away). */
+    private final String savedSnapshot;
+
+    /** The fields Done sends (times as the sliders' minutes, routes as a set). */
+    private String snapshot() {
+        String text = message == null ? "" : message.trim();
+        return text + "|" + severity + "|" + active + "|" + startInMinutes + "|" + durationMinutes
+                + "|" + new java.util.TreeSet<>(routeIds);
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        // Done sends nothing while the message is blank, so there is nothing to save either.
+        String text = message == null ? "" : message.trim();
+        return !text.isBlank() && !snapshot().equals(savedSnapshot);
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+        close();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == 256 && shouldCloseOnEsc()) { // escape: ask first when something changed
+            com.stationannouncer.client.gui.EscGuard.requestClose(this);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

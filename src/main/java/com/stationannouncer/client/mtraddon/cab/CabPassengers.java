@@ -110,7 +110,11 @@ public final class CabPassengers {
     private static long sessionSeed;
     /** Doorways of the standing train: 4 floats each — outside x, z, inside x, z. */
     private static float[] doors = new float[64];
+    /** Car index of each doorway (two-part doors: a closed part's doorways are skipped). */
+    private static int[] doorCars = new int[16];
     private static int doorCount;
+    private static long doorsVehicle;
+    private static boolean doorsReversed;
     private static int boarding;
 
     private CabPassengers() {
@@ -118,6 +122,7 @@ public final class CabPassengers {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(CabPassengers::tick);
+        CabQuestions.register(); // passengers who come to the crew window with questions
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             forget();
             DOORWAYS.clear();
@@ -383,6 +388,7 @@ public final class CabPassengers {
 
     /** The train left the platform: score whoever wanted it and is still on the platform. */
     private static void endSession() {
+        CabQuestions.onSessionEnd(); // an unanswered question at departure = ignored
         PaxPlatform platform = find(sessionPlatform);
         if (platform != null) {
             int left = 0;
@@ -432,6 +438,8 @@ public final class CabPassengers {
     /** Doorway positions of the standing train, in the world (once per stop). */
     private static void computeDoors(VehicleExtension vehicle) {
         doorCount = 0;
+        doorsVehicle = vehicle.getId();
+        doorsReversed = vehicle.getReversed();
         // The unsmoothed positions (core Vehicle): the smoothed variant is hooked for the lean renderer.
         ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars
                 = vehicle.getVehicleCarsAndPositions();
@@ -453,21 +461,21 @@ public final class CabPassengers {
             float[] local = doorways(mode, car.getVehicleId(), i, total);
             if (local != null) {
                 for (int j = 0; j + 1 < local.length; j += 2) {
-                    addDoor(carPosition, local[j], local[j + 1], halfWidth);
+                    addDoor(carPosition, local[j], local[j + 1], halfWidth, i);
                 }
             } else {
                 double length = car.getLength();
                 int count = Math.max(1, (int) Math.round(length / 7));
                 for (int k = 0; k < count; k++) {
                     double z = (k + 0.5) * length / count - length / 2;
-                    addDoor(carPosition, halfWidth, z, halfWidth);
-                    addDoor(carPosition, -halfWidth, z, halfWidth);
+                    addDoor(carPosition, halfWidth, z, halfWidth, i);
+                    addDoor(carPosition, -halfWidth, z, halfWidth, i);
                 }
             }
         }
     }
 
-    private static void addDoor(PositionAndRotation carPosition, double localX, double localZ, double halfWidth) {
+    private static void addDoor(PositionAndRotation carPosition, double localX, double localZ, double halfWidth, int car) {
         if (Math.abs(localX) < 0.3) {
             return; // an end/gangway doorway, not a side door
         }
@@ -480,6 +488,10 @@ public final class CabPassengers {
             System.arraycopy(doors, 0, grown, 0, doors.length);
             doors = grown;
         }
+        if (doorCount >= doorCars.length) {
+            doorCars = java.util.Arrays.copyOf(doorCars, doorCars.length * 2);
+        }
+        doorCars[doorCount] = car;
         int o = doorCount * 4;
         doors[o] = (float) outside.x;
         doors[o + 1] = (float) outside.z;
@@ -557,7 +569,11 @@ public final class CabPassengers {
     private static int nearestDoor(double x, double z, double maxDistance) {
         int best = -1;
         double bestDistance = maxDistance * maxDistance;
+        boolean parts = com.stationannouncer.client.mtraddon.crew.ConductorClient.anyPartsClosed();
         for (int i = 0; i < doorCount; i++) {
+            if (parts && com.stationannouncer.client.mtraddon.crew.ConductorClient.carClosed(doorsVehicle, doorCars[i], doorsReversed)) {
+                continue; // the conductor closed this part of the train
+            }
             double dx = doors[i * 4] - x;
             double dz = doors[i * 4 + 1] - z;
             double d = dx * dx + dz * dz;
@@ -763,6 +779,7 @@ public final class CabPassengers {
             PaxPerson person = PEOPLE.get(i);
             switch (person.state) {
                 case PaxPerson.WAITING -> idle(person);
+                case PaxPerson.ASKING -> faceCrew(person);
                 case PaxPerson.QUEUED -> {
                     if (sessionDoorsOpen && person.platform.platformId == sessionPlatform) {
                         if (--person.delay <= 0) {
@@ -824,6 +841,12 @@ public final class CabPassengers {
                 person.targetZ = person.nextZ;
                 person.speed = Math.min(person.speed, WALK_MIN);
             }
+            case PaxPerson.ASK_WALK -> {
+                person.state = PaxPerson.ASKING;
+                person.delay = 0;
+                faceCrew(person);
+                CabQuestions.onArrivedAtWindow(person);
+            }
             case PaxPerson.ALIGHT_OUT -> {
                 person.state = PaxPerson.ALIGHT_BACK;
                 person.targetX = person.nextX;
@@ -834,7 +857,12 @@ public final class CabPassengers {
                 person.targetX = person.leaveX;
                 person.targetZ = person.leaveZ;
             }
-            default -> despawn(index); // INTO_TRAIN (boarded) or LEAVING (walked off)
+            default -> {
+                if (person.state == PaxPerson.INTO_TRAIN) {
+                    CabQuestions.onBoarded(person);
+                }
+                despawn(index); // INTO_TRAIN (boarded) or LEAVING (walked off)
+            }
         }
     }
 
@@ -874,6 +902,183 @@ public final class CabPassengers {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
+    // ------------------------------------------------------------- questions
+
+    /** Platform of the current stop session (doors opened there), 0 = none. */
+    static long sessionPlatformId() {
+        return sessionPlatform;
+    }
+
+    static boolean sessionDoorsOpen() {
+        return sessionDoorsOpen;
+    }
+
+    @Nullable
+    static PaxPlatform sessionPlatformData() {
+        return sessionPlatform == 0 ? null : find(sessionPlatform);
+    }
+
+    static boolean alive(PaxPerson person) {
+        return PEOPLE.contains(person);
+    }
+
+    /** A waiting passenger of the current stop near the crew spot (prefers those boarding this train), or null. */
+    @Nullable
+    static PaxPerson pickAsker(double px, double pz, double maxDistance, Random random) {
+        PaxPlatform platform = sessionPlatformData();
+        if (platform == null) {
+            return null;
+        }
+        List<PaxPerson> near = new ArrayList<>();
+        for (PaxPerson person : PEOPLE) {
+            if (person.platform == platform && (person.state == PaxPerson.WAITING || person.state == PaxPerson.QUEUED)
+                    && sq(person.x - px, person.z - pz) <= maxDistance * maxDistance) {
+                near.add(person);
+            }
+        }
+        return near.isEmpty() ? null : near.get(random.nextInt(near.size()));
+    }
+
+    /** Sends a passenger to the window spot (a front-row point beside the crew member). False if none fits. */
+    static boolean sendToWindow(PaxPerson person, double px, double pz) {
+        PaxPlatform platform = person.platform;
+        int best = -1;
+        double bestDistance = 6 * 6;
+        for (int i = 0; i < platform.slotCount; i++) {
+            if (platform.slotRow[i] != 0) {
+                continue;
+            }
+            double d = sq(platform.slotX[i] - px, platform.slotZ[i] - pz);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            return false;
+        }
+        releaseSlot(person);
+        person.state = PaxPerson.ASK_WALK;
+        person.targetX = platform.slotX[best];
+        person.targetZ = platform.slotZ[best];
+        person.speed = Math.max(person.speed, WALK_MIN + 0.4);
+        return true;
+    }
+
+    /** The answer was "yes, this train": they board if the doors are open, else wait for it. */
+    static void board(PaxPerson person) {
+        person.intent = true;
+        if (sessionDoorsOpen && person.platform.platformId == sessionPlatform) {
+            startBoarding(person);
+            if (person.state == PaxPerson.WAITING) {
+                goToSlot(person);
+            }
+        } else {
+            goToSlot(person);
+        }
+    }
+
+    /** Back to waiting (not for this train). */
+    static void backToWaiting(PaxPerson person) {
+        person.intent = false;
+        goToSlot(person);
+    }
+
+    /** Walks off along the platform toward its nearer end and despawns (asked, got an answer, left). */
+    static void walkOff(PaxPerson person) {
+        PaxPlatform platform = person.platform;
+        person.intent = false;
+        releaseSlot(person);
+        int slot = platform.nearestSlot(person.x, person.z, true, 8);
+        if (slot < 0) {
+            goToSlot(person);
+            return;
+        }
+        double s = platform.slotS[slot];
+        double direction = s < platform.length / 2 ? -1 : 1;
+        double room = direction < 0 ? s : platform.length - s;
+        double walk = Math.max(0, Math.min(10 + person.random.nextDouble() * 6, room - 0.5));
+        person.state = PaxPerson.ALIGHT_BACK; // back of the platform first, then off along it
+        person.targetX = platform.slotX[slot];
+        person.targetZ = platform.slotZ[slot];
+        person.leaveX = person.targetX + platform.slotTanX[slot] * direction * walk;
+        person.leaveZ = person.targetZ + platform.slotTanZ[slot] * direction * walk;
+    }
+
+    /**
+     * A late passenger far down the platform running for the open doors ("Can you hold the door?").
+     * Picks the back-row slot 14–40 blocks from the crew spot with a doorway in reach. Null if none.
+     */
+    @Nullable
+    static PaxPerson spawnHoldRunner(double px, double pz, Random random) {
+        PaxPlatform platform = sessionPlatformData();
+        if (platform == null || !sessionDoorsOpen || doorCount == 0) {
+            return null;
+        }
+        int best = -1;
+        double bestScore = -1;
+        for (int i = 0; i < platform.slotCount; i++) {
+            if (platform.slotRow[i] != PaxPlatform.BACK_ROW) {
+                continue;
+            }
+            double d = Math.sqrt(sq(platform.slotX[i] - px, platform.slotZ[i] - pz));
+            if (d < 14 || d > 40 || nearestDoor(platform.slotX[i], platform.slotZ[i], MAX_DOOR_REACH) < 0) {
+                continue;
+            }
+            double score = d + random.nextDouble() * 6;
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            return null;
+        }
+        PaxPerson person = spawn(platform, random.nextLong(), platform.slotX[best], platform.slotY[best],
+                platform.slotZ[best], platform.slotYaw[best]);
+        if (person == null) {
+            return null;
+        }
+        sessionRunners++;
+        person.intent = true;
+        person.speed = RUN_SPEED * 0.8;
+        startTowardDoor(person, nearestDoor(person.x, person.z, MAX_DOOR_REACH));
+        return person;
+    }
+
+    /** "Sorry, closing": the runner stops and waits for the next train (not counted as left behind). */
+    static void giveUp(PaxPerson person) {
+        person.intent = false;
+        person.speed = WALK_MIN;
+        goToSlot(person);
+    }
+
+    private static void releaseSlot(PaxPerson person) {
+        if (person.slot >= 0) {
+            person.platform.taken[person.slot] = false;
+            person.slot = -1;
+        }
+    }
+
+    /** Asking: keep facing the crew member. */
+    private static void faceCrew(PaxPerson person) {
+        if (--person.delay > 0) {
+            return;
+        }
+        person.delay = 10;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) {
+            return;
+        }
+        person.yaw = PaxPlatform.yawOf(client.player.getX() - person.x, client.player.getZ() - person.z);
+        person.entity.updateTrackedPositionAndAngles(person.x, person.y, person.z, person.yaw, 0, 6);
+        person.entity.updateTrackedHeadRotation(person.yaw, 6);
+    }
+
+    private static double sq(double dx, double dz) {
+        return dx * dx + dz * dz;
+    }
+
     // --------------------------------------------------------------- cleanup
 
     /** Removes one person (swap-remove: callers iterate backwards). */
@@ -907,6 +1112,7 @@ public final class CabPassengers {
 
     /** Drops every reference without touching the world (disconnect, world gone). */
     private static void forget() {
+        CabQuestions.forget();
         PEOPLE.clear();
         PLATFORMS.clear();
         resetSession();

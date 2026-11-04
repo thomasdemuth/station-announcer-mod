@@ -63,6 +63,10 @@ public class EdgeRunItem extends BlockItem {
                 }
                 // the outside cell is taken (a column, another block): do not drop the course
                 // onto the floor inside instead - that is never what a far-edge click meant
+                if (!context.getWorld().isClient) {
+                    context.getPlayer().sendMessage(net.minecraft.text.Text.translatable(
+                            "msg.station_announcer.edge_run.blocked"), true);
+                }
                 return ActionResult.FAIL;
             }
         }

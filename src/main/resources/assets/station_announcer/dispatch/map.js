@@ -39,6 +39,9 @@ const PLAYER_PARAM = new URLSearchParams(location.search).get("player") || "";
 const DEEP_FROM = new URLSearchParams(location.search).get("from") || "";
 const DEEP_TO = new URLSearchParams(location.search).get("to") || "";
 const PREFS_KEY = "sa_mapplus_prefs";
+/** The plain hide-this-layer switches (prefs key -> true = hidden). */
+const LAYER_PREFS = ["hidePlaces", "hideExits", "hideWalks", "hideBullets", "hideTerrain"];
+
 
 /**
  * PALETTES. The canvas cannot read CSS custom properties, so every colour the 2D
@@ -59,6 +62,7 @@ const THEMES = {
 		// the express/local ring (feature 1) has NO fill, so on paper it reads in ink;
 		// on the near-black dark ground the same ink would disappear — see THEMES.dark
 		openStroke: "#1c1f23",
+		localFill: "#111214", localStroke: "#ffffff",
 		player: "#1a73e8", playerHalo: "rgba(26,115,232,0.16)", playerOther: "#7d8792",
 		// satellite imagery is drawn over the paper fill at this alpha (feature 5)
 		satAlpha: 0.85,
@@ -71,6 +75,7 @@ const THEMES = {
 		chip: "#1a1b20", chipInk: "#dfe3e8", chipShadow: "rgba(0,0,0,0.55)",
 		glyphFill: "#ffffff", glyphStroke: "#0b0b0f",
 		openStroke: "#ffffff",
+		localFill: "#0b0b0f", localStroke: "#ffffff",
 		player: "#4c8dff", playerHalo: "rgba(76,141,255,0.22)", playerOther: "#9aa4b0",
 		// darker in dark mode: full-brightness aerial imagery under white type is unreadable
 		satAlpha: 0.6,
@@ -378,6 +383,11 @@ const state = {
 		satBrightness: 1,          // multiplies the theme's satellite alpha, 0.3..1
 		labelScale: 1,             // multiplies every station label's font size, 0.8..1.3
 		hideLabels: false,         // station names off (dots stay; the selection keeps its own)
+		hidePlaces: false,         // places, their labels and district names off
+		hideExits: false,          // exit badges off (a selected journey keeps the exits it uses)
+		hideWalks: false,          // transfer walk bars + street links off
+		hideBullets: false,        // line bullets beside station names off
+		hideTerrain: false,        // schematic water / woods / snow off (plain paper)
 	},
 };
 
@@ -744,6 +754,11 @@ function applyMapdata(md) {
 			state.routes.set(r.id, rt);
 		}
 		rt.mode = r.mode || "train";
+		// the Line style editor's bullet (text / shape / lettering) — routeLabelInfo reads
+		// these; they used to be dropped here, so Map+ never showed a styled bullet
+		rt.bulletLabel = r.bulletLabel != null ? String(r.bulletLabel) : null;
+		rt.bulletShape = r.bulletShape || null;
+		rt.bulletText = r.bulletText || null;
 		rt.platforms = r.platforms || [];
 		rt.legs = r.legs || [];
 		rt.durations = r.durations || [];
@@ -1799,8 +1814,12 @@ const bulletInks = new Map();
 function routeLabelInfoBase(rt) {
 	// The Line style editor's own text wins over every naming rule.
 	const custom = rt && rt.bulletLabel != null ? String(rt.bulletLabel).trim() : "";
-	if (custom) return { label: custom, strong: true, word: "" };
 	const num = rt && rt.number != null ? String(rt.number).trim() : "";
+	if (custom) {
+		// a route numbered "2*" under a line styled "2" is still the express diamond
+		const mark = !rt.bulletShape && num.length === custom.length + 1 && num.startsWith(custom) ? num.slice(-1) : "";
+		return { label: custom + (/[*#~]/.test(mark) ? mark : ""), strong: true, word: "" };
+	}
 	const fromNum = stripDirectionTokens(num);
 	if (fromNum) return { label: fromNum, strong: true, word: "" };
 	const dest = stripDirectionTokens(routeDest(rt && rt.name));
@@ -1920,6 +1939,9 @@ function buildLines() {
 			}
 		} else if (info.word) {
 			line.nameWords.add(info.word);
+			// keep the Line style shape on a name-derived bullet ("V~" = hexagon)
+			const sfx = /[*#~]$/.exec(info.label);
+			if (sfx) line.wordSuffix = sfx[0];
 		}
 	}
 	// Name-derived bullets: only for lines with NO real service letter (a line whose
@@ -1938,10 +1960,12 @@ function buildLines() {
 			}
 			taken.add(label.toLowerCase());
 			state.weakLabels.set(word.toLowerCase(), label);
-			line.serviceLabels.push(label);
+			line.serviceLabels.push(label + (line.wordSuffix || ""));
 		}
 	}
 	for (const line of state.lines.values()) line.serviceLabels.sort(compareServiceLabels);
+	// re-key the forced lettering now that name-derived letters are final
+	for (const rt of candidateRoutes()) routeLabelInfo(rt);
 	return state.lines;
 }
 
@@ -2530,7 +2554,10 @@ function buildSegments() {
 		byColor.get(s.hex).push(s);
 		state.segByPair.set(s.id, s);
 	}
-	for (const segs of byColor.values()) suppressCoveredSegments(segs);
+	for (const segs of byColor.values()) {
+		suppressCoveredSegments(segs);
+		suppressSkipStopSegments(segs);
+	}
 
 	/* --- 4. arrive at every shared station along ONE axis (no folding) --- */
 	const drawn = all.filter((s) => !s.suppressed);
@@ -2603,6 +2630,110 @@ function suppressCoveredSegments(segs) {
 		s.suppressed = true;
 		s.coveredBy = coveringChain(segs.filter((o) => by.has(o.id)), s.partA, s.partB, [...by]);
 	}
+}
+
+/**
+ * SECOND express pass, by topology rather than by tracing the same rails. An express of
+ * colour X that skips stops a local of the SAME colour serves (E: Canarsie -> Albany,
+ * C: Canarsie -> JKP -> Wrightwood -> State -> HWL -> Albany) is the MTA's one line
+ * with local/express dots, even when the express has its own track a block or two away
+ * — drawing it separately crossed the local in a figure 8 at Wrightwood. Suppressed when:
+ * a chain of this colour's other live segments joins the same two parts through at least
+ * one stop; the chain is not a huge detour (<= SKIP_CHAIN_RATIO of the express); and the
+ * express never strays further from it than SKIP_STRAY (blocks, or a share of its length).
+ */
+const SKIP_CHAIN_RATIO = 2.2;
+const SKIP_STRAY = 90, SKIP_STRAY_FRAC = 0.3;
+
+function suppressSkipStopSegments(segs) {
+	const order = segs.filter((x) => !x.suppressed).sort((a, b) => b.len - a.len);
+	for (const s of order) {
+		const chain = shortestSegChain(segs, s);
+		if (!chain || chain.segs.length < 2) continue;
+		if (chain.len > s.len * SKIP_CHAIN_RATIO) continue;
+		if (!routeRunsChain(s.hex, chainParts(chain.segs, s.partA))) continue;
+		const stray = Math.max(SKIP_STRAY, s.len * SKIP_STRAY_FRAC);
+		let ok = true;
+		for (const p of s.samples) {
+			let best = Infinity;
+			for (const o of chain.segs) {
+				best = Math.min(best, pointPolylineDist(p, o.pts));
+				if (best <= stray) break;
+			}
+			if (best > stray) { ok = false; break; }
+		}
+		if (!ok) continue;
+		s.suppressed = true;
+		s.coveredBy = chain.segs.map((o) => o.id).sort();
+	}
+}
+
+/** The parts a chain of segments visits, in order from `start`. */
+function chainParts(segs, start) {
+	const out = [start];
+	let cur = start;
+	for (const o of segs) {
+		cur = o.partA === cur ? o.partB : o.partA;
+		out.push(cur);
+	}
+	return out;
+}
+
+/**
+ * Do routes of colour `hex` call at `parts` as consecutive stops in BOTH directions?
+ * A one-way LOOP (Route 19: in via Hyde Park, out direct) only runs each side one way,
+ * so its sides are never mistaken for an express and its local.
+ */
+function routeRunsChain(hex, parts) {
+	const want = parts.join("|"), back = parts.slice().reverse().join("|");
+	let fwd = false, rev = false;
+	for (const rt of candidateRoutes()) {
+		if (rt.hex !== hex) continue;
+		const seq = [];
+		for (const pid of rt.platforms || []) {
+			const part = partOfPlatform(pid);
+			if (part && seq[seq.length - 1] !== part) seq.push(part);
+		}
+		for (let i = 0; i + parts.length <= seq.length; i++) {
+			const run = seq.slice(i, i + parts.length).join("|");
+			if (run === want) fwd = true;
+			if (run === back) rev = true;
+		}
+		if (fwd && rev) return true;
+	}
+	return false;
+}
+
+/** Shortest (by drawn length) chain of `segs`' live members joining skip's two parts, skip excluded. */
+function shortestSegChain(segs, skip) {
+	const adj = new Map();
+	for (const o of segs) {
+		if (o === skip || o.suppressed) continue;
+		for (const [a, b] of [[o.partA, o.partB], [o.partB, o.partA]]) {
+			if (!adj.has(a)) adj.set(a, []);
+			adj.get(a).push({ to: b, seg: o });
+		}
+	}
+	const distTo = new Map([[skip.partA, 0]]);
+	const prev = new Map();
+	const open = [skip.partA];
+	while (open.length) {
+		open.sort((a, b) => distTo.get(a) - distTo.get(b));
+		const cur = open.shift();
+		if (cur === skip.partB) break;
+		for (const e of adj.get(cur) || []) {
+			const d = distTo.get(cur) + e.seg.len;
+			if (d < (distTo.has(e.to) ? distTo.get(e.to) : Infinity)) {
+				distTo.set(e.to, d);
+				prev.set(e.to, { from: cur, seg: e.seg });
+				if (!open.includes(e.to)) open.push(e.to);
+			}
+		}
+	}
+	if (!prev.has(skip.partB)) return null;
+	const out = [];
+	for (let p = skip.partB; prev.has(p); p = prev.get(p).from) out.push(prev.get(p).seg);
+	return { segs: out.reverse(), len: distTo.get(skip.partB) };
 }
 
 /**
@@ -2888,8 +3019,9 @@ function computeStopMarks() {
 		byLine.get(rt.hex).push({ covers, stops });
 	}
 
-	/* 3. the verdict per part */
+	/* 3. the verdict per part (and which lines run an express somewhere at all) */
 	const marks = new Map();
+	state.expressLines = new Set();
 	for (const [partId, hexes] of stopsAt) {
 		const incident = segsAtPart.get(partId);
 		let full = true;
@@ -2899,7 +3031,7 @@ function computeStopMarks() {
 				if (!incident) continue;
 				let through = false;
 				for (const id of svc.covers) if (incident.has(id)) { through = true; break; }
-				if (through) { full = false; break; }                      // runs past: local only
+				if (through) { full = false; state.expressLines.add(hex); break; } // runs past: local only
 			}
 			if (!full) break;
 		}
@@ -3289,12 +3421,12 @@ function drawStatic(dpr) {
 	//    SELECTED but nothing scanned the styled mask is drawn instead — a blank page
 	//    would be strictly less map than the rider had a moment ago.
 	if (satEnabled() && satHasTiles()) drawSatellite(g, vp);
-	else drawMaskMap(g, vp);
+	else if (!state.prefs.hideTerrain) drawMaskMap(g, vp);
 
 	// district names sit on the land, under everything that moves or can be clicked
 	state.placeHits = [];
 	state.exitHits = [];
-	drawDistricts(g, vp, state.selection);
+	if (!state.prefs.hidePlaces) drawDistricts(g, vp, state.selection);
 
 	const sel = state.selection;
 	const journeyKeys = sel ? sel.ribbonKeys : null;
@@ -3318,13 +3450,15 @@ function drawStatic(dpr) {
 
 	// 4. walk connectors between split-station parts, then the cross-STATION street
 	//    transfers (they mean the same thing to a rider, so they look the same)
-	drawWalks(g, vp, sel ? PALETTE.dim : 1);
-	drawStreetLinks(g, vp, sel ? PALETTE.dim : 1);
+	if (!state.prefs.hideWalks) {
+		drawWalks(g, vp, sel ? PALETTE.dim : 1);
+		drawStreetLinks(g, vp, sel ? PALETTE.dim : 1);
+	}
 
 	// 5. station glyphs, then the wayfinding pins (exits at street level, places)
 	drawGlyphs(g, vp, sel);
-	drawExitPins(g, vp, sel);
-	drawPlaces(g, vp, sel);
+	if (!state.prefs.hideExits) drawExitPins(g, vp, sel);
+	if (!state.prefs.hidePlaces) drawPlaces(g, vp, sel);
 
 	// journey overlay: glow + full-strength ribbons, walks, glyphs, origin/destination
 	if (sel) drawJourneyOverlay(g, vp);
@@ -3332,7 +3466,7 @@ function drawStatic(dpr) {
 	// 6. labels last so nothing paints over them; place names only where a station
 	//    name has not already claimed the space
 	drawLabels(g, vp, sel);
-	drawPlaceLabels(g, vp, sel);
+	if (!state.prefs.hidePlaces) drawPlaceLabels(g, vp, sel);
 }
 
 /**
@@ -3499,16 +3633,18 @@ function drawGlyphs(g, vp, sel) {
 
 function drawGlyph(g, gl, s, w) {
 	const [sx, sy] = worldToScreen(gl.x, gl.z);
-	// EXPRESS/LOCAL (feature 1): a stop some service of its own line runs past is drawn
-	// smaller, as a thinner ring with NO fill — the line shows through it, which is
-	// exactly the NYC "local only" mark. Everything else keeps the solid white glyph.
-	const open = gl.fullService === false;
-	const r = (gl.main ? 6 : 5.2) * s * (gl.weight > 3 ? 1.12 : 1) * (open ? 0.76 : 1);
-	g.fillStyle = PALETTE.glyphFill;
-	g.strokeStyle = open ? PALETTE.openStroke : PALETTE.glyphStroke;
-	g.lineWidth = (gl.main ? 3 : 2.5) * s * (open ? 0.68 : 1);
+	// EXPRESS/LOCAL (feature 1): a stop some service of its own line runs past is a
+	// LOCAL stop, drawn the NYC way — a smaller solid black dot with a white ring
+	// (Thomas, 2026-10-27: the old hollow ring read badly). Every other stop keeps
+	// the white glyph with the dark outline.
+	const local = isLocalGlyph(gl);
+	const r = (gl.main ? 6 : 5.2) * s * (gl.weight > 3 ? 1.12 : 1) * (local ? 0.78 : 1);
+	g.fillStyle = local ? PALETTE.localFill : PALETTE.glyphFill;
+	g.strokeStyle = local ? PALETTE.localStroke : PALETTE.glyphStroke;
+	g.lineWidth = (gl.main ? 3 : 2.5) * s * (local ? 0.72 : 1);
 	g.lineJoin = "round";
-	const paint = () => { if (!open) g.fill(); g.stroke(); };
+	// stroke first, fill over its inner half: the ring stays crisp and the dot keeps its size
+	const paint = () => { if (local) { g.stroke(); g.fill(); } else { g.fill(); g.stroke(); } };
 	gl.drawR = r;
 	if (gl.capsule && gl.colors.length >= 3) {
 		// Big interchange: a large plain circle (NYC-map style), wide enough to cover
@@ -3542,6 +3678,26 @@ function drawGlyph(g, gl, s, w) {
 	// NOTE: the accessibility badge is drawn by drawLabels, inline after the
 	// station name — anchoring it to the dot while the label floats produced
 	// misaligned orphan badges (play-test feedback).
+}
+
+/**
+ * The NYC rule for the black dot: a LOCAL stop is one an express service of its line
+ * runs past, or any stop on a line that has no express at all. Express stops,
+ * interchanges (2+ lines, a split station, a street transfer) stay white.
+ */
+function isLocalGlyph(gl) {
+	if (gl.localDot !== undefined) return gl.localDot;
+	let local;
+	if (gl.capsule || (gl.colors || []).length !== 1) local = false;
+	else if (gl.fullService === false) local = true;
+	else {
+		const st = state.stations.get(gl.stationId);
+		const split = !!(st && st.parts && st.parts.length > 1);
+		const street = state.streetLinks.some((w) => w.partA === gl.partId || w.partB === gl.partId);
+		local = !split && !street && !(state.expressLines && state.expressLines.has(gl.colors[0]));
+	}
+	gl.localDot = local;
+	return local;
 }
 
 /**
@@ -3586,7 +3742,7 @@ function drawBullet(g, x, y, R, hex, label) {
  * bullet, the terminal marker.
  */
 function labelBullets(gl) {
-	if (!gl.colors || !gl.colors.length) return [];
+	if (state.prefs.hideBullets || !gl.colors || !gl.colors.length) return [];
 	const zoomed = state.view.scale >= BULLET_ZOOM;
 	const interchange = gl.colors.length >= 2;
 	const colorInt = (hex) => { const l = state.lines.get(hex); return l ? l.colorInt : 0; };
@@ -5118,19 +5274,84 @@ function trainCardData(id) {
 	const rec = state.vehicles.get(id);
 	if (!rec) return null;
 	const rt = rec.route || null;
+	// the mapdata route carries the Line style bullet; the feed's copy does not
+	const full = rt && rt.id ? state.routes.get(String(rt.id)) : null;
 	const cars = rec.consist && (rec.consist.cars || rec.consist.carLengths);
-	const kmh = rec.data && Number.isFinite(rec.data.kmh) ? Math.round(rec.data.kmh) : null;
+	const d = rec.data || {};
+	const kmh = Number.isFinite(d.kmh) ? Math.round(d.kmh) : null;
+	const hex = full ? full.hex : rt ? colorHex(rt.color) : PALETTE.ink2;
 	return {
 		id,
-		hex: rt ? colorHex(rt.color) : PALETTE.ink2,
-		label: rt ? routeServiceLabel({ number: rt.number, display: routeBase(rt.name), name: rt.name }) : "",
+		hex,
+		label: full ? routeServiceLabel(full)
+			: rt ? routeServiceLabel({ number: rt.number, display: routeBase(rt.name), name: rt.name }) : "",
 		routeName: rt ? (routeBase(rt.name) || "Train") : "Train",
 		dest: rt ? firstLang(rt.dest || routeDest(rt.name)) : "",
 		cars: Array.isArray(cars) ? cars.length : 0,
+		depot: rec.consist && rec.consist.depot ? firstLang(rec.consist.depot) : "",
 		kmh,
-		doors: !!(rec.data && rec.data.doors),
+		doors: !!d.doors,
+		manual: !!d.manual,
+		lateMin: Number.isFinite(d.devMs) ? Math.round(d.devMs / 60000) : 0,
+		atStop: !!d.doors || (kmh === 0 && (d.dwellMs || 0) > 0),
+		here: vehicleCurrentStop(rec),
 		nextStop: vehicleNextStop(rec),
+		upcoming: vehicleUpcoming(rec, full, hex),
 	};
+}
+
+/** The stop a vehicle is standing at (its previous platform), when it is standing. */
+function vehicleCurrentStop(rec) {
+	const pl = rec && rec.data && rec.data.pPlat ? state.platforms.get(rec.data.pPlat) : null;
+	const st = pl ? state.stations.get(pl.stationId) : null;
+	return st ? { name: st.display, platform: pl.name || "", stationId: st.id } : null;
+}
+
+/**
+ * The next few stops of a vehicle's run (up to 4): name, minutes after the NEXT stop
+ * (from the route's leg durations — "+3 min"), and the other lines a rider can change
+ * to there, as bullets.
+ */
+function vehicleUpcoming(rec, full, ownHex) {
+	if (!full || !Array.isArray(full.platforms) || !full.platforms.length) return [];
+	const d = (rec && rec.data) || {};
+	const plats = full.platforms;
+	let i = d.nPlat ? plats.indexOf(String(d.nPlat)) : -1;
+	if (i < 0 && Number.isFinite(d.stop)) i = d.stop + 1;
+	if (i < 0 || i >= plats.length) return [];
+	const out = [];
+	let secs = 0;
+	for (let k = i; k < plats.length && out.length < 4; k++) {
+		if (k > i) {
+			const leg = full.durations && full.durations[k - 1];
+			secs += Number.isFinite(leg) ? leg / 1000 : 0;
+		}
+		const pl = state.platforms.get(plats[k]);
+		const st = pl ? state.stations.get(pl.stationId) : null;
+		if (!st) continue;
+		out.push({ name: st.display, after: k === i ? null
+			: secs < 90 ? Math.max(10, Math.round(secs / 10) * 10) + " s" : Math.round(secs / 60) + " min",
+			transfers: stationTransfers(st.id, ownHex), last: k === plats.length - 1 });
+	}
+	return out;
+}
+
+/** The bullets of every OTHER line calling at a station (by colour, in map order). */
+function stationTransfers(stationId, ownHex) {
+	const hexes = new Set();
+	for (const r of visibleRoutes()) {
+		if (r.hex === ownHex) continue;
+		for (const pid of r.platforms || []) {
+			const pl = state.platforms.get(pid);
+			if (pl && pl.stationId === stationId) { hexes.add(r.hex); break; }
+		}
+	}
+	const out = [];
+	const colorInt = (h) => { const l = state.lines.get(h); return l ? l.colorInt : 0; };
+	for (const h of [...hexes].sort((a, b) => colorInt(a) - colorInt(b))) {
+		for (const label of lineLabels(h)) out.push({ hex: h, label });
+	}
+	return out.slice(0, 6);
 }
 
 /**
@@ -5164,25 +5385,45 @@ function closeTrainCard() {
 
 function trainCardHtml(d, following) {
 	const bullet = d.label
-		? bulletHtml(d.label, d.hex, "sm")
+		? bulletHtml(d.label, d.hex, "md")
 		: `<span class="fc-swatch" style="background:${d.hex}"></span>`;
-	const head = d.dest ? "→ " + d.dest : d.routeName;
+	// status: where it is now, in one line a rider reads first
+	let status;
+	if (d.atStop && d.here) {
+		status = `<span class="fc-k">At</span> <b>${esc(d.here.name)}</b>${d.doors ? ' <span class="fc-tag">doors open</span>' : ""}`;
+	} else if (d.nextStop) {
+		status = `<span class="fc-k">Next</span> <b>${esc(d.nextStop.name)}</b>`;
+	} else {
+		status = `<span class="fc-k">${d.kmh ? "Running" : "Stopped"}</span>`;
+	}
+	const late = d.lateMin >= 1 ? `<span class="fc-late">${d.lateMin} min late</span>`
+		: d.lateMin <= -1 ? `<span class="fc-early">${-d.lateMin} min early</span>`
+		: `<span class="fc-ontime">On time</span>`;
+	const strip = d.upcoming.length ? `<ol class="fc-strip" style="--lc:${d.hex}">${d.upcoming.map((u, k) => `
+			<li class="${k === 0 ? "first" : ""}${u.last ? " last" : ""}">
+				<span class="fc-dot"></span>
+				<span class="fc-stop">${esc(u.name)}</span>
+				<span class="fc-xfer">${u.transfers.map((t) => bulletHtml(t.label, t.hex, "xs")).join("")}</span>
+				<span class="fc-eta">${u.after === null ? (d.atStop && d.here ? "" : "next") : "+" + u.after}</span>
+			</li>`).join("")}</ol>` : "";
 	const facts = [];
 	if (d.cars) facts.push(`${d.cars} car${d.cars === 1 ? "" : "s"}`);
-	if (d.kmh !== null) facts.push(d.doors && d.kmh === 0 ? "doors open" : d.kmh + " km/h");
+	if (d.kmh !== null && !d.atStop) facts.push(d.kmh + " km/h");
+	if (d.manual) facts.push("driven by a player");
+	if (d.depot) facts.push(d.depot);
 	return `
 		<div class="fc-head">
 			${bullet}
 			<div class="fc-title">
-				<div class="fc-dest">${esc(head)}</div>
+				<div class="fc-dest">${d.dest ? "to " + esc(d.dest) : esc(d.routeName)}</div>
 				<div class="fc-line">${esc(d.routeName)}</div>
 			</div>
 			<button class="fc-close" type="button" title="Close" aria-label="Close">×</button>
 		</div>
-		${d.nextStop ? `<div class="fc-next"><span class="fc-key">Next stop</span><b>${esc(d.nextStop.name)}</b>${
-			d.nextStop.platform ? `<span class="fc-plat">Plat ${esc(d.nextStop.platform)}</span>` : ""}</div>` : ""}
+		<div class="fc-status">${status}<span class="fc-sp"></span>${late}</div>
+		${strip}
 		${facts.length ? `<div class="fc-facts">${facts.map((f) => esc(f)).join(" · ")}</div>` : ""}
-		<button class="fc-follow${following ? " on" : ""}" type="button">${following ? "Following — stop" : "Follow"}</button>`;
+		<button class="fc-follow${following ? " on" : ""}" type="button">${following ? "Following — stop" : "Follow this train"}</button>`;
 }
 
 let trainCardKey = "";
@@ -7838,7 +8079,196 @@ function lineViewData(hex) {
 		hex, labels: line.serviceLabels.slice(), names, headwayMs,
 		everyMin: headwayMs ? Math.max(1, Math.round(headwayMs / 60000)) : 0,
 		services, dominantRouteId: dominant.id, stops,
+		strip: buildStripMap(hex, routes, dominant),
 	};
+}
+
+/* ---- LINE STRIP MAP (Thomas, 2026-10-27: "a clean strip map generated from the line") ----
+ * Rows = every station any service of the line calls at, merged into ONE order (the
+ * dominant route's, with branch and short-turn stops slotted in beside their neighbours).
+ * Columns = each distinct stopping pattern (local, express, short turn, branch), both
+ * directions folded into one. A column carries a dot where its service calls, the bar
+ * where it runs past, and a faint dotted bar across rows that are on ANOTHER branch. */
+const STRIP_MAX_COLUMNS = 6;
+const STRIP_SERVICE_WORDS = /\b(north|south|east|west|northbound|southbound|eastbound|westbound|inbound|outbound|in|out|up|down|to|nb|sb|eb|wb)\b/gi;
+
+function routeStationSeq(rt) {
+	const seq = [];
+	for (const pid of rt.platforms || []) {
+		const pl = state.platforms.get(pid);
+		if (pl && pl.stationId && seq[seq.length - 1] !== pl.stationId) seq.push(pl.stationId);
+	}
+	return seq;
+}
+
+function buildStripMap(hex, routes, dominant) {
+	const order = routeStationSeq(dominant);
+	if (order.length < 2) return null;
+	// orient every route along the dominant direction, then merge its stops into `order`
+	const oriented = [];
+	for (const rt of routes) {
+		let seq = routeStationSeq(rt);
+		if (seq.length < 2) continue;
+		const pos = seq.map((id) => order.indexOf(id)).filter((i) => i >= 0);
+		let up = 0;
+		for (let i = 1; i < pos.length; i++) up += Math.sign(pos[i] - pos[i - 1]);
+		if (up < 0 || (up === 0 && pos.length >= 2 && pos[0] > pos[pos.length - 1])) seq = seq.slice().reverse();
+		const pending = [];
+		let anchor = -1;
+		for (const id of seq) {
+			const at = order.indexOf(id);
+			if (at >= 0) {
+				if (pending.length) { order.splice(at, 0, ...pending); anchor = at + pending.length; pending.length = 0; }
+				else anchor = at;
+			} else if (anchor >= 0) {
+				order.splice(++anchor, 0, id);
+			} else {
+				pending.push(id);
+			}
+		}
+		if (pending.length) order.push(...pending);
+		oriented.push({ rt, seq });
+	}
+	// one column per SERVICE (bullet + name, both directions folded): its calls are the
+	// union of every member route's stops
+	const rowOf = new Map(order.map((id, i) => [id, i]));
+	const cols = [];
+	for (const o of oriented) {
+		const after = String(o.rt.name || "").split("||")[1] || "";
+		const name = after.split("|")[0].replace(/\(.*?\)/g, " ").replace(STRIP_SERVICE_WORDS, " ")
+			.replace(/\s+/g, " ").trim();
+		const label = routeServiceLabel(o.rt);
+		const key = label + "|" + name.toLowerCase();
+		let col = cols.find((c) => c.key === key);
+		if (!col) { col = { key, label, name, members: [], routeIds: [] }; cols.push(col); }
+		col.members.push(o.seq);
+		col.routeIds.push(o.rt.id);
+	}
+	for (const c of cols) {
+		c.calls = new Set();
+		for (const seq of c.members) for (const id of seq) c.calls.add(rowOf.get(id));
+		const rows = [...c.calls].sort((a, b) => a - b);
+		c.from = rows[0];
+		c.to = rows[rows.length - 1];
+		c.stops = c.calls.size;
+		// a row between two consecutive calls is ON this service's path only when the
+		// map routes it through there (the express/local covering chain); off-path for
+		// the column only when every member that spans it is off-path there
+		const offVotes = new Map(), spanVotes = new Map();
+		for (const seq of c.members) {
+			for (let i = 0; i + 1 < seq.length; i++) {
+				const a = rowOf.get(seq[i]), b = rowOf.get(seq[i + 1]);
+				const lo = Math.min(a, b), hi = Math.max(a, b);
+				const passed = hi - lo >= 2 ? stationsPassedBetween(hex, seq[i], seq[i + 1]) : null;
+				for (let r = lo + 1; r < hi; r++) {
+					spanVotes.set(r, (spanVotes.get(r) || 0) + 1);
+					if (!passed.has(order[r])) offVotes.set(r, (offVotes.get(r) || 0) + 1);
+				}
+			}
+		}
+		c.offPath = new Set();
+		for (const [r, n] of spanVotes) if (!c.calls.has(r) && offVotes.get(r) === n) c.offPath.add(r);
+	}
+	// the two directions of one service are often separate, differently named routes
+	// ("South" / "North 2"): same bullet + the very same stops = one column
+	for (let i = 0; i < cols.length; i++) {
+		for (let j = cols.length - 1; j > i; j--) {
+			const a = cols[i], o = cols[j];
+			if (a.label !== o.label || a.calls.size !== o.calls.size || [...o.calls].some((r) => !a.calls.has(r))) continue;
+			// same stops under different names ("A" / "B") = one pattern: name neither
+			if (!a.name || /^\d+$/.test(a.name)) a.name = o.name;
+			else if (o.name && !/^\d+$/.test(o.name) && o.name.toLowerCase() !== a.name.toLowerCase()) a.name = "";
+			for (const r of [...a.offPath]) if (!o.offPath.has(r)) a.offPath.delete(r);
+			a.routeIds.push(...o.routeIds);
+			cols.splice(j, 1);
+		}
+	}
+	for (const c of cols) {
+		if (/^\d+$/.test(c.name) || c.name.toLowerCase() === bulletText(c.label).toLowerCase()) c.name = "";
+	}
+	cols.sort((a, b) => b.stops - a.stops || compareServiceLabels(a.label, b.label));
+	cols.splice(STRIP_MAX_COLUMNS);
+	// running time down the dominant route, from its first stop
+	const domSeq = routeStationSeq(dominant);
+	const domFwd = domSeq[0] === order[0] || order.indexOf(domSeq[0]) <= order.indexOf(domSeq[domSeq.length - 1]);
+	const times = new Map();
+	{
+		let t = 0;
+		const plats = dominant.platforms || [];
+		const idx = domFwd ? [...plats.keys()] : [...plats.keys()].reverse();
+		let prev = -1;
+		for (const k of idx) {
+			if (prev >= 0) {
+				const leg = dominant.durations && dominant.durations[Math.min(prev, k)];
+				t += Number.isFinite(leg) ? leg / 1000 : 0;
+			}
+			prev = k;
+			const pl = state.platforms.get(plats[k]);
+			if (pl && !times.has(pl.stationId)) times.set(pl.stationId, t);
+		}
+	}
+	const rows = order.map((id, r) => {
+		const st = state.stations.get(id);
+		const transfers = stationTransfers(id, hex);
+		return {
+			stationId: id, name: st ? st.display : "?", accessible: !!(st && st.accessible),
+			transfers, interchange: transfers.length > 0,
+			terminal: cols.some((c) => c.from === r || c.to === r),
+			mins: times.has(id) ? Math.round(times.get(id) / 60) : null,
+		};
+	});
+	return { rows, cols: cols.map((c) => ({ label: c.label, name: c.name, from: c.from, to: c.to,
+		calls: c.calls, offPath: c.offPath, stops: c.stops })) };
+}
+
+/** Stations a line's drawn path runs through between two of its stops (express chains). */
+function stationsPassedBetween(hex, stA, stB) {
+	const out = new Set();
+	const partsA = (state.stations.get(stA) || {}).parts || [], partsB = (state.stations.get(stB) || {}).parts || [];
+	for (const pa of partsA) for (const pb of partsB) {
+		const seg = state.segByPair.get(hex + "|" + pairKeyOf(pa.id, pb.id));
+		if (!seg || !seg.suppressed) continue;
+		for (const id of seg.coveredBy || []) {
+			const cov = state.segByPair.get(id);
+			if (!cov) continue;
+			for (const part of [cov.partA, cov.partB]) {
+				for (const st of state.stations.values()) if (st.parts.some((p) => p.id === part)) out.add(st.id);
+			}
+		}
+	}
+	return out;
+}
+
+/** The strip map as HTML (rows clickable like the old stop list). */
+function stripMapHtml(d) {
+	const sm = d.strip;
+	if (!sm || !sm.rows.length) return "";
+	const n = sm.cols.length;
+	const legend = n > 1 ? `<div class="sm-legend">${sm.cols.map((c, i) => `
+		<span class="sm-leg"><span class="sm-legcol">${i + 1}</span>${bulletHtml(c.label, d.hex, "xs")}<span>${
+			esc(c.name || (c.stops === sm.rows.length ? "all stops" : c.stops + " stops"))}</span></span>`).join("")}</div>` : "";
+	const head = n > 1 ? `<div class="sm-row sm-headrow"><div class="sm-cols">${sm.cols.map((c, i) =>
+		`<span class="sm-col"><span class="sm-colno">${i + 1}</span></span>`).join("")}</div></div>` : "";
+	const rows = sm.rows.map((row, r) => {
+		const cells = sm.cols.map((c) => {
+			const inSpan = r >= c.from && r <= c.to;
+			if (!inSpan) return '<span class="sm-col"></span>';
+			const off = c.offPath.has(r);
+			const top = r > c.from ? `<span class="sm-bar t${off || c.offPath.has(r - 1) ? " off" : ""}"></span>` : "";
+			const bot = r < c.to ? `<span class="sm-bar b${off || c.offPath.has(r + 1) ? " off" : ""}"></span>` : "";
+			const dot = c.calls.has(r)
+				? `<span class="sm-dot${row.interchange || row.terminal ? " big" : ""}"></span>`
+				: off ? "" : '<span class="sm-pass"></span>';
+			return `<span class="sm-col">${top}${bot}${dot}</span>`;
+		}).join("");
+		return `<div class="sm-row lv-stop" data-station="${esc(row.stationId)}">
+			<div class="sm-cols">${cells}</div>
+			<div class="sm-name${row.terminal ? " term" : ""}">${esc(row.name)}${row.accessible ? " " + ACCESS_IMG : ""}</div>
+			<div class="sm-xfer">${row.transfers.map((t) => bulletHtml(t.label, t.hex, "xs")).join("")}</div>
+			<div class="sm-time">${row.mins ? row.mins + " min" : ""}</div>
+		</div>`;
+	}).join("");
+	return `<div class="sm" style="--lc:${d.hex}">${legend}${head}${rows}</div>`;
 }
 
 /** Open the line view: the line at full strength, everything else at PALETTE.dim. */
@@ -7906,9 +8336,9 @@ function lineCardHtml(d) {
 				</div>
 				<button class="lv-close" type="button" title="Back to the planner" aria-label="Back to the planner">×</button>
 			</div>
-			${chips}
-			<div class="lv-sectitle">Stops</div>
-			<div class="lv-stops">${stops}</div>
+			${d.strip ? "" : chips}
+			<div class="lv-sectitle">${d.strip ? "Line map" : "Stops"}</div>
+			${d.strip ? stripMapHtml(d) : `<div class="lv-stops">${stops}</div>`}
 		</div>`;
 }
 
@@ -8034,6 +8464,11 @@ function savePrefs() {
 			satBrightness: clamp(state.prefs.satBrightness || 1, SAT_BRIGHT_MIN, SAT_BRIGHT_MAX),
 			labelScale: labelScale(),
 			hideLabels: !!state.prefs.hideLabels,
+			hidePlaces: !!state.prefs.hidePlaces,
+			hideExits: !!state.prefs.hideExits,
+			hideWalks: !!state.prefs.hideWalks,
+			hideBullets: !!state.prefs.hideBullets,
+			hideTerrain: !!state.prefs.hideTerrain,
 			// the game pairing (section 10e): the token IS the identity, so it is the one
 			// thing here worth keeping — nothing else about the player is stored
 			navToken: navTokenValid(state.nav.token) ? state.nav.token : "",
@@ -8066,6 +8501,7 @@ function loadPrefs() {
 	state.prefs.labelScale = Number.isFinite(p.labelScale)
 		? clamp(p.labelScale, LABEL_SCALE_MIN, LABEL_SCALE_MAX) : 1;
 	state.prefs.hideLabels = !!p.hideLabels;
+	for (const k of LAYER_PREFS) state.prefs[k] = !!p[k];
 	// a malformed token is no token: it would only earn an "unknown token" round trip
 	state.nav.token = navTokenValid(p.navToken) ? String(p.navToken) : "";
 	state.nav.player = state.nav.token && typeof p.navPlayer === "string" ? p.navPlayer : "";
@@ -8241,25 +8677,41 @@ function renderLayerList() {
 		<label class="layer"><input type="checkbox" data-mode="${esc(m)}"${modeVisible(m) ? " checked" : ""}>
 		<span>${esc(modeLabel(m))}</span></label>`).join("")
 		|| '<div class="set-hint">No routes loaded yet.</div>';
-	box.innerHTML = modeRows + `
-		<label class="layer"><input type="checkbox" data-layer="players"${state.prefs.showPlayers !== false ? " checked" : ""}>
-		<span>Players</span></label>
-		<label class="layer"><input type="checkbox" data-layer="hidetrains"${state.prefs.hideTrains ? " checked" : ""}>
-		<span>Hide live trains</span></label>
-		<label class="layer"><input type="checkbox" data-layer="hideothers"${state.prefs.hideOtherPlayers ? " checked" : ""}>
-		<span>Hide other players</span></label>
-		<label class="layer"><input type="checkbox" data-layer="hidelabels"${state.prefs.hideLabels ? " checked" : ""}>
-		<span>Hide station names</span></label>`;
+	const row = (key, label, on) => `
+		<label class="layer"><input type="checkbox" data-layer="${key}"${on ? " checked" : ""}>
+		<span>${label}</span></label>`;
+	const p = state.prefs;
+	box.innerHTML = modeRows
+		+ '<div class="layer-sub">Show on the map</div>'
+		+ row("trains", "Live trains", !p.hideTrains)
+		+ row("players", "Players", p.showPlayers !== false)
+		+ row("others", "Other players", !p.hideOtherPlayers)
+		+ row("hideLabels", "Station names", !p.hideLabels)
+		+ row("hideBullets", "Line bullets", !p.hideBullets)
+		+ row("hideWalks", "Transfer walks", !p.hideWalks)
+		+ row("hideExits", "Station exits", !p.hideExits)
+		+ row("hidePlaces", "Places & districts", !p.hidePlaces)
+		+ row("hideTerrain", "Terrain (water, woods)", !p.hideTerrain);
 	for (const el of box.querySelectorAll("input[type=checkbox]")) {
 		el.onchange = () => {
 			const layer = el.dataset ? el.dataset.layer : "";
-			if (layer === "players") setPlayersVisible(!!el.checked);
-			else if (layer === "hidetrains") setTrainsHidden(!!el.checked);
-			else if (layer === "hideothers") setOtherPlayersHidden(!!el.checked);
-			else if (layer === "hidelabels") setLabelsHidden(!!el.checked);
-			else setModeVisible(el.dataset.mode, !!el.checked);
+			const on = !!el.checked;
+			if (layer === "players") setPlayersVisible(on);
+			else if (layer === "trains") setTrainsHidden(!on);
+			else if (layer === "others") setOtherPlayersHidden(!on);
+			else if (layer === "hideLabels") setLabelsHidden(!on);
+			else if (layer && LAYER_PREFS.includes(layer)) setLayerHidden(layer, !on);
+			else setModeVisible(el.dataset.mode, on);
 		};
 	}
+}
+
+function setLayerHidden(key, on) {
+	if (!LAYER_PREFS.includes(key)) return false;
+	state.prefs[key] = !!on;
+	savePrefs();
+	invalidateStatic();
+	return state.prefs[key];
 }
 
 function syncSettingsUi() {

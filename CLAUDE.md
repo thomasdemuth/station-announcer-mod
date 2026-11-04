@@ -20,6 +20,99 @@ companion addon can drive from MTR train events. The intended endgame integratio
 2. Zero-code wiring: MTR redstone outputs pulsing announcer blocks directly (this is why
    rising-edge triggering and per-block delays exist).
 
+## RULE: WORLD OVERLAYS DRAW INTO `OverlayBuffers.get()`, NEVER `context.consumers()` (2026-10-30, 3.4.27)
+
+Thomas: previews "slide when I move — we keep having this with all of our stuff". Cause: **Iris (in both play packs)
+replaces the world's shared vertex buffers with its batching `FullyBufferedMultiBufferSource` even with shaders OFF**
+and draws that batch later in the frame, so camera-space vertices written in a `WorldRenderEvents` listener were drawn
+under other matrices (ghost far from where Build put the arch; invisible from some views). Rig-proven: probe showed
+the matrices fine at event time but `consumers()` = Iris's buffer; after the switch ghost == built arch block for block.
+`client/render/OverlayBuffers` = our own Immediate (dedicated buffers for debug quads, lines, entity translucent/solid/
+cutout), drawn by a listener in a later phase of AFTER_ENTITIES and AFTER_TRANSLUCENT. Also never use
+`client.getBufferBuilders().getEntityVertexConsumers()` in a world event (Iris swaps that too). BERs are fine (Iris's
+own path). Ghosts also got real face shading + world light with a floor (`client/render/GhostBlocks`). Rig with
+Thomas's render mods: copy iris/axiom/xaero/particle-rain/fullbright/city-builder (+modmenu, YACL, cloth-config)
+into the scratch rig client's mods.
+
+### SUBWAY SIGN WALL ARM (2026-11-03) — whole-tree javac + offline renders; RELEASE 3.4.34 DEPLOYED to both profiles 2026-11-03 (scratchpad clone of the whole tree); not seen in game, uncommitted
+
+Thomas: a sideways sign pole to anchor to a wall; he picked the L-BRACKET (arm from the wall over the sign, sign hangs
+from it — not a rod out of the sign's end, not a standoff behind it). `mta_sign_arm` (`mtr/MtaSignArmBlock`, DECORATION
+tab, 18 states: AXIS x|z × NEG/POS join|wall|open): horizontal bar y 0..1.5 in the cell ABOVE a hanging sign or a pole
+stack (rods / pole shaft end at the cell boundary under it); wall end = bolted flange (solid face), open end stops past
+the outer rod with a collar, join = next arm cell. Placement: click a wall's side = arm sticks out of it; click an arm =
+extend it; else axis from an arm beside / sign or pole below / look. `MtaSignPoleBlock.continues` treats an arm above
+as UP (no ceiling flange). Assets `tools/gen_sign_assets.py` (build_arm); previews `tools/previews/mta_sign_arm_*.png`.
+Not seen in game: placement clicks, look in game.
+
+### PLATFORM EDGE MATERIALS (2026-11-03) — whole-tree javac; shipped in RELEASE 3.4.34 (DEPLOYED 2026-11-03; 3.4.33 was built but never deployed), not seen in game, uncommitted
+
+Thomas: sneak-right-click to change the material under the tactile strip, like the ramp, full blocks only.
+`platform_edge` now has its own item `mtr/PlatformEdgeItem` (stack NBT `EdgeMaterial`, same key as the curved edge):
+sneak-click a full block = that material, sneak-click a `ConcreteFloorBlock` = back to concrete (adopts the floor as
+before), sneak-click a placed edge (straight or curved) or right-click air = `MaterialPickerScreen.forEdge` (preview =
+the material block; placed edge offers "whole run"). A MATERIAL edge is placed/converted as a `curved_platform_edge`
+cut FLAT (that block already draws any material under the strip) — zero new block states; concrete stays
+`PlatformEdgeBlock`. Packets `platform_edge_item` / `platform_edge_block` in `CurvedEdgeNetworking` (run = connected
+edges incl. diagonals, same level, same old floor, ≤256). Mined/picked material edges give the curved edge item.
+
+### ESI NAME-SIGN WINDSCREEN (2026-10-31) — READ `ESI_PLAN.md` "Name-sign windscreen" — javac + offline renders + clean dev-server boot; RELEASE 3.4.32 DEPLOYED to both profiles 2026-10-31 (built from a scratchpad clone of the WHOLE tree, so it also carries the handrail rework + mta_sign_pole below); not seen in game, uncommitted
+
+Thomas's Astoria Blvd photo: `esi_windscreen_sign` (`mtr/EsiWindscreenSignBlock`, ESI tab, 32 states: HALF × LEFT ×
+RIGHT × facing): one panel bay per block, two cells tall, cream panels in a grey square-tube frame, black name sign
+on top (white line, station name left-aligned, both sides). Side-by-side blocks with the same facing merge: shared
+posts, end posts only at run ends, ONE sign across the run (`MtaSignPainter.signOwner` family `sameSign`, drawn by
+`StationDecorRenderer.paintWindscreenSign` from the upper cell with nothing on its left). Block entity + sign in the
+UPPER cell; loot on half=lower. Placement flips to match an in-line neighbour facing the other way (sneak = keep
+look). MTR brush → `SignEditScreen` (`LegacySigns.Kind.WINDSCREEN` default = BLACK panel, one name row). Assets:
+`tools/gen_esi_windscreen.py` (self-checks coplanar faces / uv windows). Not seen: placement, merging, brush, text size.
+
+### HANDRAIL REWORK: AUTO-SHAPING + TWO-CLICK RUNS + SQUARE TUBES (2026-10-31) — javac + scratch-server verified (fake-player placements), offline renders; RELEASE 3.4.32 DEPLOYED to both profiles 2026-10-31 (jar from another session's scratchpad clone of the whole tree, identical to the working tree); client parts (icons, run ghost, square ramp tubes) not seen, uncommitted
+
+Thomas: placing handrails meant carrying 5 blocks and cycling shapes delicately. His answers (do not re-ask): BOTH
+auto-shaping and a two-click run; KEEP one item per style; the icon changes as you cycle; subway handrails + ramp rails
+(not the el stair sides); snap to the lane EDGE except the double rail (centred); every rail the same SQUARE tube (the
+octagon twin read as a "star"). Code: `rail/` (common) — `RailBlock` (autoState / provisional / refreshTurn, stair
+ascent helper), `RailHint`, `RailModes` (stack NBT `RailMode`: 0 Auto, 1 Run, 2.. forced shape; run start
+`RailRunStart/Dim/HitX/HitZ`), `RailItemLogic` (air click = next mode, sneak = back / cancel a started run), `RailRun`
+(plan: straight or one L along the longer side first, column by column up where occupied / down where unsupported, max
+96; states shaped with the whole run in an `Overlay` view; build skips neighbour refreshes while writing).
+`HandrailBlock` + `RampRailBlock` implement it: over a stair = slope (top over the highest stair), stair foot =
+slope_bottom; ramp seg<12 = slope, foot = start, the landing (or floor) right after a SLOPED segment = end; else flat or a
+corner from linked neighbours (a neighbour counts if it runs into the cell or is a flat with a loose end). Side: run's side
+→ inherited from the rail it continues (walker-relative, flips round corners correctly) → clicked half. Sneak = ignore
+neighbours. Placing/breaking a rail refreshes only flat/corner neighbours (stair/ramp shapes never change by themselves).
+New subway corner models at the edges (`corner_*_left|right`, turn point = `HandrailBlock.cornerPoint`, inside/outside of
+the turn); slope tubes authored 1.41 px tall so rescale makes them 2x2. Icons: `tools/gen_rail_icons.py` (called by
+gen_stair_assets + gen_ramp_rail_assets), predicate `station_announcer:rail_mode` (mode/10) registered in
+`client/rail/RailClient`, which also ghosts the pending run (OverlayBuffers + GhostBlocks). Dev: `/rigplace fake …` now
+works with NO client (Fabric FakePlayer, stack of 64). Verified on a scratch server: single placements up a flight + landing
++ corner + break, straight / L / ramp runs, wall (hugs the wall) and double (centred) runs, forced shapes, sneak. NOT seen:
+icons, run ghost, square ramp tubes (client-only); no client was run (Thomas was playing).
+
+### SUBWAY SIGN POLE + HANGING BLANK BACK + EDITOR OPENS ON YOUR SIDE (2026-10-31) — javac (whole tree) + offline renders; NOT built/deployed, not seen in game, uncommitted
+
+Thomas: "we also need poles for the subway signs" → ONE block for both mounts (his answer): `mta_sign_pole`
+(`mtr/MtaSignPoleBlock`, DECORATION tab, 48 states: FACING × `ElSignPoleBlock.SIDE` left|right|both × UP × DOWN).
+Stack it on a HANGING `mta_sign(_half)` up to the ceiling or under a STANDING one down to the floor; the shaft IS the
+sign's own 1 px end rod (x 1.5..2.5 / 13.5..14.5, z 7.5..8.5, same `mta_sign_steel` uv) so it continues without a
+step. Adopts facing + side from the sign's free run ends (standing above / hanging below) or the next pole, on every
+vertical neighbour update; fresh /fill cells settle in onBlockAdded (skipped for its own state changes, or it undid
+adoptions). Free top = ceiling flange, free bottom = foot plate. Assets in `tools/gen_sign_assets.py` (build_pole,
+verify_pole); previews `tools/previews/mta_sign_pole_*.png`. Also in `SignEditScreen`: a never-edited HANGING sign
+(mta_sign or el_sign) opens with a BLANK back, and the editor opens on the Back tab when the player stands behind the
+sign, unless the back mirrors the front (Same: edited through Front so it stays linked). Not seen in game: placement
+adoption, the editor side pick.
+
+### ESI ROOF REDO + FLAT ROOF + NAMED POST + NIGHT-ONLY LAMPS (2026-10-31) — READ `ESI_PLAN.md` "Round 2" — javac + scratch-server verified, offline renders; RELEASE 3.4.31 DEPLOYED to both profiles 2026-10-31; 3.4.30 (deployed) drew esi_roof_light as the purple missing model — never use it; uncommitted
+
+Thomas (photos of 39 Av / Astoria Blvd): ESI roof should look like the real canopies, a flat variant, a station-name
+post, lights that only turn on at night. `esi_roof` is now its own geometry (`tools/gen_esi_roof.py`, `mtr/EsiRoofBlock`):
+~9° pitch built as 2 px HEIGHTFIELD bands (model rotations only allow 0/22.5/45°), clean wood soffit, frieze + silver
+fascia on the long sides, open ends, lattice cross frames only over post rows (`beam`), hanger over hung fixtures (`hang`).
+New `esi_roof_flat` (`EsiFlatRoofBlock`), `esi_post_named`. Lamp heads + roof light strips (classic AND ESI) have
+`night_only`/`lit` (`block/NightLamp`): empty-hand click toggles, sneak = all lamps within 24 blocks.
+
 ## IN PROGRESS — LIRR M7 custom train: read `M7_HANDOFF.md` + `M7_CONVERSION_NOTES.md` first
 
 Custom MTR rolling stock (LIRR M7, then NYCT R143 and R62). **The exterior-first pass is
@@ -49,6 +142,149 @@ class files the server loads lazily (ClassNotFoundException crash); the client r
 rig's Gradle wrappers (and sometimes the JVMs) get SIGKILLed — forbid agents from Gradle
 entirely and check rig health after each one finishes; an orphaned JVM keeps serving but
 loses the console fifo.
+
+### CONDUCTOR EXPANSION (2026-10-30) — READ `CONDUCTOR_PLAN.md` (§5 answers, §6 build log, §7 rig run) — TWO-CLIENT SCRATCH-RIG VERIFIED (screenshots), RELEASE 3.4.26 DEPLOYED to both profiles 2026-10-30 (built from a scratchpad clone of the whole tree), uncommitted
+
+Guard key → picks middle car or rear cab on boarding (`GuardSpotScreen`), seated there; first lean drops the
+window; doors: open → close REAR part → close FRONT part (split at the guard's car, drawn shut client-side by
+`RenderVehiclesDoorPartsMixin`), reopen = Right arrow; zebra board must be pointed at where one is in sight;
+solo conductor on AUTOMATIC trains (the train waits for the guard's close + buzz); CCTV picture of nearby linked
+monitors on the cab HUD; conductor PA mic (Y); passenger questions (U, job-sim, toggleable). New server config
+`crew.twoPartDoors/doorsNeedWindow/zebraPointing/soloConductor/soloMaxWaitSeconds`. Driver+guard and solo conductor
+run on a scratch rig 2026-10-30 (§7); answer screen, platform PA and the solo timeout still unverified.
+CONDUCTOR MODE (§9, rig-verified, RELEASE 3.4.28 DEPLOYED to both profiles 2026-10-31 — 3.4.27 was another session's overlay-fix jar, never deployed, without conductor mode): a guard alone on a MANUAL train picks a run
+in the cab menu (K → Service → "Conductor mode"); the train leaves the yard by itself at the run's time and MTR's
+automatic driving runs it (`isCurrentlyManual` forced false via `SlotEngine.computerDrives`), the guard works the
+doors under the solo-conductor rules.
+LEAN BOTH WAYS (§10, 2026-10-31): leaning out, the mouse swings the view across the whole outside of the car (±82° from
+straight out, `CabCamera.lookLimit`), so a guard in a middle car sees both ends. RELEASE 3.4.29 DEPLOYED
+to both profiles 2026-10-31; not seen in game.
+
+### ARCH BRIDGE CREATOR (2026-10-30) — READ `ARCH_BRIDGE_PLAN.md` — scratch-rig verified (screenshots); RELEASE 3.4.25 DEPLOYED to both profiles 2026-10-30 (built from a scratchpad clone of the whole tree); not seen in game by Thomas, uncommitted
+
+Thomas sketched a braced half-through arch over a river on his curved, sloped double track. His answers (do not
+re-ask): ribs FOLLOW the curve, each foot drops to real ground at its end, all three types (half-through, through,
+deck), its OWN item; the arch straddles every parallel track. `station_announcer:arch_bridge_creator` (Operations):
+click two rail nodes = pick (feet at the nodes, minus Trim first/second node) → ghost on the real valley + side panel
+(`client/mtr/ArchScreen`) → Build (shared sliced applier, undo slot `arch`). Engine `mtr/ArchBuilder` (server + client,
+world→arch via `SweepGeometry.columns`; rampant parabola through both feet; hangers / posts / struts+X at panel points;
+replaceable cells only, never the train envelope). `/archbridge pick|line|build|set|preset|undo`; dev hooks `#arch-*`.
+Rig-verified on world_baker2's curved 3-track river line (-2460 74 2028 → -2321 74 1892): all three types built and
+undone cleanly. Fixed on the rig: X bracing every panel read as a roof (now struts every few panels, ~45° X), the foot
+search stopping on an existing viaduct deck (now looks through a thin deck to the ground), the panel reopening with its
+old copy over the tool's settings (lost sneak-click picks). NOT verified: real node clicks, sneak-click pick, panel
+clicks, Thomas's own valley. Scratch rig scripts: session scratchpad `rig/` (ports 25571 / rcon 25581, MTR web 8897).
+
+### BLOCK-STATE DIET (2026-10-29) — 167,910 → 111,878 states, server heap 651 → 531 MB; javac + old-world load verified on a scratch server; SHIPPED in 3.4.25 (Thomas OK'd it 2026-10-30), DEPLOYED to both profiles, uncommitted, not seen in a client
+
+Every block state costs ~2–4 KB of RAM (no FerriteCore) and boot time, whether it ever occurs or not. RULE: a
+block-state property must be something a MODEL draws; derived/unused flags don't belong there. Changes:
+- `EdgeRunBlock` (16 el/esi wall + railing blocks, 41,472 → 7,872): `corner_left` gone (nothing drew it), `left`
+  only on `el_railing_sign`/`el_wall_sign` (`drawsLeft()`), no inner return on doorways (`drawsInnerCorners()`),
+  `inner_left`+`inner_right` (never both) → ONE `inner` = none|left|right (gen_el2_assets.py writes it).
+- `material_mixed_slab` 24,576 → 12,288: FACING is up/south/east only; a down/north/west split is stored as the
+  mirror split with the slots swapped (`of()` canonicalises; brush cycles all six by reading the lower slot as base).
+- Ramp rails (6 × 1,872 → 1,296): `mode`+`seg` → one `at` = floor|on_N|beside_N (`RampRailBlock.mode/seg(state)`).
+- `el/esi_stair_railing|open` (4 × 1,536 → 512): no `mode` (always band; gen_el2_stairs.py drops it from their
+  conditions); `subway_stairs_old` 5,184 → 2,592: no `solid`. Per-instance property sets use a ThreadLocal handed
+  from the constructor arg (appendProperties runs before fields exist).
+- Boot: material `mat_hi/mat_lo/top_hi/top_lo` are `PaletteDigit` ENUMS saved as "0".."7" (int/boolean-only
+  property sets make State.createWithTable's map hashes collide) — state building ~2.3 s → ~0.4 s of main thread.
+- Old saves: `LegacyStates` (called next to CurvedCut from both state-loading mixins) converts mixed slab /
+  `inner` / ramp-rail `at`; plain dropped properties need nothing (the codec ignores unknown names). Verified:
+  1,658 blocks / 1,180 old states saved by the old code reloaded exactly as expected; a hand-written old-format
+  structure via /place template; all 235 blockstate JSONs checked against the new property values; every
+  regenerated multipart evaluated identical to the old one over all reachable states. Dev: `/rigcurve states all`
+  writes every block's count + property values to `states_dump.txt`. Notes + scripts: side-session-notes folder.
+
+### HEET REFIT + EXIT-ONLY HEET (2026-10-29) — RELEASE 3.4.24 DEPLOYED to both profiles 2026-10-29 (3.4.23 crashed on load from an unrelated curved-edge init bug — never use it); not seen in game, uncommitted
+
+Thomas: the HEET must fit its 2×2 box (nothing sticking out) and come as two-way AND exit-only
+(`turnstile_heet_exit`, one direction like MTR's barriers). Found: the comb cell's models were in group
+coordinates and drew a block too far east. Read `TURNSTILE_V2.md` "HEET refit" (layout numbers, the
+`heet_cell()` shift, `verify_heet_bounds()`, `FareLane.Host.allowsTravel`). The same generator carries
+another session's uncommitted end-cap wall fillers (`write_cap_fillers`) — leave them be.
+
+### STATION LIGHT CORNER (2026-10-29) — RELEASE 3.4.22 DEPLOYED to both profiles 2026-10-29 (built from a scratchpad clone of the whole tree); not seen in game, uncommitted
+
+Thomas: corners for the MTR London Underground addon's ceiling "Station Light" (`londonunderground:station_light`,
+MIT; rails x 6..6.5 / 9.5..10 y 14.5..16, white lamp x 6.5..9.5 y 15..16, light 15). `block/StationLightCornerBlock`
+(extends FacingDecorBlock, registered from StationAnnouncer via its own `register()`, DECORATION tab): FACING = first
+arm, second arm = FACING clockwise (model authored north+east, blockstate y 0/90/180/270). Placement turns toward
+neighbouring LU lights (by id + their `facing` bool: false = N-S) or corners pointing back, else toward the clicked
+quarter of the cell; sneak skips neighbours. No LU dependency (own textures). Assets: `tools/gen_station_light_corner.py`.
+
+### TURNSTILE CAP CLOSES THE GAP TO DIVIDING WALLS (2026-10-29) — javac + textured offline render; RELEASE 3.4.22 DEPLOYED to both profiles 2026-10-29; not seen in game, uncommitted
+
+Thomas: a grille beside the array end cap left the cap's open 11 px (x 0..11, its lane side) walkable = fare evasion.
+`TurnstileCapBlock` gained `wall` none|bars|grille + `wall_top`: a GateSection (wall/door/warning gate) on the cap's
+lane side running along the same axis (not a bend cell) → the cap draws that wall's ironwork across the gap on the
+wall plane (z 6..10) WITH collision, per half; upper half ends in its own post on the 4 px pitch (x 11.2..12.8); top
+rail always on the upper, on the lower only when the wall ends there. Models `ts_cap_fill_*` from
+`gen_turnstile_assets.py` (`write_cap_fillers`). Old caps self-heal on their next neighbour update.
+
+### CURVED EDGES BY HAND + JOINT LINES + MATERIALS (2026-10-29) — READ `GAP_FILLER_PLAN.md` last section — uncommitted, not deployed by this session
+
+Hand placement continues the edge beside it (bend/straight), right-click air = shape/material picker,
+brush = edit one block; concrete adopts the floor's joint lines; 16 materials per world (raised from 4
+after Thomas added FerriteCore 6.0.3 to both play profiles 2026-10-29), strip on/off. Shapes packed into `cut_hi`/`cut_lo` (also curved gap fillers) — old saves convert on load via
+`StateCodecCurvedCutMixin`. **Block-state memory rule learned here: ~2–4 KB RAM per state without
+FerriteCore; keep int-only property sets off big blocks (hash collisions → slow boot).**
+
+### TILE BAND STEPS (2026-10-29) — RELEASE 3.4.21 DEPLOYED to both profiles (built from a scratchpad clone of the whole tree); not seen in game, uncommitted
+
+Thomas: the station-colour band should corner vertically on inclines. `block/TileBandBlock` (SHAPE straight|lower|upper +
+RISE horizontal dir): a step = ONE COLUMN with band at both levels; lower block turns up, upper turns toward RISE, legs are
+the band's 2 middle tile columns (x 4..12). Each half also checks its partner's side cells (diagonals) so a stacked double
+band stays straight; add/remove refreshes the 8 diagonal cells. Models `subway_tile_band_step_lower|upper` (gen_subway_wall.py,
+authored rising +X, y-rotated: east 0 / south 90 / west 180 / north 270). Old placements = straight. Also fixed the
+generator writing 1.20.5 recipe `"id"` instead of `"item"`.
+
+### CCTV CAMERAS + MONITORS + LINK (2026-10-28) — READ `CCTV_PLAN.md` — feed render FIX in RELEASE 3.4.24, DEPLOYED to both profiles 2026-10-29 (built from a scratchpad clone of the whole tree, also carries the light corner + HEET refit + the CurvedEdgeGeometry init-order fix; 3.4.23 crashed on load); uncommitted, not play-tested
+
+Thomas's answers in the plan (do not re-ask). Live feeds render the world from each camera into its own
+320x240 framebuffer at the start of a frame (≤1 per frame, 2–4 Hz per monitor), drawn through the
+`cctv_crt` core shader. Works with and without Sodium.
+
+2026-10-29 FIX (rig-verified, shipped in 3.4.24): entities, MTR
+rails/trains and block entities were drawn ~5x too big because vanilla's mid-render clear of the
+window-sized entity-outline framebuffer resets the GL viewport to the WINDOW size
+(`CctvFramebufferMixin` puts it back). Axiom: the window size is no longer touched (Axiom's editor
+overrides the Window getters; aspect now via a `getBasicProjectionMatrix` inject) and the pick is
+skipped at its call site (`@WrapWithCondition`), not cancelled inside it. Local player shows on feeds
+(`CctvWorldRendererMixin`) — intermittently (model missing in some client sessions, cause unknown).
+Detail in CCTV_PLAN.md "Root cause found + fixed".
+
+### MAP+ ROUND + TRANSIT GUIDE (2026-10-27) — Map+ browser-verified on Thomas's LIVE world; in 3.4.19 (jar built by the usability session from the whole tree), DEPLOYED to both profiles 2026-10-27 21:2x; Transit Guide NOT yet seen in game, uncommitted
+
+Thomas's answers: memory `mapplus-overhaul-oct27` (do not re-ask). Map+ (`dispatch/map.js|css`):
+- BULLET BUG: `applyMapdata` never copied `bulletLabel/bulletShape/bulletText` onto routes, so Line style
+  settings never reached Map+. Fixed; name-derived bullets keep their shape suffix; a route numbered "2*"
+  under a line styled "2" keeps the diamond; lettering re-keyed after letters are final.
+- Layers: "Show on the map" list (positive wording) + new prefs `hidePlaces/hideExits/hideWalks/hideBullets/
+  hideTerrain` (`LAYER_PREFS`, `setLayerHidden`).
+- Dots: MTA rule `isLocalGlyph` — black dot + white ring for a local stop (an express of its line runs past,
+  or ANY stop on a line with no express); express stops / interchanges / split / street-transfer stays white.
+- Same-colour lines: `suppressSkipStopSegments` (2nd express pass, by topology): a same-colour segment that
+  skips stops a chain of the line's segments serves is folded into the local when ONE route runs that chain
+  in BOTH directions (a one-way loop like Route 19 is never folded), chain ≤ 2.2× and stray ≤ max(90, 30 %).
+  Fixed the C/E figure-8 at Wrightwood.
+- Train card rebuilt (status At/Next + on time/late, next 4 stops with transfer bullets and +time, facts).
+- Line view = STRIP MAP (`buildStripMap`/`stripMapHtml`): rows = merged stop order, columns = services
+  (bullet+name, directions folded, equal stop sets merged), dotted bar across other-branch rows.
+- Dev preview with NO rig: `run/mapdev/serve.mjs` (launch config `mapplus-real`, port 8794) serves the live
+  dispatch files + `offline.js` from Thomas's saved offline copy; goes LIVE when his game's 8888 answers.
+  `POST /shot?n=name` saves a canvas PNG to `run/mapdev/shots/` (staticCanvas via `drawStatic`).
+In game (`mtraddon/nav/`, `client/mtraddon/nav/`):
+- `BoardingAdvice`: per ride, front/middle/rear of the ALIGHT platform (travel dir = previous stop → alight,
+  platform ends snapshot refreshed every 600 ticks) for the transfer link's landing or the shortest exit link
+  (layout scan JSON); appended to `addon_navigate` as an OPTIONAL trailer (old readers ignore it).
+- `NavPlanner.routeLabel`: Line style text first; "IN"/"OUT"/NB… route numbers are no bullet.
+- Transit Guide item `station_announcer:transit_guide` (registered from `GuideNetworking.register()`, NOT
+  ModContent — another session was editing it), `TransitGuideScreen` (where-to search over the server's full
+  station list `guide_stations(_request)`, recents in `config/station_announcer/transit_guide_recent.json`,
+  step-free, trip view with tips, End/New) → plans via `/nav <exact name>`. HUD card: lettered bullet, boxed
+  tip line, "Then: …" line (`Snapshot.tip/then`).
 
 ### STRUCTURE SWEEP (2026-10-21, redesigned 2026-10-27) — RELEASE 3.4.17 DEPLOYED to both profiles, client-verified on a scratch clone, uncommitted — READ `STRUCTURE_SWEEP_PLAN.md` §7–§8
 
@@ -81,7 +317,7 @@ the server crashed at boot; `MaterialWallBlock` looks shapes up on the slot-0 tw
   Retexture is per half: `BLOCK_PICKER_OPENER` is a BiConsumer (pos, top), SET_BLOCK_MATERIAL_C2S gained an
   OPTIONAL trailing `top` boolean; a retexture that makes both halves equal turns it into a plain double.
 - 3.4.13 (Thomas, screenshot of a stone-over-oak beam: "right click with a brush"): mixed slab gained `FACING`
-  (Properties.FACING = side the SECOND half is on; up = as placed) → 24,576 states; MTR brush (`MaterialBlock.isBrush`,
+  (side the SECOND half is on; up = as placed) → 24,576 states — since the 2026-10-29 block-state diet up/south/east only, 12,288; MTR brush (`MaterialBlock.isBrush`,
   by item id `mtr:brush`, no MTR import) cycles up/down/N/E/S/W (sneak = back) with an action-bar line; brush on a
   single material slab flips bottom/top. Half picking (mining, per-half retexture) is `isSecondHalf` along FACING's
   axis; mining one half of a SIDEWAYS split breaks it whole (no vertical plain slab) and drops both.

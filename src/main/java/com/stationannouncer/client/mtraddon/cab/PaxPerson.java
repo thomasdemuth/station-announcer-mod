@@ -23,6 +23,10 @@ final class PaxPerson {
     static final int ALIGHT_BACK = 6;
     /** Walking off along the platform; despawns on arrival. */
     static final int LEAVING = 7;
+    /** Walking to the crew member's window with a question ({@link CabQuestions}). */
+    static final int ASK_WALK = 8;
+    /** Standing at the crew window, waiting for an answer. */
+    static final int ASKING = 9;
 
     final PaxEntity entity;
     final PaxPlatform platform;

@@ -240,12 +240,14 @@ public final class ModContent {
     public static final BlockItem EL_WALL_GREEN_ITEM = new com.stationannouncer.item.EdgeRunItem(EL_WALL_GREEN, new Item.Settings());
     public static final BlockItem EL_WALL_ITEM = new com.stationannouncer.item.EdgeRunItem(EL_WALL, new Item.Settings());
     public static final BlockItem EL_WALL_GLASS_ITEM = new com.stationannouncer.item.EdgeRunItem(EL_WALL_GLASS, new Item.Settings());
-    public static final FacingDecorBlock EL_LAMP_HEAD = new FacingDecorBlock(
-            AbstractBlock.Settings.create().strength(1.0f).sounds(BlockSoundGroup.METAL).nonOpaque().luminance(state -> 14),
+    public static final FacingDecorBlock EL_LAMP_HEAD = new com.stationannouncer.block.NightLampBlock(
+            AbstractBlock.Settings.create().strength(1.0f).sounds(BlockSoundGroup.METAL).nonOpaque()
+                    .luminance(com.stationannouncer.block.NightLamp.luminance(14)),
             Block.createCuboidShape(2.0, 0.0, 0.0, 14.0, 13.0, 8.0));
     public static final BlockItem EL_LAMP_HEAD_ITEM = new BlockItem(EL_LAMP_HEAD, new Item.Settings());
     public static final ElRoofLightBlock EL_ROOF_LIGHT = new ElRoofLightBlock(
-            AbstractBlock.Settings.create().strength(1.0f).sounds(BlockSoundGroup.METAL).nonOpaque().luminance(state -> 15),
+            AbstractBlock.Settings.create().strength(1.0f).sounds(BlockSoundGroup.METAL).nonOpaque()
+                    .luminance(com.stationannouncer.block.NightLamp.luminance(15)),
             Block.createCuboidShape(6.0, 11.0, 0.0, 10.0, 16.0, 16.0));
     public static final BlockItem EL_ROOF_LIGHT_ITEM = new BlockItem(EL_ROOF_LIGHT, new Item.Settings());
     /** El stair family (tools/gen_el2_stairs.py): sloped side courses beside subway_stairs + sloped roof. */
@@ -423,8 +425,54 @@ public final class ModContent {
     public static final ItemGroup DECORATION = FabricItemGroup.builder()
             .icon(() -> new ItemStack(BENCH_ITEM))
             .displayName(Text.translatable("itemGroup.station_announcer.decoration"))
-            .entries((context, entries) -> DECORATION_ENTRIES.forEach(entries::add))
+            .entries((context, entries) -> DECORATION_ENTRIES.stream()
+                    .sorted(java.util.Comparator.comparingInt(ModContent::decorationFamily)) // stable: families keep their order
+                    .forEach(entries::add))
             .build();
+
+    /**
+     * Groups the Decoration tab by what you build with (items are registered
+     * from several files, so their raw order was scattered): floors → material
+     * shapes → tile walls → columns → platform → stairs, rails, ramps → fare
+     * control → street entrance → signs → el kit → the rest.
+     */
+    private static int decorationFamily(ItemConvertible item) {
+        String id = net.minecraft.registry.Registries.ITEM.getId(item.asItem()).getPath();
+        if (id.startsWith("material_")) {
+            return 1;
+        }
+        if (id.contains("_floor") && !id.startsWith("el_")) {
+            return 0;
+        }
+        if (id.startsWith("subway_tile") || id.startsWith("no_clearance") || id.equals("subway_name_tablet")
+                || id.equals("station_name_mosaic")) {
+            return 2;
+        }
+        if (id.startsWith("column_iron")) {
+            return 3;
+        }
+        if (id.equals("platform_edge") || id.equals("curved_platform_edge") || id.equals("platform_barrier")
+                || id.equals("bench") || id.startsWith("zebra_board") || id.startsWith("stop_marker")) {
+            return 4;
+        }
+        if (id.startsWith("subway_stair") || id.startsWith("subway_handrail") || id.startsWith("ramp_")) {
+            return 5;
+        }
+        if (id.startsWith("turnstile") || id.equals("fare_machine") || id.startsWith("emergency_exit")
+                || id.startsWith("employee_door") || id.startsWith("gate_") || id.startsWith("track_warning")) {
+            return 6;
+        }
+        if (id.startsWith("entrance_railing") || id.startsWith("globe_lamp")) {
+            return 7;
+        }
+        if (id.startsWith("mta_sign")) {
+            return 8;
+        }
+        if (id.startsWith("el_")) {
+            return 9;
+        }
+        return 10;
+    }
 
     public static final ItemGroup OPERATIONS = FabricItemGroup.builder()
             .icon(() -> new ItemStack(CONTROL_BOX_ITEM))

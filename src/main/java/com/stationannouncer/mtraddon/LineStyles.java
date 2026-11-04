@@ -279,7 +279,7 @@ public final class LineStyles {
             String line = lineKey(buf.readString(MAX_LINE_LENGTH));
             Style style = readStyle(buf);
             server.execute(() -> {
-                if (line.isEmpty() || !player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (line.isEmpty() || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 Map<String, Style> next = new HashMap<>(styles);
@@ -302,7 +302,7 @@ public final class LineStyles {
             String key = routeKey(buf.readString(MAX_LINE_LENGTH));
             RouteStyle style = readRouteStyle(buf);
             server.execute(() -> {
-                if (key.isEmpty() || !player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (key.isEmpty() || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 Map<String, RouteStyle> next = new HashMap<>(routeStyles);

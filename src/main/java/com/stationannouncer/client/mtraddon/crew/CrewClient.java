@@ -95,10 +95,12 @@ public final class CrewClient {
                     byte horn = buf.readByte();
                     byte incident = buf.readByte();
                     int incidentMillisLeft = Math.max(0, buf.readVarInt());
+                    int flags2 = buf.isReadable() ? buf.readByte() & 0xFF : 0; // older servers stop before it
                     client.execute(() -> {
                         onStatus(vehicleId, myRole, hasDriver, hasGuard, flags, vigilanceState, vigilanceMillisLeft, horn);
                         CrewState.incident = incident;
                         CrewState.incidentMillisLeft = incidentMillisLeft;
+                        CrewState.flags2 = vehicleId == 0 ? 0 : flags2;
                     });
                 });
         ClientPlayNetworking.registerGlobalReceiver(CrewProtocol.BUZZ_S2C,
@@ -332,6 +334,15 @@ public final class CrewClient {
             case CrewProtocol.MSG_HORN_SET -> Text.translatable("msg.station_announcer.crew.horn_set");
             case CrewProtocol.MSG_HORN_NOT_ALLOWED -> Text.translatable("msg.station_announcer.crew.horn_not_allowed");
             case CrewProtocol.MSG_SLOT_NO_PATH -> Text.translatable("msg.station_announcer.crew.slot_no_path");
+            case CrewProtocol.MSG_WINDOW_FIRST -> Text.translatable("msg.station_announcer.crew.window_first",
+                    com.stationannouncer.client.mtraddon.cab.CabCamera.leanKeyName());
+            case CrewProtocol.MSG_POINT_FIRST -> Text.translatable("msg.station_announcer.crew.point_first");
+            case CrewProtocol.MSG_REAR_CLOSED -> Text.translatable("msg.station_announcer.crew.rear_closed");
+            case CrewProtocol.MSG_SOLO_START -> Text.translatable("msg.station_announcer.crew.solo_start");
+            case CrewProtocol.MSG_SOLO_TIMEOUT -> Text.translatable("msg.station_announcer.crew.solo_timeout");
+            case CrewProtocol.MSG_REOPENED -> Text.translatable("msg.station_announcer.crew.reopened");
+            case CrewProtocol.MSG_CONDUCTOR_CLAIMED -> Text.translatable("msg.station_announcer.crew.conductor_claimed");
+            case CrewProtocol.MSG_CONDUCTOR_HAS_DRIVER -> Text.translatable("msg.station_announcer.crew.conductor_has_driver");
             default -> null;
         };
         if (text != null && !com.stationannouncer.client.mtraddon.cab.CabHud.notice(text)) {

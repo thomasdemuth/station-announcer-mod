@@ -65,6 +65,12 @@ public class MaterialPickerScreen extends Screen {
     private final List<String> recent = loadRecent();
     /** Retexturing a mixed slab's top half (its second slot). */
     private boolean topHalf;
+    /** Callback mode (another screen asked for a material): receives the choice, then {@link #parent} comes back. */
+    private @Nullable java.util.function.Consumer<String> callback;
+    private @Nullable net.minecraft.client.gui.screen.Screen parent;
+    /** Edge mode (platform edge item): receives (material, whole run); preview = the material block itself. */
+    private @Nullable java.util.function.BiConsumer<String, Boolean> runCallback;
+    private boolean showRun;
 
     // hit rectangles recorded while drawing
     private final List<int[]> hits = new ArrayList<>();
@@ -97,6 +103,42 @@ public class MaterialPickerScreen extends Screen {
         MaterialPickerScreen screen = new MaterialPickerScreen(null, pos.toImmutable(), item, current);
         screen.topHalf = mixed && top;
         return screen;
+    }
+
+    /**
+     * For another screen (the curved edge's): the choice goes to {@code onApply},
+     * Cancel/Esc and Apply both return to {@code parent}.
+     */
+    public static MaterialPickerScreen forCallback(Item previewItem, String current,
+                                                   java.util.function.Consumer<String> onApply,
+                                                   net.minecraft.client.gui.screen.Screen parent) {
+        MaterialPickerScreen screen = new MaterialPickerScreen(null, null, previewItem,
+                MaterialPalette.parse(current) != null ? current : MaterialPalette.DEFAULT);
+        screen.callback = onApply;
+        screen.parent = parent;
+        return screen;
+    }
+
+    /**
+     * For a platform edge (the item, or a placed edge when {@code placed}): the
+     * preview shows the material block; a placed edge also offers "whole run".
+     */
+    public static MaterialPickerScreen forEdge(Item previewItem, String current, boolean placed,
+                                               java.util.function.BiConsumer<String, Boolean> onApply) {
+        MaterialPickerScreen screen = new MaterialPickerScreen(null, null, previewItem,
+                MaterialPalette.parse(current) != null ? current : MaterialPalette.DEFAULT);
+        screen.runCallback = onApply;
+        screen.showRun = placed;
+        return screen;
+    }
+
+    @Override
+    public void close() {
+        if (parent != null && client != null) {
+            client.setScreen(parent);
+            return;
+        }
+        super.close();
     }
 
     @Override
@@ -208,7 +250,7 @@ public class MaterialPickerScreen extends Screen {
         int leftW = w - previewW - 18;
         int lx = x + 8;
         int top = y + 7;
-        String title = Text.translatable(pos != null ? "gui.station_announcer.material.title_block"
+        String title = Text.translatable(pos != null || showRun ? "gui.station_announcer.material.title_block"
                 : "gui.station_announcer.material.title", previewItem.getName().getString()).getString();
         c.drawText(textRenderer, textRenderer.trimToWidth(title, leftW), lx, top, FlatUi.TEXT, false);
 
@@ -272,7 +314,8 @@ public class MaterialPickerScreen extends Screen {
         int px = x + w - previewW - 8;
         FlatUi.pane(c, px, top, previewW, h - 14);
         String shown = hovered != null ? hovered : chosen;
-        ItemStack preview = MaterialPalette.stackWith(Block.getBlockFromItem(previewItem), shown);
+        ItemStack preview = runCallback != null ? new ItemStack(blockOf(shown))
+                : MaterialPalette.stackWith(Block.getBlockFromItem(previewItem), shown);
         int size = Math.min(previewW - 20, 84);
         float scale = size / 16f;
         c.getMatrices().push();
@@ -314,7 +357,7 @@ public class MaterialPickerScreen extends Screen {
                 rx = px + 5;
                 ty += CELL;
             }
-            if (ty + CELL > top + h - 14 - (pos != null ? 44 : 26)) {
+            if (ty + CELL > top + h - 14 - (pos != null || showRun ? 44 : 26)) {
                 break;
             }
             String material = recent.get(i);
@@ -330,7 +373,7 @@ public class MaterialPickerScreen extends Screen {
         // footer buttons
         int by = top + h - 14 - 20;
         int bw = (previewW - 14) / 2;
-        if (pos != null) {
+        if (pos != null || showRun) {
             int ry = by - 16;
             FlatUi.rect(c, px + 5, ry + 1, 9, 9, wholeRun ? FlatUi.ACCENT : FlatUi.INPUT);
             FlatUi.outline(c, px + 5, ry + 1, 9, 9, FlatUi.BORDER_STRONG);
@@ -418,6 +461,18 @@ public class MaterialPickerScreen extends Screen {
 
     private void apply() {
         if (MaterialPalette.parse(chosen) == null) {
+            return;
+        }
+        if (runCallback != null) {
+            remember(chosen);
+            runCallback.accept(chosen, showRun && wholeRun);
+            close();
+            return;
+        }
+        if (callback != null) {
+            remember(chosen);
+            callback.accept(chosen);
+            close();
             return;
         }
         PacketByteBuf buf = PacketByteBufs.create();

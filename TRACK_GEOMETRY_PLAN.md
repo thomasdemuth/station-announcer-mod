@@ -210,3 +210,20 @@ Answers so far (do not re-ask):
   no culling pops, stay within loaded chunks.
 - Fixed by the coordinator before that test: World camera buried underground (terrain-clip ray
   started at an orbit target below the rails) — clip now starts at rail level + 1.5.
+
+## 2026-10-31 — nearby rails + box selection (javac only, not built/deployed, not seen in game)
+
+Thomas: "let me see the nearby rails more instead of perfect match (so I can create complex curves)" and
+"I should be able to box select points like béziers". All in `client/track/TrackEditorScreen`:
+- NEARBY RAILS: every rail within 48 blocks (±32 y) of the tracks at the node — any direction or shape,
+  not only exact parallels — is loaded once as a read-only draft (`loadNearby`, nearest 80) and drawn
+  faintly with its node squares in the Schematic and as grey context in 3D. Row-1 "Nearby" toggle.
+  Double-click one = reopen the editor on it (at its end nearest the click; refused while anything is
+  unsaved). Parallel followers are unchanged (still the 0.3-block exact match).
+- BOX SELECT: Shift+drag on empty space draws a box and selects the current tool's points inside it
+  (Bézier points / tilt points / height points; fixed node anchors never). Ctrl+release adds to the
+  selection, Shift+click toggles one point, Ctrl+A selects all. Drag any member = the group moves together
+  (anchors by the same x/z offset, tilt/height by the same delta); Delete removes the group; right-click
+  still deletes just that point. State = `multi` (TreeSet, includes selIndex) + `groupStart`; cleared on
+  insert, undo/redo, rail switch and strip clicks. Shift+left-drag no longer pans in 3D/World — right or
+  middle drag still does.

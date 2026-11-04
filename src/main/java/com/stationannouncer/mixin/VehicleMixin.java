@@ -109,6 +109,12 @@ public abstract class VehicleMixin extends VehicleSchema {
             ci.cancel();
             return;
         }
+        // Solo conductor (crew.soloConductor): a guard alone on an automatic train closes up
+        // and buzzes before it may leave (CrewEngine; backstop crew.soloMaxWaitSeconds).
+        if (com.stationannouncer.mtraddon.crew.CrewEngine.soloHoldsDeparture(getId(), data)) {
+            ci.cancel();
+            return;
+        }
         // Gap fillers: the train may not move until its stop's fillers are home.
         // PROCEED returns before the obstruction roll — at a filler stop that roll
         // already happened at the door close, while the plates were still out.
@@ -244,7 +250,9 @@ public abstract class VehicleMixin extends VehicleSchema {
     @Redirect(method = "simulateStopped(JLorg/mtr/libraries/it/unimi/dsi/fastutil/objects/ObjectArrayList;I)V",
             at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/VehicleExtraData;openDoors()V"))
     private void stationAnnouncer$openDoorsBehindGapFillers(VehicleExtraData extra) {
-        if (GapFillerEngine.mayOpenDoors(getId())) {
+        // Solo conductor: MTR's automatic opening waits for the guard (also marks a door stop).
+        boolean crewAllows = com.stationannouncer.mtraddon.crew.CrewEngine.soloMayOpen(getId(), data);
+        if (crewAllows && GapFillerEngine.mayOpenDoors(getId())) {
             ((VehicleExtraDataAccessor) (Object) extra).stationAnnouncer$openDoors();
         }
     }

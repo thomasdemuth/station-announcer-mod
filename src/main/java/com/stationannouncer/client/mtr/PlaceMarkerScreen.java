@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtr;
 
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.mtr.PlaceMarkerBlockEntity;
 import com.stationannouncer.mtr.Wayfinding;
@@ -21,7 +22,7 @@ import java.util.List;
  * description, arrival radius and whether Map+ shows it. Opens by itself when
  * the marker is placed, and on a brush (or marker-item) right-click after.
  */
-public class PlaceMarkerScreen extends Screen {
+public class PlaceMarkerScreen extends Screen implements EscGuard.Guarded {
     private static final int W = 316;
     private static final int H = 232;
     private static final PlaceCategory[] CATEGORIES = PlaceCategory.values();
@@ -33,6 +34,8 @@ public class PlaceMarkerScreen extends Screen {
     private int radius;
     private boolean hidden;
     private boolean draggingRadius;
+    /** What Save would send, as loaded (for the Esc unsaved-changes prompt). */
+    private String savedState;
 
     private int left;
     private int top;
@@ -61,7 +64,31 @@ public class PlaceMarkerScreen extends Screen {
             descriptionBox = new FlatUi.TextBox(textRenderer, Place.MAX_DESCRIPTION, true);
             descriptionBox.placeholder = Text.translatable("gui.station_announcer.place_marker.description_hint").getString();
             descriptionBox.load(marker.getDescription());
+            savedState = saveState();
         }
+    }
+
+    /** Everything Save sends. */
+    private String saveState() {
+        return Place.clean(nameBox.getText(), Place.MAX_NAME) + "\u0000" + category.id() + "\u0000"
+                + descriptionBox.getText() + "\u0000" + radius + "\u0000" + hidden;
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return savedState != null && !savedState.equals(saveState());
+    }
+
+    @Override
+    public void saveAndClose() {
+        if (!nameBox.getText().isBlank()) { // Save needs a name; stay open otherwise
+            save();
+        }
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     @Override
@@ -260,6 +287,10 @@ public class PlaceMarkerScreen extends Screen {
         if (key == GLFW.GLFW_KEY_ESCAPE && (nameBox.isFocused() || descriptionBox.isFocused())) {
             nameBox.setFocused(false);
             descriptionBox.setFocused(false);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            EscGuard.requestClose(this);
             return true;
         }
         if (key == GLFW.GLFW_KEY_TAB) {

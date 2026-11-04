@@ -61,7 +61,7 @@ import java.util.Locale;
  * carry PaText's {@code {off}} prefix), so older boxes load unchanged.</p>
  */
 @Environment(EnvType.CLIENT)
-public class PaSourceScreen extends FlatPaScreen {
+public class PaSourceScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int MAX_MESSAGES = 64;
     private static final int MAX_AUTO = ControlBoxBlockEntity.MAX_AUTO_SECONDS;
 
@@ -220,6 +220,11 @@ public class PaSourceScreen extends FlatPaScreen {
 
     private static SoundInstance chimePreview;
 
+    /** What Save would send when the screen opened (Esc prompt; network rows keep their own orig values). */
+    private final String savedSettings;
+    private final boolean savedTrainAuto;
+    private final List<Long> savedTrainPlatforms;
+
     public PaSourceScreen(AbstractPaBlockEntity source) {
         super(Text.literal(source instanceof ControlBoxBlockEntity ? "PA Control Box" : "PA Station Announcer"));
         this.source = source;
@@ -270,6 +275,56 @@ public class PaSourceScreen extends FlatPaScreen {
         if (box == null || messages.size() == 1) {
             select(0);
         }
+        savedSettings = settingsSnapshot();
+        savedTrainAuto = trainAuto;
+        savedTrainPlatforms = List.copyOf(trainPlatforms);
+    }
+
+    /** Exactly the fields the block's update packet carries (see {@link #save()}). */
+    private String settingsSnapshot() {
+        StringBuilder b = new StringBuilder();
+        b.append(box != null ? joined() : PaText.clean(messages.get(0).text)).append('\u0000')
+                .append(delaySeconds).append('|').append(tagBox.getText().trim()).append('|')
+                .append(showChat).append('|').append(playChime).append('|').append(chimeSound.trim());
+        if (box != null) {
+            b.append('|').append(randomOrder).append('|').append(autoMin).append('|')
+                    .append(autoMin > 0 ? Math.max(autoMin, autoMax) : autoMax);
+        } else {
+            b.append('|').append(volume).append('|').append(radius);
+        }
+        return b.toString();
+    }
+
+    /** True when the Network tab holds an unlink or a speaker volume/radius Save would send. */
+    private boolean networkChanged() {
+        if (!networkDirty) {
+            return false;
+        }
+        for (Row row : rows) {
+            if (row.unlink || row.editable() && (row.volume != row.origVolume || row.radius != row.origRadius)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return !settingsSnapshot().equals(savedSettings)
+                || networkChanged()
+                || trainAuto != savedTrainAuto
+                || !trainPlatforms.equals(savedTrainPlatforms)
+                || trainRowsEditor.changed();
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     @Override
@@ -1180,7 +1235,7 @@ public class PaSourceScreen extends FlatPaScreen {
             popup = Popup.NONE;
             return true;
         }
-        close();
+        EscGuard.requestClose(this);
         return true;
     }
 

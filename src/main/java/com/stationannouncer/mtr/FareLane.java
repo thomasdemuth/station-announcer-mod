@@ -57,6 +57,14 @@ public final class FareLane {
         /** False for exit-only lanes: everyone is processed as leaving. */
         boolean allowEntry();
 
+        /**
+         * One-way lanes (exit-only HEET): false for a direction the barrier
+         * never turns. dir +1 = entering (along FACING), -1 = leaving.
+         */
+        default boolean allowsTravel(int dir) {
+            return true;
+        }
+
         /** Direction an entering rider walks (unpaid → paid). */
         Direction facing(BlockState state);
 
@@ -114,6 +122,12 @@ public final class FareLane {
         // Which way is this rider trying to go? Behind the barrier plane
         // (relative to FACING) means entering.
         int dir = travelDirection(host, state, pos, player);
+        // A one-way lane pushed from the wrong side: stays locked, no fare taken.
+        if (!host.allowsTravel(dir)) {
+            refuse(host, world, pos, be);
+            player.sendMessage(Text.translatable("gui.station_announcer.turnstile_exit_only"), true);
+            return;
+        }
 
         boolean wasInside = hasEntryRecord(world, player);
         int balanceBefore = org.mtr.mod.data.TicketSystem.getBalance(

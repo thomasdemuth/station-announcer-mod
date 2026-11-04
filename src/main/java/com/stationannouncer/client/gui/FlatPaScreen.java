@@ -80,9 +80,13 @@ public abstract class FlatPaScreen extends Screen {
         return false;
     }
 
-    /** Escape with no focused box: default closes. */
+    /** Escape with no focused box: default closes (through {@link EscGuard} when the screen guards its edits). */
     protected boolean onEscape() {
-        close();
+        if (this instanceof EscGuard.Guarded) {
+            EscGuard.requestClose(this);
+        } else {
+            close();
+        }
         return true;
     }
 

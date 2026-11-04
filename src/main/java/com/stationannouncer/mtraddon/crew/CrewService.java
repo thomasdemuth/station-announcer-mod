@@ -93,9 +93,9 @@ public final class CrewService {
 
     /** What a crew member's client is told. Vigilance time left is sent alongside, not compared. */
     private record Status(long vehicleId, byte role, boolean hasDriver, boolean hasGuard, int flags,
-                          byte vigilance, byte horn, byte incident, long incidentUntil) {
+                          byte vigilance, byte horn, byte incident, long incidentUntil, int flags2) {
         static final Status NONE = new Status(0, CrewProtocol.ROLE_NONE, false, false, 0, CrewProtocol.VIGIL_OFF,
-                CrewProtocol.DEFAULT_HORN, (byte) 0, 0);
+                CrewProtocol.DEFAULT_HORN, (byte) 0, 0, 0);
     }
 
     private CrewService() {
@@ -174,6 +174,10 @@ public final class CrewService {
                         notice(player, CrewProtocol.MSG_STARTED_UP);
                     }
                 }));
+        ServerPlayNetworking.registerGlobalReceiver(CrewProtocol.CONDUCTOR_C2S, (server, player, handler, buf, sender) -> {
+            byte action = buf.readByte();
+            server.execute(() -> conductor(player, action));
+        });
         ServerPlayNetworking.registerGlobalReceiver(CrewProtocol.VIGIL_ACK_C2S, (server, player, handler, buf, sender) ->
                 server.execute(() -> {
                     CrewState state = stateOf(player);
@@ -218,7 +222,7 @@ public final class CrewService {
                 return;
             }
             if (uuid.equals(state.guard)) {
-                state.guard = null; // swapped keys: guard → driver
+                clearGuard(state); // swapped keys: guard → driver
             }
             if (!uuid.equals(state.driver)) {
                 state.startedUp = false; // a new driver starts the train up again
@@ -236,6 +240,9 @@ public final class CrewService {
             if (uuid.equals(state.driver)) {
                 stopHorn(player);
                 state.driver = null;
+            }
+            if (!uuid.equals(state.guard)) {
+                clearGuard(state); // a new guard starts with the window up
             }
             state.guard = uuid;
             state.guardSeen = now;
@@ -270,16 +277,37 @@ public final class CrewService {
                 state.driver = null;
             }
             if (uuid.equals(state.guard)) {
-                state.guard = null;
+                clearGuard(state);
             }
             dropIfEmpty(state);
         }
+    }
+
+    /** The guard left (or became the driver): their window / berth report go with them. */
+    private static void clearGuard(CrewState state) {
+        state.guard = null;
+        state.windowDown = false;
+        state.berth = 0;
+        state.berthAt = 0;
     }
 
     private static void dropIfEmpty(CrewState state) {
         if (state.driver == null && state.guard == null) {
             VEHICLES.remove(state.vehicleId, state);
         }
+    }
+
+    /** The vehicle this player crews (0 = none). Server thread. */
+    public static long vehicleOf(UUID player) {
+        Long vehicleId = MEMBERS.get(player);
+        return vehicleId == null ? 0 : vehicleId;
+    }
+
+    /** True when this player is the driver or guard of the vehicle they crew. Server thread. */
+    public static boolean isCrewAboard(UUID player) {
+        Long vehicleId = MEMBERS.get(player);
+        CrewState state = vehicleId == null ? null : VEHICLES.get(vehicleId);
+        return state != null && ((player.equals(state.driver) && state.driverAboard) || (player.equals(state.guard) && state.guardAboard));
     }
 
     private static CrewState stateOf(ServerPlayerEntity player) {
@@ -318,6 +346,26 @@ public final class CrewService {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeByte(fromRole);
         ServerPlayNetworking.send(target, CrewProtocol.BUZZ_S2C, buf);
+    }
+
+    /** A conductor action from the guard's client (window, reopen, zebra-board berth check). */
+    private static void conductor(ServerPlayerEntity player, byte action) {
+        CrewState state = stateOf(player);
+        if (state == null || !player.getUuid().equals(state.guard)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        switch (action) {
+            case CrewProtocol.ACT_WINDOW_DOWN -> state.windowDown = true;
+            case CrewProtocol.ACT_WINDOW_UP -> state.windowDown = false;
+            case CrewProtocol.ACT_REOPEN -> state.reopenRequest = now;
+            case CrewProtocol.ACT_BERTH_NONE, CrewProtocol.ACT_BERTH_BOARD, CrewProtocol.ACT_POINTED -> {
+                state.berth = action;
+                state.berthAt = now;
+            }
+            default -> {
+            }
+        }
     }
 
     private static void horn(ServerPlayerEntity player, boolean on) {
@@ -384,13 +432,15 @@ public final class CrewService {
 
     /**
      * Runs {@code task} on the simulator that owns {@code sidingId} (the slot engine's thread),
-     * only for a player who is the driver of a vehicle of that siding.
+     * only for a player who is the driver or the guard of a vehicle of that siding (the guard
+     * takes runs in conductor mode).
      */
     private static void onSidingSimulator(ServerPlayerEntity player, long sidingId,
                                           java.util.function.BiConsumer<org.mtr.core.simulation.Simulator, Long> task) {
         CrewState state = stateOf(player);
         var simulators = com.stationannouncer.mtraddon.disruption.MtrSimulators.get();
-        if (state == null || !player.getUuid().equals(state.driver) || simulators == null) {
+        UUID uuid = player.getUuid();
+        if (state == null || !(uuid.equals(state.driver) || uuid.equals(state.guard)) || simulators == null) {
             return;
         }
         long vehicleId = state.vehicleId;
@@ -440,19 +490,31 @@ public final class CrewService {
                     buf.writeInt(option.routeColor());
                     buf.writeString(cap(option.destination()), 64);
                     buf.writeBoolean(option.claimedByYou());
+                    buf.writeBoolean(option.conductor());
                 }
                 ServerPlayNetworking.send(target, CrewProtocol.SLOT_LIST_S2C, buf);
             });
         });
     }
 
+    /**
+     * A driver takes a run to drive it; a GUARD takes it in CONDUCTOR MODE (the computer drives, the
+     * guard works the doors) — only while no driver holds this train's driver role.
+     */
     private static void claimSlot(ServerPlayerEntity player, long manualSidingId, long autoSidingId, int index, long slotYard) {
         UUID uuid = player.getUuid();
+        CrewState state = stateOf(player);
+        boolean conductor = state != null && uuid.equals(state.guard) && !uuid.equals(state.driver);
+        if (conductor && state.driver != null) {
+            NOTICES.add(new Notice(uuid, CrewProtocol.MSG_CONDUCTOR_HAS_DRIVER));
+            return;
+        }
         java.util.Collection<com.stationannouncer.mtraddon.DepotGroup> groups =
                 com.stationannouncer.mtraddon.AddonStore.depotGroupsView().values();
         onSidingSimulator(player, manualSidingId, (simulator, vehicleId) -> {
-            Byte error = SlotEngine.claim(simulator, manualSidingId, autoSidingId, index, slotYard, uuid, groups);
-            NOTICES.add(new Notice(uuid, error == null ? CrewProtocol.MSG_SLOT_CLAIMED : error));
+            Byte error = SlotEngine.claim(simulator, manualSidingId, autoSidingId, index, slotYard, uuid, groups, conductor);
+            NOTICES.add(new Notice(uuid, error != null ? error
+                    : conductor ? CrewProtocol.MSG_CONDUCTOR_CLAIMED : CrewProtocol.MSG_SLOT_CLAIMED));
         });
     }
 
@@ -509,7 +571,7 @@ public final class CrewService {
                             state.driver = null;
                         }
                         if (uuid.equals(state.guard)) {
-                            state.guard = null;
+                            clearGuard(state);
                         }
                         dropIfEmpty(state);
                     }
@@ -531,6 +593,7 @@ public final class CrewService {
             }
         }
         LAST_FEED.keySet().retainAll(MEMBERS.keySet());
+        broadcastDoorParts(server, now);
         // Push changed statuses (and one final NONE to anyone who just left a crew).
         Set<UUID> seen = new HashSet<>();
         for (Map.Entry<UUID, Long> entry : MEMBERS.entrySet()) {
@@ -591,8 +654,35 @@ public final class CrewService {
             flags |= CrewProtocol.FLAG_STARTED_UP;
         }
         byte vigilance = isDriver ? state.vigilanceState : CrewProtocol.VIGIL_OFF;
+        int flags2 = 0;
+        if (state.windowDown) {
+            flags2 |= CrewProtocol.FLAG2_WINDOW_DOWN;
+        }
+        int parts = state.moving ? 0 : state.partsMask;
+        if ((parts & CrewProtocol.PART_REAR) != 0) {
+            flags2 |= CrewProtocol.FLAG2_REAR_CLOSED;
+        }
+        if ((parts & CrewProtocol.PART_FRONT) != 0) {
+            flags2 |= CrewProtocol.FLAG2_FRONT_CLOSED;
+        }
+        if (state.hasRear && config.twoPartDoors) {
+            flags2 |= CrewProtocol.FLAG2_HAS_REAR;
+        }
+        if (config.zebraPointing && state.pointNeeded()) {
+            flags2 |= CrewProtocol.FLAG2_POINT_NEEDED;
+        }
+        if (state.pointed()) {
+            flags2 |= CrewProtocol.FLAG2_POINTED;
+        }
+        if (state.solo) {
+            flags2 |= CrewProtocol.FLAG2_SOLO;
+        }
+        if (state.lastDoorMultiplier <= 0) {
+            flags2 |= CrewProtocol.FLAG2_INDICATION;
+        }
         return new Status(state.vehicleId, role, state.driver != null && state.driverAboard,
-                state.guard != null && state.guardAboard, flags, vigilance, hornFor(state), state.incident, state.incidentUntil);
+                state.guard != null && state.guardAboard, flags, vigilance, hornFor(state), state.incident, state.incidentUntil,
+                flags2);
     }
 
     private static void sendStatus(ServerPlayerEntity player, Status status, long vigilanceMillisLeft) {
@@ -607,10 +697,58 @@ public final class CrewService {
         buf.writeByte(status.horn());
         buf.writeByte(status.incident());
         buf.writeVarInt(status.incidentUntil() <= 0 ? 0 : (int) Math.max(1, Math.min(Integer.MAX_VALUE, status.incidentUntil() - System.currentTimeMillis())));
+        buf.writeByte(status.flags2());
         ServerPlayNetworking.send(player, CrewProtocol.STATUS_S2C, buf);
     }
 
+    /** vehicleId → {mask, splitCar, last sent wall time} of the door parts last sent around the train. */
+    private static final Map<Long, long[]> LAST_PARTS = new HashMap<>();
+    private static final long PARTS_RESEND_MILLIS = 1000;
+    private static final double PARTS_RANGE = 192;
+
+    /**
+     * Two-part doors: tells every player near the guard which cars are drawn shut (MTR has one door
+     * value per train, so each client filters the closed cars' doorways itself). Sent on change and
+     * once a second while a part is closed; one final mask 0 when it clears.
+     */
+    private static void broadcastDoorParts(MinecraftServer server, long now) {
+        Set<Long> live = new HashSet<>();
+        for (CrewState state : VEHICLES.values()) {
+            UUID guard = state.guard;
+            int mask = state.moving || !state.guardAboard ? 0 : state.partsMask;
+            long[] last = LAST_PARTS.get(state.vehicleId);
+            if (mask == 0 && last == null) {
+                continue;
+            }
+            live.add(state.vehicleId);
+            boolean changed = last == null || last[0] != mask || last[1] != state.guardCar;
+            if (!changed && (mask == 0 || now - last[2] < PARTS_RESEND_MILLIS)) {
+                continue;
+            }
+            ServerPlayerEntity guardPlayer = guard == null ? null : server.getPlayerManager().getPlayer(guard);
+            if (guardPlayer != null) {
+                PacketByteBuf buf = PacketByteBufs.create();
+                buf.writeLong(state.vehicleId);
+                buf.writeVarInt(Math.max(0, state.guardCar));
+                buf.writeByte(mask);
+                for (ServerPlayerEntity other : guardPlayer.getServerWorld().getPlayers()) {
+                    if (other.squaredDistanceTo(guardPlayer) <= PARTS_RANGE * PARTS_RANGE
+                            && ServerPlayNetworking.canSend(other, CrewProtocol.DOOR_PARTS_S2C)) {
+                        ServerPlayNetworking.send(other, CrewProtocol.DOOR_PARTS_S2C, PacketByteBufs.copy(buf));
+                    }
+                }
+            }
+            if (mask == 0) {
+                LAST_PARTS.remove(state.vehicleId);
+            } else {
+                LAST_PARTS.put(state.vehicleId, new long[]{mask, state.guardCar, now});
+            }
+        }
+        LAST_PARTS.keySet().retainAll(live);
+    }
+
     private static void clear() {
+        LAST_PARTS.clear();
         VEHICLES.clear();
         MEMBERS.clear();
         LAST_STATUS.clear();
@@ -652,7 +790,7 @@ public final class CrewService {
     private static void setHorn(ServerPlayerEntity player, byte horn) {
         CrewState state = stateOf(player);
         if (state == null || state.trainType.isEmpty()
-                || !player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                || !AddonServerConfig.canEdit(player)) {
             notice(player, CrewProtocol.MSG_HORN_NOT_ALLOWED);
             return;
         }

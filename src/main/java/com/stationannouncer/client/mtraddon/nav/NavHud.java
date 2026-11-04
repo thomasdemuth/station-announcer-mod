@@ -91,7 +91,12 @@ public final class NavHud {
         TextRenderer textRenderer = client.textRenderer;
 
         boolean hasBullet = snapshot.bulletColor() != 0;
-        int titleIndent = hasBullet ? BULLET_INDENT : 0;
+        // a lettered bullet when we know the service ("4", "E"), else the old colour chip
+        String bulletText = hasBullet ? snapshot.bulletLabel() : "";
+        int bulletW = bulletText.isEmpty() ? BULLET_SIZE : Math.max(11, textRenderer.getWidth(bulletText) + 4);
+        int titleIndent = hasBullet ? bulletW + 4 : 0;
+        String tip = snapshot.tip() == null ? "" : snapshot.tip();
+        String then = snapshot.then() == null ? "" : snapshot.then();
         boolean hasPips = snapshot.stopsTotal() > 0;
 
         int panelWidth = Math.max(MIN_PANEL_WIDTH, titleIndent + textRenderer.getWidth(snapshot.title()));
@@ -102,6 +107,12 @@ public final class NavHud {
         if (pips > 0) {
             panelWidth = Math.max(panelWidth, pips * (PIP_WIDTH + PIP_SPACING) - PIP_SPACING);
         }
+        if (!tip.isEmpty()) {
+            panelWidth = Math.max(panelWidth, textRenderer.getWidth(tip) + 6);
+        }
+        if (!then.isEmpty()) {
+            panelWidth = Math.max(panelWidth, textRenderer.getWidth(then));
+        }
         panelWidth += 2 * PANEL_PADDING;
 
         int panelHeight = 2 * PANEL_PADDING + LINE_HEIGHT;
@@ -110,6 +121,12 @@ public final class NavHud {
         }
         if (pips > 0) {
             panelHeight += GAP_HEIGHT + PIP_ROW_HEIGHT;
+        }
+        if (!tip.isEmpty()) {
+            panelHeight += GAP_HEIGHT + LINE_HEIGHT + 2;
+        }
+        if (!then.isEmpty()) {
+            panelHeight += GAP_HEIGHT + 1 + LINE_HEIGHT;
         }
 
         String corner = corner(config);
@@ -134,8 +151,19 @@ public final class NavHud {
         int textY = y + PANEL_PADDING;
         int textX = x + PANEL_PADDING;
         if (hasBullet) {
-            int bulletY = textY + (LINE_HEIGHT - 2 - BULLET_SIZE) / 2;
-            context.fill(textX, bulletY, textX + BULLET_SIZE, bulletY + BULLET_SIZE, snapshot.bulletColor());
+            int color = 0xFF000000 | snapshot.bulletColor();
+            if (bulletText.isEmpty()) {
+                int bulletY = textY + (LINE_HEIGHT - 2 - BULLET_SIZE) / 2;
+                context.fill(textX, bulletY, textX + BULLET_SIZE, bulletY + BULLET_SIZE, color);
+            } else {
+                int by = textY - 2;
+                // rounded pill: body plus clipped corners
+                context.fill(textX + 1, by, textX + bulletW - 1, by + 11, color);
+                context.fill(textX, by + 1, textX + bulletW, by + 10, color);
+                int ink = com.stationannouncer.mtraddon.LineStyles.needsDarkText(color) ? 0xFF111111 : 0xFFFFFFFF;
+                context.drawText(textRenderer, bulletText,
+                        textX + (bulletW - textRenderer.getWidth(bulletText) + 1) / 2, by + 2, ink, false);
+            }
         }
         if (blinkOn) {
             context.drawTextWithShadow(textRenderer, snapshot.title(), textX + titleIndent, textY, titleColor);
@@ -156,6 +184,21 @@ public final class NavHud {
                 int color = i < done ? COLOR_GREEN : (i == done ? COLOR_AMBER : COLOR_FAINT);
                 context.fill(pipX, textY, pipX + PIP_WIDTH, textY + PIP_HEIGHT, color);
             }
+            textY += PIP_ROW_HEIGHT;
+        }
+
+        if (!tip.isEmpty()) {
+            // "Board near the FRONT — for Exit A": the line a rider acts on, so it is boxed
+            textY += GAP_HEIGHT;
+            context.fill(textX - 1, textY - 1, x + panelWidth - PANEL_PADDING + 1, textY + LINE_HEIGHT, 0x6028A060);
+            context.fill(textX - 1, textY - 1, textX + 1, textY + LINE_HEIGHT, COLOR_GREEN);
+            context.drawTextWithShadow(textRenderer, tip, textX + 5, textY + 1, COLOR_TEXT);
+            textY += LINE_HEIGHT + 2;
+        }
+        if (!then.isEmpty()) {
+            textY += GAP_HEIGHT;
+            context.fill(textX, textY - 2, x + panelWidth - PANEL_PADDING, textY - 1, 0x40FFFFFF);
+            context.drawTextWithShadow(textRenderer, then, textX, textY + 1, COLOR_FAINT);
         }
     }
 

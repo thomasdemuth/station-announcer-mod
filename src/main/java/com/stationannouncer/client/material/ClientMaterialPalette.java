@@ -20,6 +20,20 @@ import java.util.Arrays;
 public final class ClientMaterialPalette {
     private static volatile String[] strings = defaults();
     private static volatile BlockState[] states = resolve(strings);
+    private static volatile int[] curved = emptyCurved();
+
+    private static int[] emptyCurved() {
+        int[] c = new int[MaterialPalette.CURVED_SLOTS];
+        java.util.Arrays.fill(c, -1);
+        return c;
+    }
+
+    /** The material a curved platform edge's index points at (smooth stone when unknown). */
+    public static BlockState curvedState(int index) {
+        int[] current = curved;
+        int slot = index >= 0 && index < current.length ? current[index] : -1;
+        return slot < 0 ? Blocks.SMOOTH_STONE.getDefaultState() : state(slot);
+    }
 
     private ClientMaterialPalette() {
     }
@@ -42,6 +56,10 @@ public final class ClientMaterialPalette {
             }
             return -1;
         };
+        MaterialPalette.clientCurvedSlot = index -> {
+            int[] current = curved;
+            return index >= 0 && index < current.length ? current[index] : -1;
+        };
         MaterialPalette.clientSlotMaterial = slot -> {
             String[] current = strings;
             return slot >= 0 && slot < current.length ? current[slot] : null;
@@ -60,11 +78,29 @@ public final class ClientMaterialPalette {
                 }
             }
             next[0] = MaterialPalette.DEFAULT;
-            client.execute(() -> apply(client, next));
+            int[] nextCurved = emptyCurved();
+            if (buf.isReadable()) {
+                int n = buf.readVarInt();
+                for (int i = 0; i < n && i < 1024; i++) {
+                    int slot = buf.readVarInt() - 1;
+                    if (i < nextCurved.length) {
+                        nextCurved[i] = slot >= 0 && slot < MaterialPalette.SLOTS ? slot : -1;
+                    }
+                }
+            }
+            client.execute(() -> {
+                boolean curvedChanged = !java.util.Arrays.equals(curved, nextCurved);
+                curved = nextCurved;
+                apply(client, next);
+                if (curvedChanged) {
+                    MaterialSprites.invalidate();
+                }
+            });
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             strings = defaults();
             states = resolve(strings);
+            curved = emptyCurved();
             MaterialSprites.invalidate();
         });
     }

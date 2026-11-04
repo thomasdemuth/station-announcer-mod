@@ -49,6 +49,10 @@ public class ItemPillarCreator extends ItemNodeModifierSelectableBlockBase {
 
     @Override
     protected void onConnect(Rail rail, ServerPlayerEntity player, ItemStack stack, int radius, int height) {
+        CreatorUndo.record(player.data, () -> build(rail, player, stack));
+    }
+
+    private void build(Rail rail, ServerPlayerEntity player, ItemStack stack) {
         BlockState savedState = getSavedState(stack);
         if (savedState == null || savedState.isAir()) {
             player.data.sendMessage(Text.translatable("msg.station_announcer.pillar.no_material"), true);
@@ -96,6 +100,12 @@ public class ItemPillarCreator extends ItemNodeModifierSelectableBlockBase {
     /** Right-click in the air: the settings screen (width, spacing, preview). */
     @Override
     public void useWithoutResult(World world, PlayerEntity player, Hand hand) {
+        if (player.isSneaking()) { // sneak-right-click the air: undo the last build
+            if (!world.isClient() && player.data instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer) {
+                CreatorUndo.undo(serverPlayer);
+            }
+            return;
+        }
         if (world.isClient()) {
             MtrPillars.SETTINGS_OPENER.accept(hand.data);
         }
@@ -107,6 +117,12 @@ public class ItemPillarCreator extends ItemNodeModifierSelectableBlockBase {
         tooltip.add(TextHelper.translatable("tooltip.station_announcer.pillar_creator",
                 w <= 1 ? 1 : 2, CreatorSettings.spacing(stack.data, spacing)).formatted(TextFormatting.GRAY));
         tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.settings").formatted(TextFormatting.DARK_GRAY));
+        tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.two_nodes").formatted(TextFormatting.DARK_GRAY));
+        tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.undo").formatted(TextFormatting.DARK_GRAY));
+        int widthLine = tooltip.size();
         super.addTooltips(stack, world, tooltip, options); // saved material + usage hints
+        if (tooltip.size() > widthLine) {
+            tooltip.remove(widthLine); // MTR's "Width: 0" line means nothing for this tool
+        }
     }
 }

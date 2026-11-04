@@ -21,8 +21,29 @@ public class AddonServerConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile AddonServerConfig instance;
 
-    /** Permission level required to edit addon settings through the GUIs (op level 2, like /announce). */
+    /**
+     * Who may edit addon settings through the GUIs (platform/route screens, line folders,
+     * line styles, holds, groups, disruptions, train PA): {@code "mtr"} = MTR's own rule,
+     * anyone in creative or survival (like MTR's dashboard); {@code "op"} = op level
+     * {@link #editPermissionLevel} only. Commands always need the op level.
+     */
+    public String editPermission = "mtr";
+
+    /** Op level for commands, and for GUI edits when {@link #editPermission} is "op". */
     public int editPermissionLevel = 2;
+
+    /** True when this player may save edits made in the addon's screens. */
+    public static boolean canEdit(net.minecraft.server.network.ServerPlayerEntity player) {
+        AddonServerConfig config = get();
+        if (player.hasPermissionLevel(config.editPermissionLevel)) {
+            return true;
+        }
+        if ("op".equals(config.editPermission)) {
+            return false;
+        }
+        net.minecraft.world.GameMode mode = player.interactionManager.getGameMode();
+        return mode == net.minecraft.world.GameMode.CREATIVE || mode == net.minecraft.world.GameMode.SURVIVAL;
+    }
 
     /** Feature 1 — hold trains at a platform while a connecting train is approaching a watched platform. */
     public HoldRules holdRules = new HoldRules();
@@ -106,6 +127,16 @@ public class AddonServerConfig {
 
         /** How far a horn carries, in blocks (players further away are not sent it). */
         public int hornRange = 160;
+        /** Conductor (CONDUCTOR_PLAN.md): a guard closes the REAR part, then the FRONT part (split at the guard's car). */
+        public boolean twoPartDoors = true;
+        /** The guard's door key only works with the window down (leaning out), NYCT style. */
+        public boolean doorsNeedWindow = true;
+        /** Where a zebra board is in sight of the conductor's spot, it must be pointed at before the doors open. */
+        public boolean zebraPointing = true;
+        /** A guard alone on an AUTOMATIC train works its doors; the train waits for the guard's buzz. */
+        public boolean soloConductor = true;
+        /** Solo conductor backstop: the train leaves this long after its departure time even if the guard never closes up. */
+        public int soloMaxWaitSeconds = 120;
     }
 
     public static class DepotGroups {
@@ -413,6 +444,9 @@ public class AddonServerConfig {
 
     private void sanitize() {
         editPermissionLevel = Math.max(0, Math.min(4, editPermissionLevel));
+        if (!"op".equals(editPermission)) {
+            editPermission = "mtr";
+        }
         if (holdRules == null) {
             holdRules = new HoldRules();
         }

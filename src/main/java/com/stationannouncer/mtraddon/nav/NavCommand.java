@@ -101,6 +101,8 @@ public final class NavCommand {
     }
 
     public static void register() {
+        BoardingAdvice.register();   // platform snapshot for "board near the front" tips
+        GuideNetworking.register();  // the Transit Guide's station list
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(CommandManager.literal("nav")
                     .then(CommandManager.literal("stop")
@@ -377,7 +379,7 @@ public final class NavCommand {
      * The {@link Simulator} for a world, matched on MTR's own {@code "<namespace>/<path>"}
      * dimension id — the mapping {@code DisruptionBroadcaster} uses.
      */
-    private static Simulator simulatorFor(ServerWorld world) {
+    static Simulator simulatorFor(ServerWorld world) {
         if (world == null) {
             return null;
         }

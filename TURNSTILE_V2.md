@@ -53,7 +53,7 @@ like the v1 family). Lane-side neighbour = `FACING.rotateYCounterclockwise()`.
 |---|---|---|---|
 | `turnstile` / `turnstile_exit` | `TurnstileBlock` (BE on lower) | facing, half, **join**, **open**, indicator(off/go/stop/wait) | lower = cabinet + tripod (BER); upper = flat hood + swipe slot + LCD plate + pylon (OMNY tablet and the reader BOX removed 2026-09-20, Thomas) (+ `ts_arch` when join) |
 | `turnstile_cap` | `TurnstileCapBlock` | facing, half | end panel + post + arch riser; place on the last lane's lane side |
-| `turnstile_heet` | `TurnstileHeetBlock` (BE on lane_lower) | facing, **part**(lane_lower/lane_upper/comb_lower/comb_upper), open, indicator | 2 wide × 1 deep × 2 tall; comb cell on the rider's right; drum canopy drawn by lane_upper up to y 24 (world 2.5 blocks) |
+| `turnstile_heet` / `turnstile_heet_exit` | `TurnstileHeetBlock` (BE on lane_lower; `allowEntry` false = exit only) | facing, **part**(lane_lower/lane_upper/comb_lower/comb_upper), open, indicator | 2 wide × 1 deep × 2 tall; comb cell on the rider's right; since 2026-10-29 EVERYTHING (canopy, rotor sweep) stays inside that 2×2 box — see the last section |
 
 Models `ts_*` (19), textures `ts_*` (10, 32 px steel / 64 px pylon + sign), all
 generated — never hand-edit. `verify()` checks when-keys against the Java property sets
@@ -153,3 +153,32 @@ blocking the model". The real lid is flat: the reader is a SWIPE SLOT along the 
 0.5 px stainless fins (x 11.4..11.9 / 12.2..12.7, z 4.6..11.6, 1.05 tall) with a real 0.3 px gap and a
 dark floor, plus a 2.5 x 3 px LCD plate 0.45 proud beside the approach end (`ts_reader` art at texels
 0..5 x 0..6, square texels). Nothing on the lid exceeds 1.1 px. Coplanar audit still 0.
+
+## HEET refit (2026-10-29) — fits its 2×2 box + exit-only variant — shipped in 3.4.24 (deployed 2026-10-29; 3.4.23 crashed on load, unrelated)
+
+Thomas: "it should fit inside two blocks" (he picked: keep the 2×2 unit, nothing may stick out) and
+"both an exit-only variant (one direction only, like MTR ticket barriers) and a two-way variant".
+
+- **The real bug:** the comb models were written in the GROUP frame (x 16..32) but a block model draws
+  from its own block, so the comb cell's post, comb bars, pylon and beam rendered a whole block too far
+  east, in a third block. The drum canopy (R 15, y 34..40) also overhung 7 px front/back and 8 px above.
+- **Now:** everything is authored in one group frame (x 0..32, y 0..32, z 0..16) and `heet_cell()`
+  shifts each cell's elements into its own coordinates. `verify_heet_bounds()` fails the generator if
+  any element (rotations applied) leaves the box, and checks the renderer's rotor reach.
+- Layout (north frame): hub (12, 8); 16-gon perforated cage R 9 (x 2.8..7) with 0.6 px floor and waist
+  rails; rotor wing arc R 8.8 swept 50° → reach 7.94 px, so the sweep stays inside z 0..16; 11 bars
+  from y 3.2 at pitch 2.4; comb bars x 14.2 → post; frame post x 29..31 with the indicator pylon as a
+  housing round its upper part (x 28..32 z 6..10, y 8..29; faces z 10 unpaid / z 6 paid); canopy
+  y 29..32 (a 1.8-block rider walks under it, not collidable over the lane) = a box over both cells plus
+  a rounded nose of R 9.3 slabs over the cage, grain-free `ts_flat` lids. Fascia sign plates over the
+  rotor: unpaid side ENTRY (two-way) / red NO ENTRY (exit), paid side EXIT (both). `ts_sign` is now three
+  bands (v 0/4/8).
+- Exit only = `TurnstileHeetBlock(settings, false)`: `allowEntry()` false (MTR processes everyone as
+  leaving, no record = reminder, never a fine) and the new `FareLane.Host.allowsTravel(dir)`: pushing
+  from the unpaid side (dir +1) is refused before MTR is asked — STOP lamp, rattle, "Exit only" action
+  bar, no fare. Lamps on the paid face only; the unpaid face of its pylon is a fixed no-entry roundel.
+  The two-way unit now lights both pylon faces. Placement is the same for both (look the way riders
+  enter). Recipe: HEET + red dye.
+- Old placements keep their blockstates (no property changes) and just redraw.
+- Verified: generator verify + bounds, whole-tree javac, offline textured renders of both variants from
+  both sides and from above. NOT built, not seen in a client, the one-way refusal not exercised.

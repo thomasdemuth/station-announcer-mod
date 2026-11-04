@@ -51,9 +51,11 @@ import org.mtr.mod.render.PositionAndRotation;
  *   <li><b>How far:</b> to just outside the body side (floor half-width + {@link #WALL}), at least
  *       {@link #MIN_LEAN}, capped by {@code cabLeanMax}; a ray against the world's blocks
  *       (PSDs, tunnel walls, columns) shortens it, keeping {@link #CLEARANCE} off the hit.</li>
- *   <li><b>Look:</b> along the train toward its far end (the driver in front looks back, the guard
- *       at the back looks forward), slightly outward; the mouse still moves the view within
- *       ±{@link #FREE_LOOK} degrees of that.</li>
+ *   <li><b>Look:</b> starts along the train toward its far end (the driver in front looks back, the
+ *       guard at the back looks forward), slightly outward; the mouse then swings the view over the
+ *       whole outside of the car — forward along the side, straight out, back along the side — up
+ *       to {@link #lookLimit()} from straight out (the guard in a middle car checks both ends).
+ *       Pushing past an edge does not wind up: turning back moves the view at once.</li>
  * </ul>
  *
  * <p>Riding data comes from {@code CabSeatRidingMixin} (HEAD of MTR's {@code movePlayer} for the
@@ -73,7 +75,6 @@ public final class CabCamera {
     /** Body wall thickness past the outermost floor edge. */
     private static final double WALL = 0.3;
     private static final double CLEARANCE = 0.2;
-    private static final float FREE_LOOK = 45;
     /** Outward component of the look direction (≈ 8° away from the car side). */
     private static final double LOOK_OUTWARD = 0.14;
     /** Riding data older than this is not trusted (the player left the car / stopped rendering). */
@@ -176,14 +177,34 @@ public final class CabCamera {
             listenSince = System.nanoTime();
         }
         boolean want = down && canLean(client);
-        if (want && progress == 0) {
+        if (want && progress == 0 && windowHold == 0) {
             // Wait (≤ 1 tick) for a frame that measured the floors, then pick side and distance.
             if (floorNanos <= listenSince || !start(client)) {
                 want = false;
+            } else if (com.stationannouncer.client.mtraddon.crew.ConductorClient.pullWindowIfUp(client)) {
+                windowHold = WINDOW_TICKS; // the conductor drops the window first, then leans out
             }
+        }
+        if (windowHold > 0) {
+            windowHold = down ? windowHold - 1 : 0;
+            want = false;
         }
         float step = 1f / EASE_TICKS;
         progress = want ? Math.min(1f, progress + step) : Math.max(0f, progress - step);
+    }
+
+    /** Ticks the head waits while the conductor pulls the window down. */
+    private static final int WINDOW_TICKS = 6;
+    private static int windowHold;
+
+    /** The lean key's bound name ("[Left Alt]"). */
+    public static net.minecraft.text.Text leanKeyName() {
+        return leanKey == null ? net.minecraft.text.Text.literal("?") : leanKey.getBoundKeyLocalizedText();
+    }
+
+    /** Leaning out (more than half way). */
+    public static boolean isLeaning() {
+        return progress > 0.5f;
     }
 
     private static boolean canLean(MinecraftClient client) {
@@ -348,17 +369,37 @@ public final class CabCamera {
             yawOffset = 0;
             return vanillaYaw;
         }
-        double c = pose.yaw;
-        double lz = lookPlusZ ? 1 : -1;
-        double lx = side * LOOK_OUTWARD;
-        double wx = lx * Math.cos(c) + lz * Math.sin(c);
-        double wz = lz * Math.cos(c) - lx * Math.sin(c);
-        float target = (float) Math.toDegrees(Math.atan2(-wx, wz));
-        float free = MathHelper.clamp(MathHelper.wrapDegrees(relativeYaw(vanillaYaw, pose) - startRelYaw), -FREE_LOOK, FREE_LOOK);
-        float delta = MathHelper.wrapDegrees(target + free - vanillaYaw) * pendingEased;
+        // Angles measured from straight out of the window; the lean starts at the edge pointing
+        // toward the far end, the mouse swings the view across to the other edge.
+        float outward = worldYaw(pose, side, 0);
+        float start = MathHelper.wrapDegrees(worldYaw(pose, side * LOOK_OUTWARD, lookPlusZ ? 1 : -1) - outward);
+        float limit = lookLimit();
+        float raw = start + MathHelper.wrapDegrees(relativeYaw(vanillaYaw, pose) - startRelYaw);
+        // Past an edge, move the reference with the mouse so turning back responds at once.
+        if (raw > limit) {
+            startRelYaw = MathHelper.wrapDegrees(startRelYaw + raw - limit);
+            raw = limit;
+        } else if (raw < -limit) {
+            startRelYaw = MathHelper.wrapDegrees(startRelYaw + raw + limit);
+            raw = -limit;
+        }
+        float delta = MathHelper.wrapDegrees(outward + raw - vanillaYaw) * pendingEased;
         pendingEased = 0;
         yawOffset = delta;
         return vanillaYaw + delta;
+    }
+
+    /** Furthest the view turns from straight out: just short of along the car side. */
+    private static float lookLimit() {
+        return (float) Math.toDegrees(Math.atan2(1, LOOK_OUTWARD));
+    }
+
+    /** MC yaw of the car-local horizontal direction (x, z). */
+    private static float worldYaw(PositionAndRotation pose, double x, double z) {
+        double c = pose.yaw;
+        double wx = x * Math.cos(c) + z * Math.sin(c);
+        double wz = z * Math.cos(c) - x * Math.sin(c);
+        return (float) Math.toDegrees(Math.atan2(-wx, wz));
     }
 
     /** Third person this frame: the camera is vanilla's, so nothing to undo for MTR. */

@@ -1,6 +1,7 @@
 package com.stationannouncer.client.mtraddon;
 
 import com.stationannouncer.StationAnnouncer;
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.gui.FlatPaScreen;
 import com.stationannouncer.client.gui.LineStyleEditor;
 import com.stationannouncer.client.mtr.RouteBullets;
@@ -48,7 +49,7 @@ import java.util.Set;
  * Automatic folders are stored ("materialised") the moment they are edited.</p>
  */
 @Environment(EnvType.CLIENT)
-public class LineFolderScreen extends FlatPaScreen {
+public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int HIT_SAVE = 1;
     private static final int HIT_CANCEL = 2;
     private static final int HIT_TREE_FOLDER = 3;
@@ -87,6 +88,8 @@ public class LineFolderScreen extends FlatPaScreen {
     private final Map<Long, LineFolders.Folder> folders;
     private final Map<Long, LineFolders.Placement> placements;
     private boolean treeDirty;
+    /** The folder tree as the screen opened it ({@link #hasUnsavedChanges}). */
+    private final LineFolders.State openState;
     private ClientLineFolders.Node root;
     private final List<Route> routes;
 
@@ -129,6 +132,7 @@ public class LineFolderScreen extends FlatPaScreen {
         LineFolders.State state = ClientLineFolders.state();
         this.folders = new LinkedHashMap<>(state.folders());
         this.placements = new LinkedHashMap<>(state.routes());
+        this.openState = working();
         this.routes = ClientLineFolders.allRoutes();
         this.selectedFolder = folderId;
         this.nameBox = new FlatUi.TextBox(MinecraftClient.getInstance().textRenderer, LineFolders.MAX_NAME, false);
@@ -1094,7 +1098,7 @@ public class LineFolderScreen extends FlatPaScreen {
             moving = null;
             return true;
         }
-        close();
+        EscGuard.requestClose(this);
         return true;
     }
 
@@ -1107,12 +1111,50 @@ public class LineFolderScreen extends FlatPaScreen {
 
     // ================================================================ save
 
-    private void saveAndClose() {
+    @Override
+    public boolean hasUnsavedChanges() {
+        if (treeDirty && !working().equals(openState)) {
+            return true;
+        }
+        for (Map.Entry<Long, Integer> entry : newColors.entrySet()) {
+            Route route = route(entry.getKey());
+            if (route != null && (route.getColor() & 0xFFFFFF) != entry.getValue()) {
+                return true;
+            }
+        }
+        for (Map.Entry<Long, Boolean> entry : newHidden.entrySet()) {
+            Route route = route(entry.getKey());
+            if (route != null && route.getHidden() != entry.getValue()) {
+                return true;
+            }
+        }
+        for (Map.Entry<Long, LineStyles.RouteStyle> entry : newRouteStyles.entrySet()) {
+            Route route = route(entry.getKey());
+            if (route != null && !entry.getValue().equals(ClientLineStyles.routeStyle(route.getName()))) {
+                return true;
+            }
+        }
+        for (LineStyleEditor editor : lineEditors.values()) {
+            if (editor.hasEdits()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
+    }
+
+    @Override
+    public void saveAndClose() {
         try {
             save();
         } catch (Exception e) {
             StationAnnouncer.LOGGER.warn("Could not save the line folders", e);
-            toast("Save failed — see the log", true);
+            String why = e.getMessage() == null || e.getMessage().isBlank() ? e.getClass().getSimpleName() : e.getMessage();
+            toast("Save failed: " + (why.length() > 60 ? why.substring(0, 57) + "..." : why), true);
             return;
         }
         close();

@@ -1,0 +1,360 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "station_announcer:block/station_light_metal",
+    "metal": "station_announcer:block/station_light_metal",
+    "light": "station_announcer:block/station_light_lamp"
+  },
+  "elements": [
+    {
+      "name": "outer rail N",
+      "from": [
+        6,
+        14.5,
+        0
+      ],
+      "to": [
+        6.5,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6,
+            7.0,
+            6.5,
+            8.5
+          ],
+          "texture": "#metal",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            6,
+            7.0,
+            6.5,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            0,
+            7.0,
+            10,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            0,
+            7.0,
+            10,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            6,
+            0,
+            6.5,
+            10
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            6,
+            0,
+            6.5,
+            10
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "outer rail E",
+      "from": [
+        6.5,
+        14.5,
+        9.5
+      ],
+      "to": [
+        16,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            7.0,
+            16,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            7.0,
+            16,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            7.0,
+            10,
+            8.5
+          ],
+          "texture": "#metal",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            9.5,
+            16,
+            10
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            9.5,
+            16,
+            10
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "inner rail N",
+      "from": [
+        9.5,
+        14.5,
+        0
+      ],
+      "to": [
+        10,
+        16,
+        6.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9.5,
+            7.0,
+            10,
+            8.5
+          ],
+          "texture": "#metal",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            9.5,
+            7.0,
+            10,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            0,
+            7.0,
+            6.5,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "west": {
+          "uv": [
+            0,
+            7.0,
+            6.5,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "up": {
+          "uv": [
+            9.5,
+            0,
+            10,
+            6.5
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            9.5,
+            0,
+            10,
+            6.5
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "inner rail E",
+      "from": [
+        10,
+        14.5,
+        6
+      ],
+      "to": [
+        16,
+        16,
+        6.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            7.0,
+            16,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "south": {
+          "uv": [
+            10,
+            7.0,
+            16,
+            8.5
+          ],
+          "texture": "#metal"
+        },
+        "east": {
+          "uv": [
+            6,
+            7.0,
+            6.5,
+            8.5
+          ],
+          "texture": "#metal",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            10,
+            6,
+            16,
+            6.5
+          ],
+          "texture": "#metal"
+        },
+        "down": {
+          "uv": [
+            10,
+            6,
+            16,
+            6.5
+          ],
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "lamp N",
+      "from": [
+        6.5,
+        15,
+        0
+      ],
+      "to": [
+        9.5,
+        16,
+        6.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            7.0,
+            9.5,
+            8.5
+          ],
+          "texture": "#light",
+          "cullface": "north"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            6.5
+          ],
+          "texture": "#light"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            0,
+            9.5,
+            6.5
+          ],
+          "texture": "#light"
+        }
+      },
+      "shade": false
+    },
+    {
+      "name": "lamp E",
+      "from": [
+        6.5,
+        15,
+        6.5
+      ],
+      "to": [
+        16,
+        16,
+        9.5
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            6.5,
+            7.0,
+            9.5,
+            8.5
+          ],
+          "texture": "#light",
+          "cullface": "east"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.5,
+            16,
+            9.5
+          ],
+          "texture": "#light"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.5,
+            16,
+            9.5
+          ],
+          "texture": "#light"
+        }
+      },
+      "shade": false
+    }
+  ]
+}

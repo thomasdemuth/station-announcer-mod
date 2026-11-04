@@ -102,12 +102,18 @@ public class ElStairSideBlock extends Block {
         this(settings, false);
     }
 
+    /**
+     * @param fills wall / glass courses: only these have a {@link #MODE} property
+     *              (railing and posts-only courses are always band, and every state
+     *              costs memory); an old save's {@code mode=band} on them is ignored.
+     */
     public ElStairSideBlock(Settings settings, boolean fills) {
-        super(settings);
+        super(declaring(settings, fills));
         this.fills = fills;
-        setDefaultState(getDefaultState().with(FACING, Direction.NORTH).with(SIDE, Side.LEFT)
+        BlockState state = getDefaultState().with(FACING, Direction.NORTH).with(SIDE, Side.LEFT)
                 .with(BOTTOM, true).with(TOP, false).with(END_UP, true).with(END_DOWN, true).with(LEVEL, false)
-                .with(POST, true).with(MODE, Mode.BAND));
+                .with(POST, true);
+        setDefaultState(fills ? state.with(MODE, Mode.BAND) : state);
         // authored facing NORTH with the stair to the WEST: panel plane at x 0..2.4.
         // The course band is v 12..20 on the 45-degree slope, i.e. y from
         // 24 - z to 40 - z at world z: four steps along z track it (the
@@ -129,9 +135,26 @@ public class ElStairSideBlock extends Block {
         }
     }
 
+    /** appendProperties runs inside the Block constructor, before {@link #fills} is set: hand it over here. */
+    private static final ThreadLocal<Boolean> DECLARING_MODE = ThreadLocal.withInitial(() -> false);
+
+    private static Settings declaring(Settings settings, boolean fills) {
+        DECLARING_MODE.set(fills);
+        return settings;
+    }
+
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING, SIDE, BOTTOM, TOP, END_UP, END_DOWN, LEVEL, POST, MODE);
+        builder.add(FACING, SIDE, BOTTOM, TOP, END_UP, END_DOWN, LEVEL, POST);
+        if (DECLARING_MODE.get()) {
+            builder.add(MODE);
+        }
+        DECLARING_MODE.remove();
+    }
+
+    /** The course's mode; band for a course without one (railing / posts-only). */
+    public static Mode mode(BlockState state) {
+        return state.contains(MODE) ? state.get(MODE) : Mode.BAND;
     }
 
     /** Sets the in-cell side this course's item places (railing / stringer / wall, classic or ESI). */
@@ -147,7 +170,7 @@ public class ElStairSideBlock extends Block {
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         int side = state.get(SIDE) == Side.LEFT ? 0 : 1;
-        if (state.get(MODE) != Mode.BAND) {
+        if (mode(state) != Mode.BAND) {
             return panelShapes[side][state.get(FACING).getHorizontal()];
         }
         return shapes[side][state.get(BOTTOM) ? 1 : 0][state.get(FACING).getHorizontal()];
@@ -180,13 +203,16 @@ public class ElStairSideBlock extends Block {
         boolean bottom = !continues(world, pos.down(), facing, side);
         Mode mode = Mode.BAND;
         if (fills) {
-            if (!bottom && below.get(MODE) != Mode.BAND) {
+            if (!bottom && mode(below) != Mode.BAND) {
                 mode = Mode.RECT;
             } else if (bottom && StairFamily.underCeiling(world, pos)) {
                 mode = Mode.FILL;
             }
         }
-        return state.with(BOTTOM, bottom).with(MODE, mode).with(POST, StairFamily.postCell(pos, facing))
+        if (fills) {
+            state = state.with(MODE, mode);
+        }
+        return state.with(BOTTOM, bottom).with(POST, StairFamily.postCell(pos, facing))
                 .with(TOP, carriesRoof(world.getBlockState(pos.up())))
                 .with(END_UP, !continues(world, pos.up().offset(facing), facing, side))
                 .with(END_DOWN, !continues(world, pos.down().offset(facing.getOpposite()), facing, side))

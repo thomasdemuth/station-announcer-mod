@@ -228,19 +228,32 @@ def tex_pylon(exit_variant):
     return rows
 
 
+def _heet_pylon_art(rows, u0, no_entry):
+    """One pylon face, 8 x 42 texels at 2 texels/px (the 4 x 21 px face,
+    y 29 at the top): display window rows 3..7, lamp discs centred on rows
+    14 (y 22, GO) and 22 (y 18, STOP), label bar rows 27..32. The exit-only
+    lane's unpaid face swaps the lamps for a fixed red no-entry roundel."""
+    pk.rect(rows, u0, 3, u0 + 8, 8, BLACK)
+    pk.rect(rows, u0 + 1, 4, u0 + 7, 7, DISPLAY)
+    if no_entry:
+        pk.disc(rows, u0 + 4, 18, 4, (60, 62, 66, 255))
+        pk.disc(rows, u0 + 4, 18, 3, RED)
+        pk.rect(rows, u0 + 2, 17, u0 + 7, 19, WHITE)
+    else:
+        for cy in (14, 22):
+            pk.disc(rows, u0 + 4, cy, 3, (60, 62, 66, 255))
+            pk.disc(rows, u0 + 4, cy, 2, LAMP_OFF)
+    pk.rect(rows, u0, 27, u0 + 8, 33, BLACK)
+    pk.rect(rows, u0 + 1, 29, u0 + 7, 31, RED if no_entry else WHITE)
+
+
 def tex_heet_pylon():
-    """HEET indicator pylon, 64 px at 2 texels/px: face art u 0..8 v 0..44
-    (4 x 22 px): display, ENTRY label, two lamp discs."""
+    """HEET indicator pylon, 64 px at 2 texels/px: indicator face art at
+    u 0..8 (uv 0..2), no-entry face art at u 8..16 (uv 2..4), rows 0..42."""
     rows = pk.canvas(64, 64, STEEL)
     brushed(rows, 0, 0, 64, 64, seed=8)
-    pk.rect(rows, 1, 4, 7, 9, BLACK)
-    pk.rect(rows, 2, 5, 6, 8, DISPLAY)
-    pk.rect(rows, 1, 12, 7, 18, BLACK)
-    pk.rect(rows, 2, 14, 6, 16, WHITE)          # too small for text: a white bar
-    pk.disc(rows, 4, 24, 3, (60, 62, 66, 255))
-    pk.disc(rows, 4, 24, 2, LAMP_OFF)
-    pk.disc(rows, 4, 33, 3, (60, 62, 66, 255))
-    pk.disc(rows, 4, 33, 2, LAMP_OFF)
+    _heet_pylon_art(rows, 0, False)
+    _heet_pylon_art(rows, 8, True)
     return rows
 
 
@@ -271,26 +284,36 @@ def tex_lamp():
 
 
 def tex_sign():
-    """HEET drum band, 64 px: black band rows 0..12 (6 px x 2 texels) with
-    ENTRY and a down arrow, centred on u 32; the five drum front faces take
-    consecutive 11.94-texel windows of it (see heet_drum())."""
+    """HEET canopy fascia signs, 64 px, three 64 x 16 bands (uv 16 x 4) for
+    the 10 x 2.5 px plates: ENTRY + down arrow (v 0..4), EXIT + down arrow
+    (v 4..8), white NO ENTRY on red (v 8..12). Brushed steel below."""
     rows = pk.canvas(64, 64, BLACK)
-    brushed(rows, 0, 12, 64, 64, seed=9)
-    pk.rect(rows, 0, 0, 64, 12, BLACK)
-    pk.text_centred(rows, 27, 1, "ENTRY", WHITE, 2, 1)
-    # down arrow at u 49..57
-    pk.rect(rows, 52, 1, 55, 8, WHITE)
-    for i in range(4):
-        pk.rect(rows, 50 + i, 6 + i, 57 - i, 7 + i, WHITE)
+    brushed(rows, 0, 48, 64, 64, seed=9)
+
+    def arrow(x0, y0, colour):
+        pk.rect(rows, x0 + 2, y0, x0 + 5, y0 + 6, colour)
+        for i in range(4):
+            pk.rect(rows, x0 + i, y0 + 5 + i, x0 + 7 - i, y0 + 6 + i, colour)
+
+    pk.rect(rows, 0, 0, 64, 16, BLACK)
+    pk.text_centred(rows, 26, 3, "ENTRY", WHITE, 2, 1)
+    arrow(51, 2, WHITE)
+    pk.rect(rows, 0, 16, 64, 32, BLACK)
+    pk.text_centred(rows, 27, 19, "EXIT", WHITE, 2, 1)
+    arrow(47, 18, GREEN_LIT)
+    pk.rect(rows, 0, 32, 64, 48, RED)
+    pk.text_centred(rows, 32, 37, "NO ENTRY", WHITE, 1, 1)
+    pk.rect(rows, 0, 32, 64, 33, (150, 14, 20, 255))
+    pk.rect(rows, 0, 47, 64, 48, (150, 14, 20, 255))
     return rows
 
 
 # ------------------------------------------------------------------ icons --
 def icon(kind):
     rows = pk.canvas(16, 16, CLEAR)
-    if kind == "heet":
-        pk.rect(rows, 1, 0, 15, 3, STEEL_LIT)           # drum
-        pk.rect(rows, 3, 1, 13, 2, BLACK)
+    if kind in ("heet", "heet_exit"):
+        pk.rect(rows, 1, 0, 15, 3, STEEL_LIT)           # canopy
+        pk.rect(rows, 3, 1, 13, 2, RED if kind == "heet_exit" else BLACK)
         pk.rect(rows, 2, 3, 3, 16, STEEL_DARK)          # posts
         pk.rect(rows, 13, 3, 14, 16, STEEL_DARK)
         pk.rect(rows, 7, 3, 9, 16, STEEL_DARK)          # spindle
@@ -549,107 +572,201 @@ def write_cap():
     or indicator; its collar receives the last lane's arch."""
     model("ts_cap_lower", cabinet_body(False))
     model("ts_cap_upper", pylon_elements("pylon", indicator=False))
+    write_cap_fillers()
+
+
+# Gap closer (2026-10-29, Thomas: a grille beside the cap left the cap's open
+# 11 px — x 0..11, the lane side — wide enough to walk through, i.e. fare
+# evasion). When a dividing wall / gate door stands on the cap's lane side,
+# TurnstileCapBlock sets WALL = bars|grille and the cap carries the wall's own
+# ironwork across that gap, on the wall's centre plane, with collision.
+# Same frame numbers as gen_gate_assets.py (rails 6..10, bars 6.75..9.25 on a
+# 4 px pitch, posts 4.5..11.5) so it reads as the wall's last panel; the wall's
+# own boundary post sits at x 0 (always drawn there: a closing post, or a left
+# post with distance 0). LOWER: everything ends buried in the cabinet body
+# (x 11..16, z 0..12) at x 11.5. UPPER: the cap is only a pylon at z 0..4
+# there, so the panel ends in its own post on the pitch (x 12 +- 0.8),
+# standing on the cabinet lid.
+GATE_TEX = {"iron": f"{MOD}:block/gate_iron", "mesh": f"{MOD}:block/gate_grille"}
+FILL_LOWER_END = 11.5
+FILL_UPPER_POST = (11.2, 12.8)
+
+
+def _fill_bars():
+    return [box((cx - 0.8, 0, 6.75), (cx + 0.8, 16, 9.25), "iron", omit=("up", "down"))
+            for cx in (4.0, 8.0)]
+
+
+def _fill_mesh(x1):
+    return [box((0, 0, 7.5), (x1, 16, 8.5), "mesh", omit=("east", "west", "up", "down"))]
+
+
+def _fill_rail(y0, y1, x1):
+    return [box((0, y0, 6.0), (x1, y1, 10.0), "iron", omit=("east", "west"))]
+
+
+def write_cap_fillers():
+    post = [box((FILL_UPPER_POST[0], 0, 4.5), (FILL_UPPER_POST[1], 16, 11.5), "iron", omit=("down",))]
+    model("ts_cap_fill_bars_lower", _fill_bars(), GATE_TEX)
+    model("ts_cap_fill_grille_lower", _fill_mesh(FILL_LOWER_END), GATE_TEX)
+    model("ts_cap_fill_bars_upper", _fill_bars() + post, GATE_TEX)
+    model("ts_cap_fill_grille_upper", _fill_mesh(FILL_UPPER_POST[0] + 0.3) + post, GATE_TEX)
+    model("ts_cap_fill_rail_bottom", _fill_rail(0.5, 2.5, FILL_LOWER_END), GATE_TEX)
+    model("ts_cap_fill_rail_top_lower", _fill_rail(13.5, 15.5, FILL_LOWER_END), GATE_TEX)
+    model("ts_cap_fill_rail_top_upper", _fill_rail(13.5, 15.5, 12.0), GATE_TEX)
 
 
 # ------------------------------------------------------------------- HEET --
-# Lane block: sheet cage, hub at x = 16 (the boundary), rider walks x ~ 10.
-# Comb block = east neighbour (x 16..32 in this frame): post, comb bars,
-# indicator pylon. Rotor (BER) has R 11 curved wings; drum canopy R 15.
-HEET_HUB = (16.0, 8.0)
-SHEET_R = 13.5
-DRUM_R = 15.0
+# The whole unit is authored in ONE frame (north frame, px): lane cell
+# x 0..16, comb cell x 16..32 (the rider's right), y 0..32 = both storeys,
+# z 0..16. NOTHING leaves that 2 x 2 box, the rotor's sweep included.
+# heet_cell() moves an element list into one cell's own model coordinates:
+# a block model draws from its own block, so the comb cell's parts are
+# shifted by -16 in x and the upper cells' by -16 in y (before 2026-10-29 the
+# comb models were written in this group frame and drew a whole block too far
+# east, in a third block).
+#
+# Plan view: rotor hub at (12, 8); a 16-gon perforated cage R 9 wraps its
+# lane side (x 2.8..7); the rider walks x ~3..10 inside the rotor's sweep
+# (radius < 8, so it stays inside z 0..16); fixed comb bars run from the hub
+# to the frame post at x 29..31, whose upper part is the indicator pylon
+# (x 28..32 z 6..10, faces toward both approaches). The canopy (y 29..32, a 1.8-block rider walks
+# under it) has a rounded nose over the cage and carries the fascia signs.
+HEET_HUB = (12.0, 8.0)
+CAGE_R = 9.0
+NOSE_R = 9.3
+CANOPY_Y = 29.0
+CANOPY_Z = (0.15, 15.85)
+CANOPY_X0 = 6.9
+PYLON = ((28.0, 8.0, 6.0), (32.0, CANOPY_Y, 10.0))   # housing round the post, faces z 6 / z 10
+# Rotor bars (must match TurnstileRenderer): y = BAR_Y0 + k * BAR_PITCH.
 BAR_PITCH = 2.4
-BAR_Y0 = 3.6
-BAR_COUNT = 12
+BAR_Y0 = 3.2
+BAR_COUNT = 11
+# Fascia sign bands on ts_sign (uv v0).
+SIGN_ENTRY, SIGN_EXIT, SIGN_NO_ENTRY = 0, 4, 8
 
 
-def sheet_panels(y0, y1, tex="perf", thick=0.4, r=SHEET_R):
-    """Five flat panels of a 16-gon around the hub covering 112.5 deg on the
-    -x side: authored tangent at 180 deg, rotated about y by 22.5 steps."""
-    half = r * math.tan(math.radians(11.25))
-    x = HEET_HUB[0] - r
-    els = []
-    for ang in (-45, -22.5, 0, 22.5, 45):
-        els.append(box((x - thick / 2, y0, HEET_HUB[1] - half), (x + thick / 2, y1, HEET_HUB[1] + half),
-                       tex, omit=("up",) if y1 == 16 else (),
-                       rotation=rot((HEET_HUB[0], 0, HEET_HUB[1]), "y", ang)))
-    return els
+def heet_cell(els, comb, upper):
+    """Shift group-frame elements into one cell's model coordinates."""
+    dx, dy = (-16.0 if comb else 0.0), (-16.0 if upper else 0.0)
+    out = []
+    for el in els:
+        el = json.loads(json.dumps(el))
+        el["from"] = [round(el["from"][0] + dx, 4), round(el["from"][1] + dy, 4), round(el["from"][2], 4)]
+        el["to"] = [round(el["to"][0] + dx, 4), round(el["to"][1] + dy, 4), round(el["to"][2], 4)]
+        if "rotation" in el:
+            o = el["rotation"]["origin"]
+            el["rotation"]["origin"] = [round(o[0] + dx, 4), round(o[1] + dy, 4), round(o[2], 4)]
+        out.append(el)
+    return out
 
 
-def heet_drum(y0, y1):
-    """16-gon drum canopy R 15 about the hub: 5 full-diameter slabs authored
-    along x rotated -45..45 plus 3 along z rotated -22.5..22.5. The five
-    south-facing sides of the along-x slabs carry the ENTRY band."""
-    half = DRUM_R * math.tan(math.radians(11.25))   # 2.98
+def ring16(r, y0, y1, thick, tex, omit=(), angles=(-45, -22.5, 0, 22.5, 45)):
+    """Flat panels of a 16-gon (apothem r) around the hub on its -x side:
+    authored tangent at 180 deg, rotated about y in 22.5 steps."""
     cx, cz = HEET_HUB
-    els = []
-    face_w = 2 * half * 2 / 4.0   # face width in uv units on the 64 px sign (2 texels/px, 4 texels/unit)
-    for ang in (-45, -22.5, 0, 22.5, 45):
-        i = int(round(ang / 22.5))
-        u0 = 8 + (i - 0.5) * face_w
-        u1 = 8 + (i + 0.5) * face_w
-        els.append(box((cx - DRUM_R, y0, cz - half), (cx + DRUM_R, y1, cz + half), "steel",
-                       override={"south": ("sign", [round(u0, 3), 0, round(u1, 3), 3]),
-                                 "up": ("flat", [0, 0, 16, 6]), "down": ("flat", [0, 0, 16, 6])},
-                       rotation=rot((cx, 0, cz), "y", ang)))
-    for ang in (-22.5, 0, 22.5):
-        els.append(box((cx - half, y0, cz - DRUM_R), (cx + half, y1, cz + DRUM_R), "steel",
-                       override={"up": ("flat", [0, 0, 6, 16]), "down": ("flat", [0, 0, 6, 16])},
-                       rotation=rot((cx, 0, cz), "y", ang)))
+    half = r * math.tan(math.radians(11.25))
+    return [box((cx - r - thick / 2, y0, cz - half), (cx - r + thick / 2, y1, cz + half), tex,
+                omit=omit, rotation=rot((cx, 0, cz), "y", ang)) for ang in angles]
+
+
+def heet_cage_lower():
+    cx, cz = HEET_HUB
+    # rails 0.6 thick: their outer face (R 9.3) stays under the canopy nose's edge
+    return ring16(CAGE_R, 0, 1, 0.6, "dark") + \
+        ring16(CAGE_R, 1, 16, 0.4, "perf", omit=("up", "down")) + \
+        ring16(CAGE_R, 12, 13, 0.6, "steel") + [
+            box((cx - 2, 0, cz - 2), (cx + 2, 1, cz + 2), "dark", omit=("down",)),       # bearing plate
+            box((cx - 5, 0, cz - 5), (cx + 5, 0.4, cz + 5), "dark", omit=("down",)),     # floor plate
+        ]
+
+
+def heet_canopy(south_sign):
+    """Canopy y 29..32: a box over both cells with a rounded nose (16-gon
+    slabs R 9.3 about the hub) over the cage, and fascia sign plates over
+    the lane: `south_sign` toward the unpaid side, EXIT toward the paid side.
+    Every lid is grain-free ts_flat (the nose slabs share the box's planes)."""
+    cx, cz = HEET_HUB
+    half = NOSE_R * math.tan(math.radians(11.25))
+    lid = {"up": ("flat", [0, 0, 16, 16]), "down": ("flat", [0, 0, 16, 16])}
+    els = [box((cx - NOSE_R, CANOPY_Y, cz - half), (cx, 32, cz + half), "steel",
+               override=lid, rotation=rot((cx, 0, cz), "y", ang)) for ang in (-45, -22.5, 0, 22.5, 45)]
+    els.append(box((CANOPY_X0, CANOPY_Y, CANOPY_Z[0]), (32, 32, CANOPY_Z[1]), "steel", override=lid))
+    els.append(plate((7, 29.25, CANOPY_Z[1]), (17, 31.75, CANOPY_Z[1] + 0.05), "south", "sign",
+                     [0, south_sign, 16, south_sign + 4]))
+    els.append(plate((7, 29.25, CANOPY_Z[0] - 0.05), (17, 31.75, CANOPY_Z[0]), "north", "sign",
+                     [0, SIGN_EXIT, 16, SIGN_EXIT + 4]))
     return els
 
 
-def comb_bars(y_lo, y_hi, y_shift):
-    """Fixed comb bars from the post toward the hub, at half-pitch offset from
-    the rotor bars so the wings interleave when they sweep through."""
+def comb_bars(upper):
+    """Fixed comb bars from beside the spindle to the frame post, at
+    half-pitch offset from the rotor bars so the wings pass between them."""
     els = []
     for k in range(BAR_COUNT):
         y = BAR_Y0 + k * BAR_PITCH + BAR_PITCH / 2
-        if y_lo <= y < y_hi:
-            yy = y - y_shift
-            els.append(box((19.5, yy - 0.5, 7.5), (29, yy + 0.5, 8.5), "steel", omit=("east",)))
+        if y + 0.5 > CANOPY_Y - 1:
+            break
+        if (y >= 16) == upper:
+            end = 29 if y + 0.5 <= PYLON[0][1] else PYLON[0][0]   # into the post, or the pylon above it
+            els.append(box((14.2, y - 0.5, 7.5), (end, y + 0.5, 8.5), "steel", omit=("east",)))
     return els
 
 
-def heet_pylon(y0, y1, y_shift, uv_v0, uv_v1):
-    return box((28, y0 - y_shift, 2), (32, y1 - y_shift, 5), "steel",
-               override={"south": ("heet_pylon", [0, uv_v0, 2, uv_v1])})
+def heet_comb(upper, south_u):
+    """Frame post (x 29..31 z 7..9, floor to y 8) and the indicator pylon
+    housing above it (PYLON, y 8..29, hangs into the canopy), plus the comb
+    bars. The pylon's 21 px face art (42 texel rows) splits at y 16: upper =
+    uv v 0..6.5, lower = 6.5..10.5. `south_u` picks the unpaid (z 10) face's
+    art column (0 lamps, 2 no-entry); the paid (z 6) face carries lamps."""
+    (x0, y0, z0), (x1, y1, z1) = PYLON
+    v0, v1, ya, yb = (0, 6.5, 16, y1) if upper else (6.5, 10.5, y0, 16)
+    faces = {"south": ("heet_pylon", [south_u, v0, south_u + 2, v1]),
+             "north": ("heet_pylon", [0, v0, 2, v1])}
+    pylon = box((x0, ya, z0), (x1, yb, z1), "steel", override=faces,
+                omit=("up", "down") if upper else ("up",))
+    if upper:
+        els = [pylon]
+    else:
+        els = [box((28, 0, 6), (32, 1, 10), "dark", omit=("down",)),            # foot
+               box((29, 1, 7), (31, y0, 9), "steel", omit=("up", "down")),       # post
+               pylon]
+    return els + comb_bars(upper)
+
+
+def heet_lamps(prefix, faces):
+    """Lit-state plates on the pylon faces (group frame, written into the
+    comb_upper model): GO = upper disc (y 22) + GO display, STOP = lower disc
+    (y 18) + STOP display, WAIT = amber display."""
+    def disc(cy, u0, face):
+        r = 1.0
+        z = (10.0, 10.06) if face == "south" else (5.94, 6.0)
+        return plate((30 - r, cy - r, z[0]), (30 + r, cy + r, z[1]), face, "lamp", [u0, 0, u0 + 4, 4])
+
+    def display(u0, v0, face):
+        z = (10.0, 10.06) if face == "south" else (5.94, 6.0)
+        return plate((28.4, 25.6, z[0]), (31.6, 26.9, z[1]), face, "lamp", [u0, v0, u0 + 8, v0 + 3])
+
+    for state in ("go", "stop", "wait"):
+        els = []
+        for face in faces:
+            els += {"go": [disc(22, 0, face), display(0, 4, face)],
+                    "stop": [disc(18, 4, face), display(8, 4, face)],
+                    "wait": [display(0, 7, face)]}[state]
+        model(f"{prefix}_{state}", heet_cell(els, True, True))
 
 
 def write_heet():
-    cx, cz = HEET_HUB
-    model("ts_heet_lane_lower", sheet_panels(1, 16) + [
-        box((cx - 2, 0, cz - 2), (cx + 2, 1, cz + 2), "dark"),             # bearing plate
-        box((cx - 5, 0, cz - 5), (cx + 5, 0.4, cz + 5), "dark", omit=("down",)),  # floor plate
-    ])
-    model("ts_heet_lane_upper",
-          sheet_panels(0, 10) + sheet_panels(10, 11, tex="steel", thick=1.0) + [
-              box((0, 16, 6.5), (16, 18, 9.5), "steel", omit=("east",)),      # beam, west half
-          ] + heet_drum(18, 24))
-    model("ts_heet_comb_lower", [
-        box((28, 0, 6), (32, 1, 10), "dark", omit=("up",)),                    # foot
-        box((29, 1, 7), (31, 16, 9), "steel", omit=("up",)),                   # post
-        heet_pylon(8, 16, 0, 7, 11),
-    ] + comb_bars(0, 16, 0))
-    model("ts_heet_comb_upper", [
-        box((29, 0, 7), (31, 16, 9), "steel", omit=("up", "down")),
-        box((16, 16, 6.5), (32, 18, 9.5), "steel", omit=("west",)),           # beam, east half
-        heet_pylon(16, 30, 16, 0, 7),
-        box((27.8, 14, 1.8), (32, 14.6, 5.2), "dark", omit=("down",)),        # pylon cap
-    ] + comb_bars(16, 32, 16))
-    # HEET lamps: on the pylon's south face (z = 5) of comb_upper.
-    # Face is 4 px wide x 14 px tall here (world y 16..30); discs at pylon
-    # texel rows 24 and 33 of the 44-row art => world y 30 - 12 = 18, 30 - 16.5 = 13.5
-    # (lower block) — so put both discs in the upper model's range instead.
-    def disc(cy, u0):
-        r = 0.9
-        return plate((30 - r, cy - r, 5.0), (30 + r, cy + r, 5.06), "south", "lamp", [u0, 0, u0 + 4, 4])
-
-    def display(u0, v0):
-        return plate((28.4, 11.5, 5.0), (31.6, 12.8, 5.06), "south", "lamp", [u0, v0, u0 + 8, v0 + 3])
-    model("ts_heet_lamp_go", [disc(4.5, 0), display(0, 4)])
-    model("ts_heet_lamp_stop", [disc(0.5, 4), display(8, 4)])
-    model("ts_heet_lamp_wait", [display(0, 7)])
+    model("ts_heet_lane_lower", heet_cell(heet_cage_lower(), False, False))
+    upper_cage = ring16(CAGE_R, 16, CANOPY_Y, 0.4, "perf", omit=("up", "down"))
+    model("ts_heet_lane_upper", heet_cell(upper_cage + heet_canopy(SIGN_ENTRY), False, True))
+    model("ts_heet_exit_lane_upper", heet_cell(upper_cage + heet_canopy(SIGN_NO_ENTRY), False, True))
+    for name, south_u in (("ts_heet", 0), ("ts_heet_exit", 2)):
+        model(f"{name}_comb_lower", heet_cell(heet_comb(False, south_u), True, False))
+        model(f"{name}_comb_upper", heet_cell(heet_comb(True, south_u), True, True))
+    heet_lamps("ts_heet_lamp", ("south", "north"))     # two-way: lamps toward both approaches
+    heet_lamps("ts_heet_exit_lamp", ("north",))        # exit only: paid side; unpaid face is a fixed no-entry
 
 
 # ------------------------------------------------------------- blockstates --
@@ -679,17 +796,28 @@ def cap_blockstate():
     for facing in YROT:
         parts.append({"when": {"facing": facing, "half": "lower"}, "apply": ap("ts_cap_lower", facing)})
         parts.append({"when": {"facing": facing, "half": "upper"}, "apply": ap("ts_cap_upper", facing)})
+        for half in ("lower", "upper"):
+            for style in ("bars", "grille"):
+                parts.append({"when": {"facing": facing, "half": half, "wall": style},
+                              "apply": ap(f"ts_cap_fill_{style}_{half}", facing)})
+            parts.append({"when": {"facing": facing, "half": half, "wall": "bars|grille", "wall_top": "true"},
+                          "apply": ap(f"ts_cap_fill_rail_top_{half}", facing)})
+        parts.append({"when": {"facing": facing, "half": "lower", "wall": "bars|grille"},
+                      "apply": ap("ts_cap_fill_rail_bottom", facing)})
     return {"multipart": parts}
 
 
-def heet_blockstate():
+def heet_blockstate(exit_only):
+    pre = "ts_heet_exit" if exit_only else "ts_heet"
+    models = {"lane_lower": "ts_heet_lane_lower", "lane_upper": f"{pre}_lane_upper",
+              "comb_lower": f"{pre}_comb_lower", "comb_upper": f"{pre}_comb_upper"}
     parts = []
     for facing in YROT:
-        for part in ("lane_lower", "lane_upper", "comb_lower", "comb_upper"):
-            parts.append({"when": {"facing": facing, "part": part}, "apply": ap(f"ts_heet_{part}", facing)})
+        for part, mdl in models.items():
+            parts.append({"when": {"facing": facing, "part": part}, "apply": ap(mdl, facing)})
         for state in ("go", "stop", "wait"):
             parts.append({"when": {"facing": facing, "part": "comb_upper", "indicator": state},
-                          "apply": ap(f"ts_heet_lamp_{state}", facing)})
+                          "apply": ap(f"{pre}_lamp_{state}", facing)})
     return {"multipart": parts}
 
 
@@ -721,6 +849,12 @@ def recipes():
             "result": {"item": f"{MOD}:turnstile_heet"},
             "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["mtr"]}],
         },
+        "turnstile_heet_exit": {
+            "type": "minecraft:crafting_shapeless", "category": "redstone",
+            "ingredients": [{"item": f"{MOD}:turnstile_heet"}, {"item": "minecraft:red_dye"}],
+            "result": {"item": f"{MOD}:turnstile_heet_exit"},
+            "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["mtr"]}],
+        },
     }
 
 
@@ -733,12 +867,14 @@ BOOL = {"true", "false"}
 PROPS = {
     "turnstile": {"facing": FACINGS, "half": {"lower", "upper"}, "join": BOOL, "open": BOOL,
                   "indicator": {"off", "go", "stop", "wait"}},
-    "turnstile_cap": {"facing": FACINGS, "half": {"lower", "upper"}},
+    "turnstile_cap": {"facing": FACINGS, "half": {"lower", "upper"},
+                      "wall": {"none", "bars", "grille"}, "wall_top": BOOL},
     "turnstile_heet": {"facing": FACINGS,
                        "part": {"lane_lower", "lane_upper", "comb_lower", "comb_upper"},
                        "open": BOOL, "indicator": {"off", "go", "stop", "wait"}},
 }
 PROPS["turnstile_exit"] = PROPS["turnstile"]
+PROPS["turnstile_heet_exit"] = PROPS["turnstile_heet"]
 
 
 def verify():
@@ -773,6 +909,47 @@ def verify():
     print(f"verify: blockstates + {len(seen_models)} models OK")
 
 
+def verify_heet_bounds():
+    """Every HEET element, rotations applied and moved back into the group
+    frame, must lie inside the 2 x 2 box (x 0..32, y 0..32, z 0..16)."""
+    def corners(el):
+        (x0, y0, z0), (x1, y1, z1) = el["from"], el["to"]
+        pts = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+        r = el.get("rotation")
+        if not r:
+            return pts
+        ox, oy, oz = r["origin"]
+        a = math.radians(r["angle"])
+        c, sn = math.cos(a), math.sin(a)
+        out = []
+        for x, y, z in pts:
+            x, y, z = x - ox, y - oy, z - oz
+            if r["axis"] == "y":
+                x, z = x * c + z * sn, -x * sn + z * c
+            elif r["axis"] == "x":
+                y, z = y * c - z * sn, y * sn + z * c
+            else:
+                x, y = x * c - y * sn, x * sn + y * c
+            out.append((x + ox, y + oy, z + oz))
+        return out
+
+    cells = {"lane_lower": (0, 0), "lane_upper": (0, 16), "comb_lower": (16, 0), "comb_upper": (16, 16)}
+    for block in ("turnstile_heet", "turnstile_heet_exit"):
+        data = json.load(open(os.path.join(ASSETS, "blockstates", block + ".json")))
+        for part in data["multipart"]:
+            dx, dy = cells[part["when"]["part"]]
+            mdl = part["apply"]["model"].split("/")[-1]
+            for el in json.load(open(os.path.join(ASSETS, "models/block", mdl + ".json")))["elements"]:
+                for x, y, z in corners(el):
+                    x, y = x + dx, y + dy
+                    assert -1e-3 <= x <= 32 + 1e-3 and -1e-3 <= y <= 32 + 1e-3 and -1e-3 <= z <= 16 + 1e-3, \
+                        f"{mdl}: element leaves the 2x2 box at ({x:.2f}, {y:.2f}, {z:.2f})"
+    # the renderer's rotor (TurnstileRenderer): hub (12, 8), wing arc R 8.8 swept 50 deg, 1 px bars
+    reach = 2 * 8.8 * math.sin(math.radians(25)) + 0.5
+    assert HEET_HUB[1] - reach >= 0 and HEET_HUB[1] + reach <= 16 and HEET_HUB[0] - reach >= 0
+    print(f"verify: HEET inside its 2x2 box (rotor reach {reach:.2f} px)")
+
+
 # --------------------------------------------------------------------- main --
 def main():
     parser = argparse.ArgumentParser()
@@ -798,7 +975,8 @@ def main():
     for name, rows in textures.items():
         pngtool.write_png(os.path.join(texdir, name + ".png"), rows)
     for name, kind in (("turnstile", "turnstile"), ("turnstile_exit", "exit"),
-                       ("turnstile_heet", "heet"), ("turnstile_cap", "cap")):
+                       ("turnstile_heet", "heet"), ("turnstile_heet_exit", "heet_exit"),
+                       ("turnstile_cap", "cap")):
         pngtool.write_png(os.path.join(ASSETS, "textures/item", name + ".png"), icon(kind))
         wj(os.path.join(ASSETS, "models/item", name + ".json"),
            {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/{name}"}})
@@ -811,16 +989,18 @@ def main():
     wj(os.path.join(ASSETS, "blockstates/turnstile_exit.json"),
        turnstile_blockstate("ts_upper_exit", "ts_lamp_exit"))
     wj(os.path.join(ASSETS, "blockstates/turnstile_cap.json"), cap_blockstate())
-    wj(os.path.join(ASSETS, "blockstates/turnstile_heet.json"), heet_blockstate())
+    wj(os.path.join(ASSETS, "blockstates/turnstile_heet.json"), heet_blockstate(False))
+    wj(os.path.join(ASSETS, "blockstates/turnstile_heet_exit.json"), heet_blockstate(True))
 
     for block in ("turnstile", "turnstile_exit", "turnstile_cap"):
         wj(os.path.join(DATA, MOD, "loot_tables/blocks", block + ".json"), loot(block, "half", "lower"))
-    wj(os.path.join(DATA, MOD, "loot_tables/blocks/turnstile_heet.json"),
-       loot("turnstile_heet", "part", "lane_lower"))
+    for block in ("turnstile_heet", "turnstile_heet_exit"):
+        wj(os.path.join(DATA, MOD, "loot_tables/blocks", block + ".json"), loot(block, "part", "lane_lower"))
     for name, recipe in recipes().items():
         wj(os.path.join(DATA, MOD, "recipes", name + ".json"), recipe)
 
     verify()
+    verify_heet_bounds()
 
     if args.preview:
         os.makedirs(args.preview, exist_ok=True)

@@ -52,6 +52,13 @@ public class ClientConfig {
      */
     public String chimeCategory = "master";
 
+    /**
+     * What Esc does in an editor with unsaved changes: {@code ask} (a Save /
+     * Discard / Keep editing prompt), {@code save} or {@code discard}. The
+     * prompt's "don't ask again" box writes the choice made here.
+     */
+    public String escapeAction = "ask";
+
     /** The chime's sound category, falling back to master for an unknown name. */
     public net.minecraft.sound.SoundCategory chimeSoundCategory() {
         return switch (chimeCategory == null ? "" : chimeCategory.toLowerCase(Locale.ROOT)) {

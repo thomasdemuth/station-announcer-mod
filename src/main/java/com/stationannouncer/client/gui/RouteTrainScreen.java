@@ -27,7 +27,7 @@ import java.util.List;
  * it — {@code {station}} is the stop being served.
  */
 @Environment(EnvType.CLIENT)
-public class RouteTrainScreen extends FlatPaScreen {
+public class RouteTrainScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int H_BACKDROP = 1;
     private static final int H_CHIME = 2;
     private static final int H_SAVE = 3;
@@ -44,6 +44,8 @@ public class RouteTrainScreen extends FlatPaScreen {
     private String chimeSound = "";
     private boolean loaded;
     private boolean chimeDirty;
+    /** The chime switch as the server sent it (Esc prompt). */
+    private boolean savedChime = true;
     private int pendingRow = -1;
     private int scroll;
     private int content;
@@ -83,6 +85,7 @@ public class RouteTrainScreen extends FlatPaScreen {
                 }
                 if (client.currentScreen instanceof RouteTrainScreen screen && screen.routeId == routeId && !screen.loaded) {
                     screen.chime = entry.chime();
+                    screen.savedChime = entry.chime();
                     screen.chimeSound = entry.chimeSound();
                     screen.rows.load(entry.trains().rows);
                     screen.loaded = true;
@@ -111,6 +114,21 @@ public class RouteTrainScreen extends FlatPaScreen {
     @Override
     public void close() {
         MinecraftClient.getInstance().setScreen(parent);
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return loaded && (chime != savedChime || rows.changed());
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     /** Dev rig only: show a row open without clicking (applied once the server answers). */

@@ -96,6 +96,8 @@ public class StationDecorRenderer implements BlockEntityRenderer<StationDecorBlo
             paintRailingSign(entity, matrices, vertexConsumers, name);
         } else if (block instanceof com.stationannouncer.mtr.ElEntranceSignBlock) {
             paintEntranceSign(entity, matrices, vertexConsumers, name);
+        } else if (block instanceof com.stationannouncer.mtr.EsiWindscreenSignBlock) {
+            paintWindscreenSign(entity, matrices, vertexConsumers);
         } else if (block instanceof com.stationannouncer.mtr.ElWallSignBlock) {
             // wall course: board y 3..13 on the panel's near face (z 0.2)
             paintEdgeSign(entity, matrices, vertexConsumers, facing, station, 13.0f, 40, 0.2f,
@@ -774,6 +776,59 @@ public class StationDecorRenderer implements BlockEntityRenderer<StationDecorBlo
                                       java.util.function.Predicate<net.minecraft.block.BlockState> family) {
         return family.test(state)
                 && state.get(com.stationannouncer.block.FacingDecorBlock.FACING) == facing;
+    }
+
+    // ------------------------------------------------- ESI name windscreen
+
+    /**
+     * The black sign along the top of an ESI windscreen run (Astoria Blvd): one
+     * canvas from the inner face of the run's left end post to its right end
+     * post, both faces. Only the upper cell with nothing on its LEFT (model -x)
+     * paints; the run grows toward model +x. Sign box (gen_esi_windscreen.py):
+     * upper-cell y 7..14.5, z 7.3..8.7 - centred on z 8, so the back face reuses
+     * the front's numbers after the 180 turn, exactly like the standing name board.
+     */
+    private void paintWindscreenSign(StationDecorBlockEntity entity, MatrixStack matrices,
+                                     VertexConsumerProvider vertexConsumers) {
+        net.minecraft.block.BlockState state = entity.getCachedState();
+        net.minecraft.client.world.ClientWorld world = net.minecraft.client.MinecraftClient.getInstance().world;
+        if (world == null || !com.stationannouncer.mtr.EsiWindscreenSignBlock.sameSign(state, state)) {
+            return;
+        }
+        Direction posDir = state.get(com.stationannouncer.block.FacingDecorBlock.FACING).rotateYClockwise();
+        net.minecraft.util.math.BlockPos pos = entity.getPos();
+        if (com.stationannouncer.mtr.EsiWindscreenSignBlock.sameSign(state, world.getBlockState(pos.offset(posDir.getOpposite())))) {
+            return;
+        }
+        int run = 1;
+        while (run < MAX_SIGN_RUN
+                && com.stationannouncer.mtr.EsiWindscreenSignBlock.sameSign(state, world.getBlockState(pos.offset(posDir, run)))) {
+            run++;
+        }
+        com.stationannouncer.mtr.sign.SignFaces faces = MtaSignPainter.legacyFaces(world, pos, posDir, run,
+                com.stationannouncer.mtr.sign.LegacySigns.Kind.WINDSCREEN);
+        float width = com.stationannouncer.mtr.EsiWindscreenSignBlock.signWidth(run);
+        float height = com.stationannouncer.mtr.EsiWindscreenSignBlock.SIGN_HEIGHT;
+        float halfWidthBlocks = width / 2.0f * UNIT;
+        float centreOffset = (run - 1) / 2.0f;
+        for (int side = 0; side < 2; side++) {
+            com.stationannouncer.mtr.sign.SignSpec spec = side == 0 ? faces.frontSpec() : faces.backSpec();
+            if (spec == null) {
+                continue;
+            }
+            matrices.push();
+            if (side == 1) {
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f));
+            }
+            matrices.translate((side == 0 ? centreOffset : -centreOffset) + halfWidthBlocks,
+                    com.stationannouncer.mtr.EsiWindscreenSignBlock.SIGN_TOP / 16.0f,
+                    com.stationannouncer.mtr.EsiWindscreenSignBlock.SIGN_FRONT / 16.0f - 0.5f - 0.004f);
+            matrices.scale(-UNIT, -UNIT, UNIT);
+            // a resized plate is a slab back to the sign's centre plane (0.7 px)
+            MtaSignPainter.plateSlab(matrices, vertexConsumers, spec, width, height, 0.7f / 16.0f + 0.004f, false);
+            MtaSignPainter.paintFace(matrices, vertexConsumers, spec, width, height, pos);
+            matrices.pop();
+        }
     }
 
     // ------------------------------------------------------- el name board

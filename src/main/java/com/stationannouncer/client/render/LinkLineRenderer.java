@@ -62,7 +62,7 @@ public final class LinkLineRenderer {
         PlayerEntity player = MinecraftClient.getInstance().player;
         ClientWorld world = context.world();
         MatrixStack matrices = context.matrixStack();
-        VertexConsumerProvider consumers = context.consumers();
+        VertexConsumerProvider consumers = OverlayBuffers.get();
         if (player == null || world == null || matrices == null || consumers == null) {
             return;
         }

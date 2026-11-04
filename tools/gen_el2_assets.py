@@ -903,8 +903,8 @@ def railing_assets():
             parts.append({"when": dict(n, bottom="true"), "apply": ap("el_stub_left")})
             parts.append({"when": dict(n, bottom="true", right="false"), "apply": ap("el_stub_right")})
             parts.append({"when": dict(n, bottom="true", lamp="true"), "apply": ap("el_stub_mid")})
-            parts.append({"when": dict(n, inner_left="true"), "apply": ap("el_railing_return_left")})
-            parts.append({"when": dict(n, inner_right="true"), "apply": ap("el_railing_return_right")})
+            parts.append({"when": dict(n, inner="left"), "apply": ap("el_railing_return_left")})
+            parts.append({"when": dict(n, inner="right"), "apply": ap("el_railing_return_right")})
             # a block in the diagonal corner cell: only the corner post
             parts.append({"when": {"facing": facing, "corner_cell": "right"}, "apply": ap("el_railing_post_right")})
             parts.append({"when": {"facing": facing, "corner_cell": "left"}, "apply": ap("el_railing_post_left")})
@@ -1211,8 +1211,8 @@ def walls_assets():
             if name == "el_wall_doorway":
                 ret = None
             if ret:
-                parts.append({"when": dict(n, inner_left="true"), "apply": ap(ret + "_left")})
-                parts.append({"when": dict(n, inner_right="true"), "apply": ap(ret + "_right")})
+                parts.append({"when": dict(n, inner="left"), "apply": ap(ret + "_left")})
+                parts.append({"when": dict(n, inner="right"), "apply": ap(ret + "_right")})
         write_json(os.path.join(BLOCKSTATES, name + ".json"), {"multipart": parts})
         write_json(os.path.join(ITEM_MODELS, name + ".json"), {
             "parent": f"{MOD}:block/{item}",
@@ -1304,13 +1304,54 @@ def tex_lamp():
     return rows
 
 
+def tex_lamp_off():
+    """A switched-off lamp (night-only lamps by day): dull warm grey."""
+    base = (118, 114, 104)
+    rows = canvas(16, base)
+    for y in range(16):
+        for x in range(16):
+            d = -14 if (x in (0, 15) or y in (0, 15)) else (6 if y < 5 else 0)
+            put(rows, x, y, shade(base, d))
+    return rows
+
+
+def lit_variants(variants):
+    """Night-only lamps (block/NightLamp): every variant key gets lit=true
+    (the model as is) and lit=false (its _off twin, lamp texture dark)."""
+    out = {}
+    for key, v in variants.items():
+        out[key + ",lit=true"] = v
+        out[key + ",lit=false"] = dict(v, model=v["model"] + "_off")
+    return out
+
+
+def lit_parts(parts, lamp_models):
+    """Multipart version: parts whose model shows the lamp split on lit."""
+    out = []
+    for part in parts:
+        name = part["apply"]["model"].split("/")[-1]
+        if name in lamp_models:
+            on = json.loads(json.dumps(part))
+            on["when"]["lit"] = "true"
+            off = json.loads(json.dumps(part))
+            off["when"]["lit"] = "false"
+            off["apply"]["model"] += "_off"
+            out += [on, off]
+        else:
+            out.append(part)
+    return out
+
+
 def lamp_assets():
     write_png("el2_lamp", tex_lamp())
+    write_png("el2_lamp_off", tex_lamp_off())
     tex = {"green": "el2_green", "lamp": "el2_lamp"}
     NEAR_SIDE.update({"el_lamp_pole", "el_lamp_foot", "el_lamp_head", "el_lamp_pole_item"})
     model("el_lamp_pole", lamp_pole(), tex)
     model("el_lamp_foot", lamp_foot(), tex)
     model("el_lamp_head", lamp_head(), tex)
+    NEAR_SIDE.add("el_lamp_head_off")
+    model("el_lamp_head_off", lamp_head(), dict(tex, lamp="el2_lamp_off"))
     model("el_lamp_pole_item", lamp_pole() + lamp_foot(), tex)
     parts = []
     for facing, rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
@@ -1328,7 +1369,7 @@ def lamp_assets():
         if rot:
             v["y"] = rot
         variants[f"facing={facing}"] = v
-    write_json(os.path.join(BLOCKSTATES, "el_platform_lamp_head.json"), {"variants": variants})
+    write_json(os.path.join(BLOCKSTATES, "el_platform_lamp_head.json"), {"variants": lit_variants(variants)})
     for name, parent in (("el_platform_lamp", "el_lamp_pole_item"), ("el_platform_lamp_head", "el_lamp_head")):
         write_json(os.path.join(ITEM_MODELS, name + ".json"), {
             "parent": f"{MOD}:block/{parent}",
@@ -1383,6 +1424,10 @@ def roof_light_assets():
     model("el_roof_light", roof_light(), tex)
     model("el_roof_light_cap_front", roof_light_cap(), tex)
     model("el_roof_light_cap_back", [mirror_z(e) for e in roof_light_cap()], tex)
+    off = dict(tex, lamp="el2_lamp_off")
+    model("el_roof_light_off", roof_light(), off)
+    model("el_roof_light_cap_front_off", roof_light_cap(), off)
+    model("el_roof_light_cap_back_off", [mirror_z(e) for e in roof_light_cap()], off)
     model("el_roof_light_item", roof_light() + roof_light_cap() + [mirror_z(e) for e in roof_light_cap()], tex)
     parts = []
     for facing, rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
@@ -1394,6 +1439,7 @@ def roof_light_assets():
         parts.append({"when": {"facing": facing}, "apply": ap("el_roof_light")})
         parts.append({"when": {"facing": facing, "front": "false"}, "apply": ap("el_roof_light_cap_front")})
         parts.append({"when": {"facing": facing, "back": "false"}, "apply": ap("el_roof_light_cap_back")})
+    parts = lit_parts(parts, {"el_roof_light", "el_roof_light_cap_front", "el_roof_light_cap_back"})
     write_json(os.path.join(BLOCKSTATES, "el_roof_light.json"), {"multipart": parts})
     write_json(os.path.join(ITEM_MODELS, "el_roof_light.json"), {
         "parent": f"{MOD}:block/el_roof_light_item",
@@ -1547,20 +1593,26 @@ def sign_models():
 # verify + main
 # =====================================================================
 
-RAIL_PROPS = {"facing": {"north", "east", "south", "west"}, "left": {"true", "false"},
+# EdgeRunBlock's properties (Java drops what no model draws - every state costs RAM):
+# `left` only on the two sign courses, no `inner` on the doorway, no `corner_left` at all;
+# `inner` (concave-corner return) is one none|left|right property - both sides can't happen.
+RAIL_PROPS = {"facing": {"north", "east", "south", "west"},
               "corner_cell": {"none", "left", "right"},
-              "inner_left": {"true", "false"}, "inner_right": {"true", "false"},
-              "right": {"true", "false"}, "corner_left": {"true", "false"}, "corner_right": {"true", "false"},
+              "inner": {"none", "left", "right"},
+              "right": {"true", "false"}, "corner_right": {"true", "false"},
               "lamp": {"true", "false"}, "bottom": {"true", "false"}}
-WALL_PROPS = {"facing": {"north", "east", "south", "west"}, "left": {"true", "false"},
+WALL_PROPS = {"facing": {"north", "east", "south", "west"},
               "corner_cell": {"none", "left", "right"},
-              "inner_left": {"true", "false"}, "inner_right": {"true", "false"},
-              "right": {"true", "false"}, "corner_left": {"true", "false"}, "corner_right": {"true", "false"},
+              "inner": {"none", "left", "right"},
+              "right": {"true", "false"}, "corner_right": {"true", "false"},
               "bottom": {"true", "false"}}
+DOORWAY_PROPS = dict({k: v for k, v in WALL_PROPS.items() if k != "inner"},
+                     header={"true", "false"})
 SIGN_PROPS = {"facing": {"north", "east", "south", "west"}, "mount": {"standing", "hanging", "wall"},
               "left": {"true", "false"}, "right": {"true", "false"}}
 LIGHT_PROPS = {"facing": {"north", "east", "south", "west"}, "front": {"true", "false"},
-               "back": {"true", "false"}}
+               "back": {"true", "false"}, "lit": {"true", "false"}}
+LAMP_HEAD_PROPS = {"facing": {"north", "east", "south", "west"}, "lit": {"true", "false"}}
 SIGN_POLE_PROPS = {"facing": {"north", "east", "south", "west"}, "side": {"left", "right", "both"},
                    "up": {"true", "false"}, "down": {"true", "false"}}
 POST_PROPS = {"facing": {"north", "east", "south", "west"}, "up": {"true", "false"},
@@ -1577,12 +1629,14 @@ def verify():
     import gen_el2_structure
     import gen_el2_mezz
     for block, props in [("el_roof", ROOF_PROPS), ("el_post", POST_PROPS), ("el_post_named", POST_PROPS),
-                         ("el_railing", RAIL_PROPS), ("el_railing_sign", RAIL_PROPS),
-                         ("el_wall", WALL_PROPS), ("el_wall_glass", WALL_PROPS), ("el_wall_sign", WALL_PROPS),
+                         ("el_railing", RAIL_PROPS), ("el_railing_sign", dict(RAIL_PROPS, left={"true", "false"})),
+                         ("el_wall", WALL_PROPS), ("el_wall_glass", WALL_PROPS),
+                         ("el_wall_sign", dict(WALL_PROPS, left={"true", "false"})),
                          ("el_wall_cream", WALL_PROPS), ("el_wall_green", WALL_PROPS),
-                         ("el_wall_doorway", dict(WALL_PROPS, header={"true", "false"})),
+                         ("el_wall_doorway", DOORWAY_PROPS),
                          ("el_wall_window", WALL_PROPS),
                          ("el_platform_lamp", POST_PROPS), ("el_roof_light", LIGHT_PROPS),
+                         ("el_platform_lamp_head", LAMP_HEAD_PROPS),
                          ("el_sign", SIGN_PROPS), ("el_sign_pole", SIGN_POLE_PROPS)] + gen_el2_stairs.VERIFY + gen_el2_structure.VERIFY + gen_el2_mezz.VERIFY:
         bs = json.load(open(os.path.join(BLOCKSTATES, block + ".json")))
         if "variants" in bs:

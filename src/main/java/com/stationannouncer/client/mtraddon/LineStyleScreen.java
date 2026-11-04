@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtraddon;
 
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.gui.FlatPaScreen;
 import com.stationannouncer.client.gui.LineStyleEditor;
 import net.fabricmc.api.EnvType;
@@ -20,7 +21,7 @@ import org.mtr.mod.packet.PacketUpdateData;
  * editor in its Style tab; this one stays for opening a line's style directly.
  */
 @Environment(EnvType.CLIENT)
-public final class LineStyleScreen extends FlatPaScreen {
+public final class LineStyleScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int HIT_SAVE = 1;
     private static final int HIT_CANCEL = 2;
 
@@ -103,6 +104,21 @@ public final class LineStyleScreen extends FlatPaScreen {
         if (client != null) {
             client.setScreen(parent);
         }
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return editor.hasEdits();
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     /** Dev-only, through ClientLineStyles.devHook. */

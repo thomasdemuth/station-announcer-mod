@@ -95,31 +95,41 @@ public class ElRoofBlock extends Block {
      * frieze (y 0) to its high deck edge, an inner cell from just under its
      * low deck edge to its high edge (up to 28.4 px - VoxelShapes accept
      * boxes above 16, like fences). Numbers mirror tools/gen_el2_assets.py:
-     * BASE 6, RISE 6.627, deck ~2 px.
+     * BASE 6, RISE 6.627 (classic 22.5 degrees), deck ~2 px.
      */
     private static final double BASE = 6.0;
-    private static final double RISE = 16.0 * Math.tan(Math.toRadians(22.5));
-    private static final VoxelShape[] SHAPES = new VoxelShape[Side.values().length * (MAX_LEVEL + 1)];
+    /** Classic pitch; the ESI roof passes its own (much shallower) one. */
+    public static final double CLASSIC_PITCH = 22.5;
+    private final VoxelShape[] shapes;
 
-    static {
+    private static VoxelShape[] buildShapes(double pitchDeg) {
+        double rise = 16.0 * Math.tan(Math.toRadians(pitchDeg));
+        VoxelShape[] out = new VoxelShape[Side.values().length * (MAX_LEVEL + 1)];
         for (Side side : Side.values()) {
             for (int level = 0; level <= MAX_LEVEL; level++) {
-                double lo = level == 0 ? 0.0 : BASE + RISE * level - 1.0;
+                double lo = level == 0 ? 0.0 : BASE + rise * level - 1.0;
                 double hi = side == Side.CROWN
-                        ? BASE + RISE * level + RISE / 2.0 + 3.0
-                        : BASE + RISE * (level + 1) + 2.5;
-                SHAPES[side.ordinal() * (MAX_LEVEL + 1) + level] =
+                        ? BASE + rise * level + rise / 2.0 + 3.0
+                        : BASE + rise * (level + 1) + 2.5;
+                out[side.ordinal() * (MAX_LEVEL + 1) + level] =
                         Block.createCuboidShape(0, lo, 0, 16, Math.min(32.0, hi), 16);
             }
         }
+        return out;
     }
 
-    private static VoxelShape shapeOf(BlockState state) {
-        return SHAPES[state.get(SIDE).ordinal() * (MAX_LEVEL + 1) + state.get(LEVEL)];
+    private VoxelShape shapeOf(BlockState state) {
+        return shapes[state.get(SIDE).ordinal() * (MAX_LEVEL + 1) + state.get(LEVEL)];
     }
 
     public ElRoofBlock(Settings settings) {
+        this(settings, CLASSIC_PITCH);
+    }
+
+    /** @param pitchDeg roof pitch; outline/collision follow it (the models must use the same pitch). */
+    public ElRoofBlock(Settings settings, double pitchDeg) {
         super(settings);
+        this.shapes = buildShapes(pitchDeg);
         setDefaultState(getDefaultState().with(AXIS, Direction.Axis.X).with(SIDE, Side.CROWN)
                 .with(LEVEL, 0).with(END_NEG, false).with(END_POS, false).with(RIDGE, false).with(JOIN, Join.NONE));
     }
@@ -283,7 +293,7 @@ public class ElRoofBlock extends Block {
         return Join.NONE;
     }
 
-    private BlockState compute(BlockState state, WorldAccess world, BlockPos pos) {
+    protected BlockState compute(BlockState state, WorldAccess world, BlockPos pos) {
         Direction.Axis axis = state.get(AXIS);
         Profile p = profile(world, pos, axis);
         Direction along = alongNeg(axis);

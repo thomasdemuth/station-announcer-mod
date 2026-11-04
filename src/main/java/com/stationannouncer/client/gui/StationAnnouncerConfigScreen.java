@@ -50,6 +50,7 @@ public class StationAnnouncerConfigScreen extends Screen {
     private String backend;
     private String voice;
     private String chimeCategory;
+    private String escapeAction;
     private boolean platformScreen;
     private boolean routeScreen;
     private boolean dashboardFolders;
@@ -71,6 +72,7 @@ public class StationAnnouncerConfigScreen extends Screen {
         this.backend = client.backend();
         this.voice = client.voice == null ? "" : client.voice;
         this.chimeCategory = client.chimeCategory == null ? "master" : client.chimeCategory;
+        this.escapeAction = client.escapeAction == null ? "ask" : client.escapeAction;
         AddonClientConfig addon = AddonClientConfig.get();
         this.platformScreen = addon.replacePlatformScreen;
         this.routeScreen = addon.replaceRouteScreen;
@@ -120,9 +122,17 @@ public class StationAnnouncerConfigScreen extends Screen {
                 .initially(chimeCategory)
                 .tooltip(value -> Tooltip.of(Text.translatable(
                         "gui.station_announcer.config.chime_category." + value + ".tip")))
-                .build(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
+                .build(left, y, half, WIDGET_HEIGHT,
                         Text.translatable("gui.station_announcer.config.chime_category"),
                         (button, value) -> chimeCategory = value));
+        addDrawableChild(CyclingButtonWidget.<String>builder(
+                        value -> Text.translatable("gui.station_announcer.config.escape." + value))
+                .values("ask", "save", "discard")
+                .initially(escapeAction)
+                .tooltip(value -> Tooltip.of(Text.translatable("gui.station_announcer.config.escape.tip")))
+                .build(left + half + GAP, y, half, WIDGET_HEIGHT,
+                        Text.translatable("gui.station_announcer.config.escape"),
+                        (button, value) -> escapeAction = value));
         y += ROW;
 
         TextFieldWidget voiceField = new TextFieldWidget(textRenderer, left, y, PANEL_WIDTH, WIDGET_HEIGHT,
@@ -202,6 +212,7 @@ public class StationAnnouncerConfigScreen extends Screen {
         client.displayMode = actionBar ? "actionbar" : "chat";
         client.ttsBackend = backend;
         client.chimeCategory = chimeCategory;
+        client.escapeAction = escapeAction;
         client.voice = voice.trim();
         ClientConfig.persist();
 

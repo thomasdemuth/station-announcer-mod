@@ -57,7 +57,9 @@ Sources:
 
 | classic | ESI | look |
 |---|---|---|
-| el_roof | esi_roof | silver standing seam, wood soffit, charcoal lattice |
+| — (own geometry) | esi_roof | shallow (~9°) stepped gable, wood soffit, frieze + silver fascia on the long sides, open ends (2026-10-31) |
+| — (own geometry) | esi_roof_flat | flat canopy, same pieces (2026-10-31) |
+| el_post_named | esi_post_named | charcoal post + station name board (2026-10-31) |
 | el_post | esi_post | charcoal |
 | el_railing | esi_railing | charcoal pickets |
 | el_wall | esi_wall | glossy black bay |
@@ -83,3 +85,55 @@ already black boards, which is also what ESI stations use.
 The black info dashboard, the Help Point column, the street totem, the glass
 elevator tower (Astoria Blvd), the wood-slat bench, and an optional "Astoria
 Blvd" sub-palette (green steel under the silver roof).
+
+## Round 2 (2026-10-31): roof like the photos, flat roof, named post, night-only lamps
+
+**Release:** 3.4.30 (deployed 2026-10-31) drew `esi_roof_light` as the purple missing model: the cleanup of the old recoloured roof models used the glob `esi/el_roof_*`, which also deleted the light strip's six `esi/el_roof_light*` models (Thomas's log: FileNotFoundException for `el_roof_light__73c6ff` etc.). Fixed by re-running gen_esi_theme.py; a check of every blockstate/parent/texture reference now reports 0 missing. **3.4.31** carries the fix, deployed to both profiles 2026-10-31. Lesson: after deleting generated files, check that every blockstate's model references still exist (the scratch server never loads models).
+
+Thomas sent his in-game ESI roof next to photos of 39 Av - Dutch Kills and Astoria Blvd:
+"the roof should look more like this, and we should have a flat roof variant, and the
+poles need a station name variant", then "an option for the lights to only turn on at night".
+
+- **Roofs are ESI geometry now** (`tools/gen_esi_roof.py`, called from gen_esi_theme;
+  `esi_roof` = `mtr/EsiRoofBlock extends ElRoofBlock` - same width/hip/valley logic,
+  `esi_roof_flat` = `mtr/EsiFlatRoofBlock`). The old esi_roof was the classic 22.5° gable
+  recoloured: steep, a grid of black ties under the soffit, truss panels in the gable ends.
+- **Model elements only rotate by 0/22.5/45°**, so the shallow pitch (RISE 2.5 px per
+  block, ~8.9°) is a HEIGHTFIELD of flat 2 px bands. The bands sit on the soffit's plank
+  joints, so from below the steps vanish; on top the step faces are a separate
+  `shade:false` element with the roof texture (same brightness as the up faces -> no grid).
+  Hips/peaks/valleys = min/max of the two slopes through the same tiler.
+- Clean wood soffit. Steel only where needed: `beam` = a lattice cross frame (plate under
+  the flat roof) across a crosswise row standing on any `ColumnBlock`; `hang` = plate + rod
+  over a fixture hung at the cell centre (`mtr/EsiCanopy.hangsBelow`: below's shape reaches
+  y >= 0.8 at the centre, not a full cube, not a post). Lattice frieze + deep silver fascia
+  on the long sides; run ends open (deck overhang + silver barge board). Flat roof: AXIS =
+  platform direction (neighbours first, sneak = look), frieze on open sides along it,
+  fascia only on open ends.
+- `ElRoofBlock(settings, pitchDeg)`: shapes per instance; `compute` is protected.
+- `esi_post_named` = `StationColumnBlock` (board 0.125, 24 x 12) in DECOR_BLOCK_ENTITY.
+- **Night-only lamps** (`block/NightLamp`, `NightLampBlock`): el/esi platform lamp heads and
+  el/esi roof light strips have `night_only` + `lit`; luminance and an `_off` model (dark
+  lamp texture `el2_lamp_off` / `esi_led_off`) follow `lit`. Empty-hand right-click toggles
+  (a strip switches its run), sneak = every lamp within 24 blocks; placement copies a
+  neighbouring lamp's mode. Night = `World.isNight()` re-checked by a scheduled tick every
+  ~5-7 s. `gen_el2_assets.lit_variants/lit_parts` add lit to the blockstates.
+- Old placements: esi_roof states reset to the new defaults and recompute on the next
+  neighbour update; lamps load as always-on/lit (unknown property defaults).
+
+## Name-sign windscreen `esi_windscreen_sign` (2026-10-31) — javac + offline render + clean server boot; RELEASE 3.4.32 DEPLOYED to both profiles 2026-10-31; not seen in game, uncommitted
+
+Thomas's Astoria Blvd photo: free-standing windscreen, off-white panels in a grey square-tube frame, black
+station-name sign along the top (double-sided). `mtr/EsiWindscreenSignBlock` (ESI tab, in
+`MtrStationDecor.DECOR_BLOCK_ENTITY`): ONE BAY PER BLOCK, two cells tall (HALF; block entity + sign in the UPPER
+cell, loot on the lower). FACING + HALF + LEFT + RIGHT = 32 states. Same facing + same half side by side = one
+screen: every block draws its left post, a block with no right neighbour closes the run with an end post, inner
+posts stop under the sign so the run has ONE sign. Placement faces the placer but turns to match an in-line
+neighbour facing the other way (so they merge); sneak = look only.
+- Sign: `LegacySigns.Kind.WINDSCREEN` default = BLACK style (white line), station name mixed case, LEFT aligned;
+  brush (either cell) opens `SignEditScreen`; canvas `64*run - 16` x 30 units between the end posts;
+  `StationDecorRenderer.paintWindscreenSign` paints both faces from the run's left-most upper cell;
+  `MtaSignPainter.signOwner` routes edits to the segment the run draws.
+- Assets: `tools/gen_esi_windscreen.py` (textures, 6 models, multipart blockstate, flat item icon, loot,
+  recipe 3x, lang, pickaxe tag) with a built-in coplanar-face + uv-edge check. Preview: `tools/previews/esi_windscreen_sign.png`.
+- NOT verified: anything in game (placement, merging, brush, text size on the sign).

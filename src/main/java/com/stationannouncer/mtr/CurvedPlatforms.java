@@ -59,7 +59,8 @@ public final class CurvedPlatforms {
 
     public static void register() {
         Registry.register(Registries.BLOCK, StationAnnouncer.id("curved_platform_edge"), CURVED_PLATFORM_EDGE);
-        BlockItem item = new BlockItem(CURVED_PLATFORM_EDGE, new Item.Settings());
+        BlockItem item = new CurvedEdgeItem(CURVED_PLATFORM_EDGE, new Item.Settings());
+        CurvedEdgeNetworking.register();
         Registry.register(Registries.ITEM, StationAnnouncer.id("curved_platform_edge"), item);
         ModContent.DECORATION_ENTRIES.add(item);
         CREATOR = new ItemCurvedPlatformCreator();
@@ -90,6 +91,23 @@ public final class CurvedPlatforms {
      * the platform and size their reach from the rail on their own.
      */
     public static void build(ServerWorld world, RailMath rail, ServerPlayerEntity player, int fillerMode) {
+        build(world, rail, player, fillerMode, SIDE_AUTO);
+    }
+
+    /** Creator side setting (item NBT {@link #SIDE_KEY}): the side you stand on, the other side, or both. */
+    public static final String SIDE_KEY = "BuildSide";
+    public static final int SIDE_AUTO = 0;
+    public static final int SIDE_OTHER = 1;
+    public static final int SIDE_BOTH = 2;
+
+    public static void build(ServerWorld world, RailMath rail, ServerPlayerEntity player, int fillerMode, int sideMode) {
+        build(world, rail, player.getX(), player.getZ(), player.getUuid(), text -> player.sendMessage(text, true),
+                fillerMode, sideMode);
+    }
+
+    /** The build for a side point (where the player stands) — also the dev command's entry, which has no player. */
+    public static void build(ServerWorld world, RailMath rail, double sideX, double sideZ, UUID owner,
+                             java.util.function.Consumer<Text> say, int fillerMode, int sideMode) {
         double length = rail.getLength();
         int n = Math.max(2, (int) Math.ceil(length / STEP));
         double[] px = new double[n + 1], py = new double[n + 1], pz = new double[n + 1];
@@ -112,19 +130,36 @@ public final class CurvedPlatforms {
         int nearest = 0;
         double best = Double.MAX_VALUE;
         for (int i = 0; i <= n; i++) {
-            double d = Math.hypot(player.getX() - px[i], player.getZ() - pz[i]);
+            double d = Math.hypot(sideX - px[i], sideZ - pz[i]);
             if (d < best) {
                 best = d;
                 nearest = i;
             }
         }
-        double cross = tx[nearest] * (player.getZ() - pz[nearest]) - tz[nearest] * (player.getX() - px[nearest]);
-        if (Math.abs(cross) < 0.3) {
-            player.sendMessage(Text.translatable("msg.station_announcer.curved_platform.side"), true);
-            return;
+        double[] sides;
+        if (sideMode == SIDE_BOTH) {
+            sides = new double[]{1, -1};
+        } else {
+            double cross = tx[nearest] * (sideZ - pz[nearest]) - tz[nearest] * (sideX - px[nearest]);
+            if (Math.abs(cross) < 0.3) {
+                say.accept(Text.translatable("msg.station_announcer.curved_platform.side"));
+                return;
+            }
+            sides = new double[]{sideMode == SIDE_OTHER ? -Math.signum(cross) : Math.signum(cross)};
         }
-        double side = Math.signum(cross);
 
+        List<Change> changes = new ArrayList<>();
+        int[] counts = new int[2]; // placed, trimmed
+        for (double side : sides) {
+            buildSide(world, px, py, pz, tx, tz, n, length, side, fillerMode, changes, counts);
+        }
+        UNDO.put(owner, changes);
+        say.accept(Text.translatable("msg.station_announcer.curved_platform.built", counts[0], counts[1]));
+    }
+
+    /** Lays the edge on one side of the rail ({@code side} ±1 along the left normal). */
+    private static void buildSide(ServerWorld world, double[] px, double[] py, double[] pz, double[] tx, double[] tz,
+                                  int n, double length, double side, int fillerMode, List<Change> changes, int[] counts) {
         // The edge line: rail centre + normal × (half width + curve allowance).
         double[] ex = new double[n + 1], ez = new double[n + 1];
         double[] nx = new double[n + 1], nz = new double[n + 1];
@@ -159,7 +194,6 @@ public final class CurvedPlatforms {
             }
         }
 
-        List<Change> changes = new ArrayList<>();
         int placed = 0, trimmed = 0;
         for (Map.Entry<BlockPos, Integer> entry : cells.entrySet()) {
             BlockPos cell = entry.getKey();
@@ -201,18 +235,25 @@ public final class CurvedPlatforms {
             } else if (fullWidthCut && fillerMode == MODE_LOOP_FILLERS) {
                 block = GapFillers.CURVED_GAP_FILLER_LOOP;
             }
-            BlockState edge = block.getDefaultState()
-                    .with(CurvedPlatformEdgeBlock.TRACK_SIDE, facing)
-                    .with(CurvedPlatformEdgeBlock.CUT_A, CurvedPlatformEdgeBlock.cutFor((float) a))
-                    .with(CurvedPlatformEdgeBlock.CUT_B, CurvedPlatformEdgeBlock.cutFor((float) b));
+            BlockState edge = CurvedCut.with(block.getDefaultState().with(CurvedPlatformEdgeBlock.TRACK_SIDE, facing),
+                    CurvedPlatformEdgeBlock.cutFor((float) a), CurvedPlatformEdgeBlock.cutFor((float) b));
+            if (edge.contains(CurvedPlatformEdgeBlock.SURFACE)) {
+                // A re-run keeps the material someone gave the edge; new cells match the concrete floor.
+                if (current.isOf(CURVED_PLATFORM_EDGE)) {
+                    edge = CurvedPlatformEdgeBlock.withSurface(edge, CurvedPlatformEdgeBlock.surface(current));
+                }
+                if (CurvedPlatformEdgeBlock.isConcrete(edge)) {
+                    edge = CurvedPlatformEdgeBlock.adoptConcrete(edge, world, cell);
+                }
+            }
             if (edge != current) {
                 changes.add(new Change(cell, current));
                 world.setBlockState(cell, edge, Block.NOTIFY_ALL);
                 placed++;
             }
         }
-        UNDO.put(player.getUuid(), changes);
-        player.sendMessage(Text.translatable("msg.station_announcer.curved_platform.built", placed, trimmed), true);
+        counts[0] += placed;
+        counts[1] += trimmed;
     }
 
     /**

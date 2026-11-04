@@ -32,6 +32,10 @@ public class StationAnnouncer implements ModInitializer {
         ModContent.register();
         // Ramps and stairs in any full block's texture (world material palette).
         com.stationannouncer.material.MaterialBlocks.register();
+        // CCTV cameras, monitors and the link tool.
+        com.stationannouncer.cctv.Cctv.register();
+        // Corner piece for the MTR London Underground addon's ceiling Station Light.
+        com.stationannouncer.block.StationLightCornerBlock.register();
         AnnouncerNetworking.registerServerReceivers();
         AnnounceCommand.register();
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {

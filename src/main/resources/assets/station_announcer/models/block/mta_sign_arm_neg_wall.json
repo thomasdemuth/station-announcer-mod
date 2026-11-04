@@ -1,0 +1,186 @@
+{
+ "textures": {
+  "steel": "station_announcer:block/mta_sign_steel",
+  "particle": "#steel"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    -1.25,
+    5.75
+   ],
+   "to": [
+    0.8,
+    2.75,
+    10.25
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      8.5
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      8.5
+     ],
+     "texture": "#steel"
+    },
+    "north": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      8.0
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      8.0
+     ],
+     "texture": "#steel"
+    },
+    "east": {
+     "uv": [
+      5,
+      4,
+      9.5,
+      8.0
+     ],
+     "texture": "#steel"
+    },
+    "west": {
+     "uv": [
+      5,
+      4,
+      9.5,
+      8.0
+     ],
+     "texture": "#steel",
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0.8,
+    -0.25,
+    7.0
+   ],
+   "to": [
+    1.6,
+    1.75,
+    9.0
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      6.0
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      6.0
+     ],
+     "texture": "#steel"
+    },
+    "north": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      6.0
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      5,
+      4,
+      5.8,
+      6.0
+     ],
+     "texture": "#steel"
+    },
+    "east": {
+     "uv": [
+      5,
+      4,
+      7.0,
+      6.0
+     ],
+     "texture": "#steel"
+    }
+   }
+  },
+  {
+   "from": [
+    1.6,
+    0,
+    7.25
+   ],
+   "to": [
+    3,
+    1.5,
+    8.75
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      5,
+      4,
+      6.4,
+      5.5
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      5,
+      4,
+      6.4,
+      5.5
+     ],
+     "texture": "#steel"
+    },
+    "north": {
+     "uv": [
+      5,
+      4,
+      6.4,
+      5.5
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      5,
+      4,
+      6.4,
+      5.5
+     ],
+     "texture": "#steel"
+    }
+   }
+  }
+ ]
+}

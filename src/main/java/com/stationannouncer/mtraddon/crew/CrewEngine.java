@@ -1,5 +1,6 @@
 package com.stationannouncer.mtraddon.crew;
 
+import com.stationannouncer.mixin.VehicleExtraDataAccessor;
 import com.stationannouncer.mixin.VehicleExtraDataCrewInvoker;
 import com.stationannouncer.mtraddon.AddonServerConfig;
 import org.mtr.core.data.Data;
@@ -33,6 +34,15 @@ import java.util.UUID;
  *       until the train has stopped and the driver acknowledges.</li>
  * </ul>
  *
+ * <p><b>Conductor</b> (CONDUCTOR_PLAN.md): the guard's door key needs the window down
+ * ({@code crew.doorsNeedWindow}); opening waits for the zebra-board point where a board is in
+ * sight ({@code crew.zebraPointing}); closing goes REAR part first, then FRONT part
+ * ({@code crew.twoPartDoors}, split at the guard's car — the rear close only marks the cars,
+ * clients draw them shut, MTR's real close runs with the front part); the reopen key reopens
+ * everything. <b>Solo conductor</b> ({@code crew.soloConductor}): a guard alone on an AUTOMATIC
+ * train — MTR's own door opening waits for the guard ({@link #soloMayOpen}), and departure waits
+ * for the guard's close + buzz ({@link #soloHoldsDeparture}), with a backstop.</p>
+ *
  * <p>Zero work when no vehicle has a crew: one {@code isEmpty()} on a concurrent map.
  * Clientside vehicles (the integrated client shares this JVM) are ignored by the
  * {@code Simulator} check.</p>
@@ -53,7 +63,7 @@ public final class CrewEngine {
 
     /** HEAD of {@code updateRidingEntities}: notes driver activity and removes door inputs the rules forbid. */
     public static void filterInputs(long vehicleId, VehicleExtraData extra, Data data,
-                                    ObjectArrayList<VehicleRidingEntity> entities) {
+                                    ObjectArrayList<VehicleRidingEntity> entities, boolean reversed) {
         CrewState state = stateFor(vehicleId, data);
         if (state == null) {
             return;
@@ -84,11 +94,10 @@ public final class CrewEngine {
                         notice(state.driver, CrewProtocol.MSG_WAIT_FOR_GUARD);
                     }
                 }
-            } else if (entity.uuid.equals(state.guard) && entity.manualToggleDoors()) {
-                boolean closing = extra.getDoorMultiplier() > 0;
-                if (closing && config.guardWaitsForDriver && state.driverAboard && !state.driverReady()) {
+            } else if (entity.uuid.equals(state.guard)) {
+                updateGuardCar(state, extra, (int) entity.getRidingCar(), reversed);
+                if (entity.manualToggleDoors() && !guardDoorPress(state, extra, config)) {
                     entities.set(i, withoutDoorToggle(entity));
-                    notice(state.guard, CrewProtocol.MSG_WAIT_FOR_DRIVER);
                 }
             }
         }
@@ -103,21 +112,38 @@ public final class CrewEngine {
     }
 
     /** HEAD of {@code simulateStopped}, every tick a vehicle stands still. */
-    public static void tickStopped(long vehicleId, VehicleExtraData extra, double railProgress, double speed, Data data) {
+    public static void tickStopped(long vehicleId, VehicleExtraData extra, double railProgress, double speed, Data data,
+                                   boolean reversed) {
         CrewState state = stateFor(vehicleId, data);
         if (state == null) {
             return;
         }
         AddonServerConfig.Crew config = AddonServerConfig.get().crew;
         long now = System.currentTimeMillis();
-        updateAboard(state, extra);
+        updateAboard(state, extra, reversed);
+        updateSolo(state, extra, config);
         if (state.moving) {
             state.moving = false;
             state.stopStart = now;
             state.doorsThisStop = false;
             state.doorFaultRolled = false;
+            state.partsMask = 0;
+            state.soloDoorsWanted = false;
+            state.soloOpenOffered = false;
+            state.soloDepartWanted = 0;
+            state.soloTimeoutTold = false;
+            state.reopenHandled = Math.max(state.reopenHandled, state.reopenRequest); // a press from the last stop is stale
         }
         int doors = extra.getDoorMultiplier();
+        if (doors > 0 && state.lastDoorMultiplier <= 0) {
+            state.partsMask = 0; // freshly opened: every door follows MTR again
+        }
+        long reopen = state.reopenRequest;
+        if (reopen > state.reopenHandled) {
+            state.reopenHandled = reopen;
+            reopen(state, extra, config);
+            doors = extra.getDoorMultiplier();
+        }
         // The startup ritual's door test (before this driver has started up) is not a stop: no
         // incidents, and no "doors opened here" that would make the driver wait for a guard buzz.
         boolean doorTest = state.driverAboard && !state.startedUp;
@@ -154,7 +180,8 @@ public final class CrewEngine {
         if (state == null) {
             return;
         }
-        updateAboard(state, extra);
+        updateAboard(state, extra, false);
+        state.solo = false;
         publishFeed(state, vehicleId, extra, railProgress, 0, data, System.currentTimeMillis());
         state.moving = false;
         AddonServerConfig.Crew config = AddonServerConfig.get().crew;
@@ -167,14 +194,17 @@ public final class CrewEngine {
     }
 
     /** HEAD of {@code simulateMoving}, every tick a vehicle moves. */
-    public static void tickMoving(long vehicleId, VehicleExtraData extra, double railProgress, double speed, Data data) {
+    public static void tickMoving(long vehicleId, VehicleExtraData extra, double railProgress, double speed, Data data,
+                                  boolean reversed) {
         CrewState state = stateFor(vehicleId, data);
         if (state == null) {
             return;
         }
         AddonServerConfig.Crew config = AddonServerConfig.get().crew;
         long now = System.currentTimeMillis();
-        updateAboard(state, extra);
+        updateAboard(state, extra, reversed);
+        updateSolo(state, extra, config);
+        state.partsMask = 0;
         if (!state.moving) {
             state.moving = true;
             state.movingSince = now;
@@ -255,19 +285,158 @@ public final class CrewEngine {
         return seconds <= 0 ? 0 : Math.max(CrewProtocol.MIN_VIGIL_SECONDS, Math.min(CrewProtocol.MAX_VIGIL_SECONDS, seconds));
     }
 
-    private static void updateAboard(CrewState state, VehicleExtraData extra) {
+    private static void updateAboard(CrewState state, VehicleExtraData extra, boolean reversed) {
         UUID driver = state.driver;
         UUID guard = state.guard;
         boolean[] aboard = new boolean[2];
+        int[] guardCar = {-1};
         extra.iterateRidingEntities(entity -> {
             if (entity.uuid.equals(driver)) {
                 aboard[0] = true;
             } else if (entity.uuid.equals(guard)) {
                 aboard[1] = true;
+                guardCar[0] = (int) entity.getRidingCar();
             }
         });
         state.driverAboard = aboard[0];
         state.guardAboard = aboard[1];
+        if (aboard[1]) {
+            updateGuardCar(state, extra, guardCar[0], reversed);
+        }
+    }
+
+    /** The guard's car and whether cars run behind it (in the direction of travel). */
+    private static void updateGuardCar(CrewState state, VehicleExtraData extra, int car, boolean reversed) {
+        int cars = extra.immutableVehicleCars.size();
+        if (car < 0 || car >= cars) {
+            return;
+        }
+        state.guardCar = car;
+        // Not reversed: car 0 leads, so the rear is car+1 … ; reversed: the last car leads.
+        state.hasRear = reversed ? car > 0 : car < cars - 1;
+    }
+
+    // ------------------------------------------------------------- conductor
+
+    /**
+     * Solo conductor = a guard aboard an AUTOMATIC train with no driver, or a manual train running a
+     * run in CONDUCTOR MODE (the computer drives it — {@link SlotEngine#computerDrives}; that one is
+     * the guard's own choice, so it does not depend on {@code crew.soloConductor}). Told once when it starts.
+     */
+    private static void updateSolo(CrewState state, VehicleExtraData extra, AddonServerConfig.Crew config) {
+        boolean guardAlone = state.guardAboard && !state.driverAboard;
+        boolean solo = guardAlone && ((config.soloConductor && !extra.getIsManualAllowed())
+                || SlotEngine.computerDrives(state.vehicleId));
+        if (solo && !state.solo) {
+            notice(state.guard, CrewProtocol.MSG_SOLO_START);
+        }
+        state.solo = solo;
+    }
+
+    /**
+     * The guard pressed MTR's door key at a stand. True = let MTR apply the toggle (manual trains);
+     * false = it was handled here or refused. Simulator thread (riding update).
+     */
+    private static boolean guardDoorPress(CrewState state, VehicleExtraData extra, AddonServerConfig.Crew config) {
+        if (state.moving) {
+            return true; // MTR ignores door presses on the move anyway
+        }
+        boolean open = extra.getDoorMultiplier() > 0;
+        if (config.doorsNeedWindow && !state.windowDown) {
+            notice(state.guard, CrewProtocol.MSG_WINDOW_FIRST);
+            return false;
+        }
+        if (!open) {
+            if (config.zebraPointing && state.pointNeeded()) {
+                notice(state.guard, CrewProtocol.MSG_POINT_FIRST);
+                return false;
+            }
+            state.partsMask = 0;
+            if (state.solo) {
+                // MTR never applies a guard's toggle on an automatic train: open them ourselves.
+                state.soloDoorsWanted = true;
+                ((VehicleExtraDataAccessor) (Object) extra).stationAnnouncer$openDoors();
+                return false;
+            }
+            return true;
+        }
+        if (config.guardWaitsForDriver && state.driverAboard && !state.driverReady()) {
+            notice(state.guard, CrewProtocol.MSG_WAIT_FOR_DRIVER);
+            return false;
+        }
+        if (config.twoPartDoors && state.hasRear && (state.partsMask & CrewProtocol.PART_REAR) == 0) {
+            state.partsMask |= CrewProtocol.PART_REAR; // rear part drawn shut; MTR's doors stay open
+            notice(state.guard, CrewProtocol.MSG_REAR_CLOSED);
+            return false;
+        }
+        state.partsMask = CrewProtocol.PART_REAR | CrewProtocol.PART_FRONT;
+        if (state.solo) {
+            state.soloDoorsWanted = false;
+            ((VehicleExtraDataAccessor) (Object) extra).stationAnnouncer$closeDoors();
+            return false;
+        }
+        return true; // MTR's own close: the whole train
+    }
+
+    /** The guard's reopen key: every door open again at this stop (and the part marks cleared). */
+    private static void reopen(CrewState state, VehicleExtraData extra, AddonServerConfig.Crew config) {
+        if (state.moving || !state.doorsThisStop) {
+            return;
+        }
+        if (config.doorsNeedWindow && !state.windowDown) {
+            notice(state.guard, CrewProtocol.MSG_WINDOW_FIRST);
+            return;
+        }
+        state.partsMask = 0;
+        if (state.solo) {
+            state.soloDoorsWanted = true;
+        }
+        if (extra.getDoorMultiplier() <= 0) {
+            ((VehicleExtraDataAccessor) (Object) extra).stationAnnouncer$openDoors();
+        }
+        notice(state.guard, CrewProtocol.MSG_REOPENED);
+    }
+
+    /**
+     * Solo conductor, from the redirect of MTR's automatic {@code openDoors()} in
+     * {@code simulateStopped}: false = not yet (the guard opens the doors). Also records that this
+     * stop is a door stop, so departure then waits for the guard. Simulator thread.
+     */
+    public static boolean soloMayOpen(long vehicleId, Data data) {
+        CrewState state = stateFor(vehicleId, data);
+        if (state == null || !state.solo) {
+            return true;
+        }
+        state.soloOpenOffered = true;
+        return state.soloDoorsWanted;
+    }
+
+    /**
+     * Solo conductor, from the HEAD of {@code startUp}: true = cancel this departure attempt (the
+     * guard has not closed up and buzzed yet). Backstop: {@code crew.soloMaxWaitSeconds} after the
+     * first attempt the train goes anyway (MTR's startUp then closes every door). Simulator thread.
+     */
+    public static boolean soloHoldsDeparture(long vehicleId, Data data) {
+        CrewState state = stateFor(vehicleId, data);
+        if (state == null || !state.solo || !state.soloOpenOffered || state.moving) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (state.soloDepartWanted == 0) {
+            state.soloDepartWanted = now;
+        }
+        if (state.doorsThisStop && state.guardReady()) {
+            return false;
+        }
+        int wait = Math.max(10, AddonServerConfig.get().crew.soloMaxWaitSeconds);
+        if (now - state.soloDepartWanted > wait * 1000L) {
+            if (!state.soloTimeoutTold) {
+                state.soloTimeoutTold = true;
+                notice(state.guard, CrewProtocol.MSG_SOLO_TIMEOUT);
+            }
+            return false;
+        }
+        return true;
     }
 
     /** The same riding update minus its door toggle (every other field copied as sent). */

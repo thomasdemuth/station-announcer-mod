@@ -202,7 +202,7 @@ public final class LineFolders {
         ServerPlayNetworking.registerGlobalReceiver(UPDATE_C2S, (server, player, handler, buf, responseSender) -> {
             String json = buf.readString(MAX_JSON);
             server.execute(() -> {
-                if (!player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (!AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 try {

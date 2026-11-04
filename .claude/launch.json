@@ -24,6 +24,23 @@
 				"tools/hud_mock_server.mjs"
 			],
 			"port": 8793
+		},
+		{
+			"name": "mapplus-real",
+			"runtimeExecutable": "node",
+			"runtimeArgs": [
+				"run/mapdev/serve.mjs"
+			],
+			"port": 8794
+		},
+		{
+			"name": "albany-g2-3d",
+			"runtimeExecutable": "node",
+			"runtimeArgs": [
+				"-e",
+				"const h=require('http'),f=require('fs'),p=require('path');const R=p.resolve('albany-g2/view');const T={'.html':'text/html','.json':'application/json','.png':'image/png','.js':'text/javascript'};h.createServer((q,s)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const fp=p.join(R,u);if(!fp.startsWith(R))return s.writeHead(403).end();f.readFile(fp,(e,b)=>{if(e)return s.writeHead(404).end();s.writeHead(200,{'Content-Type':T[p.extname(fp)]||'application/octet-stream'});s.end(b)})}).listen(8796)"
+			],
+			"port": 8796
 		}
 	]
 }

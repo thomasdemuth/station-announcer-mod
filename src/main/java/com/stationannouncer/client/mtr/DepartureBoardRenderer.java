@@ -128,6 +128,9 @@ public class DepartureBoardRenderer implements BlockEntityRenderer<DepartureBoar
         if (departures.isEmpty()) {
             painter.textCentered(board.noPlatforms() ? "NO NEARBY PLATFORM" : "NO DEPARTURES",
                     canvasWidth / 2.0f, top + 10, 13, COLUMN_TEXT);
+            if (board.noPlatforms()) {
+                painter.textCentered("USE MTR BRUSH TO PICK PLATFORMS", canvasWidth / 2.0f, top + 28, 9, COLUMN_TEXT);
+            }
             matrices.pop();
             return;
         }

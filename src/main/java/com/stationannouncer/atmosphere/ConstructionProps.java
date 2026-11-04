@@ -54,8 +54,13 @@ public final class ConstructionProps {
             return ActionResult.PASS;
         }
         if (!world.isClient) {
-            world.setBlockState(pos, cycle(state, property), Block.NOTIFY_ALL);
+            BlockState next = cycle(state, property);
+            world.setBlockState(pos, next, Block.NOTIFY_ALL);
             world.playSound(null, pos, sound, SoundCategory.BLOCKS, 0.6f, 1.2f);
+            // say what it became: the cycle is otherwise invisible on small props
+            String value = String.valueOf(next.get(property)).replace('_', ' ');
+            player.sendMessage(net.minecraft.text.Text.translatable("msg.station_announcer.prop.variant",
+                    next.getBlock().getName(), value), true);
         }
         return ActionResult.success(world.isClient);
     }

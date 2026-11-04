@@ -2,6 +2,7 @@ package com.stationannouncer.client.mtraddon;
 
 import com.stationannouncer.StationAnnouncer;
 import com.stationannouncer.client.StationAnnouncerClient;
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.gui.FlatPaScreen;
 import com.stationannouncer.client.gui.LineStyleEditor;
 import com.stationannouncer.client.gui.TrainRowsEditor;
@@ -60,15 +61,15 @@ import java.util.Set;
  * <p>Save: line style (when touched) writes its colour / number into every route of the
  * line, then this route's own fields go through MTR's {@code PacketUpdateData(addRoute)} —
  * exactly what MTR's screen sends on close — followed by the addon packets (route style,
- * template, train PA, groups, per-platform dwell with a depot regeneration). Esc saves,
- * like MTR's screen; Cancel discards.</p>
+ * template, train PA, groups, per-platform dwell with a depot regeneration). Esc asks
+ * Save / Discard / Keep editing when something changed ({@link EscGuard}); Cancel discards.</p>
  *
  * <p>Temporary stop changes (skip / add a stop) are deliberately not here yet — Thomas
  * (2026-10-14): they are broken right now. Their place is {@link #drawStopInspector},
  * after the platform group.</p>
  */
 @Environment(EnvType.CLIENT)
-public class RouteSettingsScreen extends FlatPaScreen {
+public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarded {
     // Hit ids stay below TrainRowsEditor.BASE (100); LineStyleEditor uses 300+.
     private static final int HIT_SAVE = 1;
     private static final int HIT_CANCEL = 2;
@@ -181,6 +182,17 @@ public class RouteSettingsScreen extends FlatPaScreen {
     private boolean chime = true;
     private String chimeSound = "";
     private boolean chimeDirty;
+    private boolean openChime = true;
+
+    // What the screen opened with ({@link #hasUnsavedChanges}).
+    private final String openName;
+    private final String openNumber;
+    private final int openRgb;
+    private final RouteType openType;
+    private final boolean openHidden;
+    private final Route.CircularState openCircular;
+    private final LineStyles.RouteStyle openOverride;
+    private final String openTemplate;
 
     // Stops: this route's dwell edits per platform (millis, -1 = platform default), groups.
     private final Map<Long, Long> editedDwell = new HashMap<>();
@@ -236,10 +248,13 @@ public class RouteSettingsScreen extends FlatPaScreen {
 
         this.nameBox = new FlatUi.TextBox(font, 256, false);
         nameBox.load(route.getName());
+        this.openName = nameBox.getText();
         this.numberBox = new FlatUi.TextBox(font, 32, false);
         this.initialNumber = route.getRouteNumber() == null ? "" : route.getRouteNumber().trim();
         numberBox.load(initialNumber);
+        this.openNumber = numberBox.getText();
         this.routeRgb = route.getColor() & 0xFFFFFF;
+        this.openRgb = routeRgb;
         this.hexBox = new FlatUi.TextBox(font, 7, false);
         hexBox.load(hex(routeRgb));
         hexBox.onChange(value -> {
@@ -256,6 +271,9 @@ public class RouteSettingsScreen extends FlatPaScreen {
         this.routeType = route.getRouteType();
         this.hidden = route.getHidden();
         this.circular = route.getCircularState();
+        this.openType = routeType;
+        this.openHidden = hidden;
+        this.openCircular = circular;
         boolean off;
         try {
             off = MinecraftClientData.getInstance().getRouteIdHasDisabledAnnouncements(route.getId());
@@ -273,10 +291,12 @@ public class RouteSettingsScreen extends FlatPaScreen {
         this.overrideShape = override.shape();
         this.overrideInk = override.text();
         this.scope = override.isEmpty() ? 0 : 1;
+        this.openOverride = editedOverride();
 
         this.templateBox = new FlatUi.TextBox(font, AddonNetworking.MAX_TEMPLATE_LENGTH, true);
         String template = ClientAnnouncementTemplates.get(route.getId());
         templateBox.load(template == null ? "" : template);
+        this.openTemplate = templateBox.getText().trim();
         templateBox.placeholder = "Empty = MTR's own next-station announcement";
         templateBox.onChange(value -> templateTouched = true);
 
@@ -319,6 +339,7 @@ public class RouteSettingsScreen extends FlatPaScreen {
         }
         chime = entry.chime();
         chimeSound = entry.chimeSound();
+        openChime = chime;
         trainRows.load(entry.trains().rows);
         trainLoaded = true;
     }
@@ -1221,7 +1242,7 @@ public class RouteSettingsScreen extends FlatPaScreen {
             closePicker(false);
             return true;
         }
-        saveAndClose(); // like MTR's Edit Route screen: closing saves
+        EscGuard.requestClose(this);
         return true;
     }
 
@@ -1243,12 +1264,57 @@ public class RouteSettingsScreen extends FlatPaScreen {
 
     // ================================================================ save
 
-    private void saveAndClose() {
+    @Override
+    public boolean hasUnsavedChanges() {
+        if (lineEditor.hasEdits()) {
+            return true;
+        }
+        String name = nameBox.getText().trim();
+        if (!nameBox.getText().equals(openName) && !name.isEmpty() && !name.equals(originalName)) {
+            return true;
+        }
+        if ((routeColorEdited && routeRgb != openRgb) || (!numberBox.getText().equals(openNumber) && !numberBox.getText().trim().equals(initialNumber))
+                || routeType != openType || hidden != openHidden || circular != openCircular
+                || announcementsOff != originalAnnouncementsOff) {
+            return true;
+        }
+        if (overrideTouched && !editedOverride().equals(openOverride)) {
+            return true;
+        }
+        if (templateTouched && !templateBox.getText().trim().equals(openTemplate)) {
+            return true;
+        }
+        if (trainLoaded && (trainRows.changed() || chime != openChime)) {
+            return true;
+        }
+        Set<String> keys = new LinkedHashSet<>(originalGroups.keySet());
+        keys.addAll(groups.keySet());
+        for (String key : keys) {
+            if (!groups.getOrDefault(key, List.of()).equals(originalGroups.getOrDefault(key, List.of()))) {
+                return true;
+            }
+        }
+        for (Map.Entry<Long, Long> edit : editedDwell.entrySet()) {
+            if (edit.getValue() != storedOverride(edit.getKey(), route.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
+    }
+
+    @Override
+    public void saveAndClose() {
         try {
             save();
         } catch (Exception e) {
             StationAnnouncer.LOGGER.warn("Could not save the route settings", e);
-            toast("Save failed — see the log", true);
+            String why = e.getMessage() == null || e.getMessage().isBlank() ? e.getClass().getSimpleName() : e.getMessage();
+            toast("Save failed: " + (why.length() > 60 ? why.substring(0, 57) + "..." : why), true);
             return;
         }
         close();

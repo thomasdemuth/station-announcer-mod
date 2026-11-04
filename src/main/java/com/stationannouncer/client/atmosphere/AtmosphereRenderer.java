@@ -1,5 +1,6 @@
 package com.stationannouncer.client.atmosphere;
 
+import com.stationannouncer.client.render.OverlayBuffers;
 import com.stationannouncer.atmosphere.LightCondition;
 import com.stationannouncer.atmosphere.LightConditionState;
 import com.stationannouncer.atmosphere.MaintenanceToolItem;
@@ -78,7 +79,7 @@ public final class AtmosphereRenderer {
         ClientWorld world = client.world;
         ClientPlayerEntity player = client.player;
         MatrixStack matrices = context.matrixStack();
-        VertexConsumerProvider consumers = context.consumers();
+        VertexConsumerProvider consumers = OverlayBuffers.get();
         if (world == null || player == null || matrices == null || consumers == null) {
             return;
         }
@@ -263,10 +264,11 @@ public final class AtmosphereRenderer {
             } else if (state.getBlock() instanceof TurnstileHeetBlock) {
                 int yRot = yRotation(state.get(TurnstileHeetBlock.FACING));
                 frame(matrices, pos, yRot);
-                tape(matrices.peek().getPositionMatrix(), quads, 1.0, 15.0, shade);
-                tagCard(matrices.peek().getPositionMatrix(), quads, 8, shade);
+                // across the lane, cage (x 3) to spindle (x 10.5)
+                tape(matrices.peek().getPositionMatrix(), quads, 3.0, 10.5, shade);
+                tagCard(matrices.peek().getPositionMatrix(), quads, 6.75, shade);
                 matrices.pop();
-                tags.add(new Tag(pos, yRot, 8, 14.5, 8, new String[]{"NOT IN", "SERVICE"},
+                tags.add(new Tag(pos, yRot, 6.75, 14.5, 8, new String[]{"NOT IN", "SERVICE"},
                         WorldRenderer.getLightmapCoordinates(world, pos)));
             }
         }

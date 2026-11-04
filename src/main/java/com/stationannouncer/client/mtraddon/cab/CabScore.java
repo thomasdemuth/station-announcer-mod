@@ -26,8 +26,13 @@ import java.util.List;
  *
  * <p>Scoring: +10 per on-time departure (within 30 s), −1 per further 10 s late (to −10 a stop),
  * −5 for leaving more than 15 s early; +2 for a stop within half a metre of the mark, −3 for an
- * overrun of more than 2 m; −5 per emergency brake; −1 per passenger left behind. The report card
+ * overrun of more than 2 m; −5 per emergency brake; −1 per passenger left behind; customer service
+ * ({@link CabQuestions}: passengers' questions answered right / wrong / ignored). The report card
  * opens when the run ends; runs are kept in {@code config/station_announcer/run_history.json}.</p>
+ *
+ * <p>A GUARD (no driving, no slot of their own) gets a conductor's run from sign-on to sign-off:
+ * only passengers left behind and customer service count; it is saved and shown only if something
+ * was scored.</p>
  */
 @Environment(EnvType.CLIENT)
 public final class CabScore {
@@ -36,7 +41,8 @@ public final class CabScore {
 
     /** One finished (or abandoned) run, as saved in the history. */
     public record Run(String label, long finishedAt, int score, int onTime, int stops, long worstLateMillis,
-                      int emergencyBrakes, int perfectStops, int overruns, int leftBehind, List<String> lines) {
+                      int emergencyBrakes, int perfectStops, int overruns, int leftBehind, List<String> lines,
+                      int customer) {
     }
 
     @Nullable
@@ -49,6 +55,10 @@ public final class CabScore {
     private static int perfectStops;
     private static int overruns;
     private static int leftBehind;
+    /** Customer-service points this run (passengers' questions). */
+    private static int customer;
+    /** The current run is a guard's (conductor) run, not a driver's timetable run. */
+    private static boolean guardRun;
     private static final List<String> LINES = new ArrayList<>();
     private static boolean[] departureScored = new boolean[0];
     private static boolean wasEmergency;
@@ -92,8 +102,33 @@ public final class CabScore {
         }
     }
 
+    /** A passenger's question handled (+ right, − wrong / ignored); dropped when no run is scored. */
+    static void customer(int points, String line) {
+        if (runLabel == null) {
+            return;
+        }
+        customer += points;
+        score += points;
+        LINES.add(line + "  " + (points >= 0 ? "+" : "−") + Math.abs(points));
+    }
+
     /** Called with each new snapshot (client thread, a few times a second). */
     static void update(CabSnapshot snap, @Nullable CabFeed.Slot slot) {
+        if (guardRun || (runLabel == null && CrewView.isGuard())) {
+            // Conductor: a run from sign-on to sign-off (left behind + customer service only).
+            if (runLabel == null) {
+                start(null);
+                guardRun = true;
+                runLabel = "Conductor · " + snap.routeLabel + (snap.destination.isEmpty() ? "" : " to " + snap.destination);
+            } else if (!CrewView.isGuard()) {
+                if (LINES.isEmpty()) {
+                    clear();
+                } else {
+                    finish();
+                }
+            }
+            return;
+        }
         boolean running = slot != null && slot.state() == CabFeed.SLOT_RUNNING && CrewView.isDriver();
         if (running && runLabel == null) {
             start(slot);
@@ -158,8 +193,10 @@ public final class CabScore {
         lastRunning = running;
     }
 
-    private static void start(CabFeed.Slot slot) {
-        runLabel = slot.label();
+    private static void start(@Nullable CabFeed.Slot slot) {
+        runLabel = slot == null ? "" : slot.label();
+        guardRun = false;
+        customer = 0;
         score = 0;
         onTime = 0;
         stops = 0;
@@ -169,7 +206,7 @@ public final class CabScore {
         overruns = 0;
         leftBehind = 0;
         LINES.clear();
-        departureScored = new boolean[slot.rows().size()];
+        departureScored = new boolean[slot == null ? 0 : slot.rows().size()];
         wasEmergency = false;
         ebThisStop = false;
         mtrForcedStop = false;
@@ -218,8 +255,9 @@ public final class CabScore {
 
     private static void finish() {
         Run run = new Run(runLabel, System.currentTimeMillis(), score, onTime, stops, worstLate, emergencyBrakes,
-                perfectStops, overruns, leftBehind, List.copyOf(LINES));
+                perfectStops, overruns, leftBehind, List.copyOf(LINES), customer);
         runLabel = null;
+        guardRun = false;
         lastRunning = false;
         save(run);
         MinecraftClient client = MinecraftClient.getInstance();
@@ -262,6 +300,7 @@ public final class CabScore {
 
     static void clear() {
         runLabel = null;
+        guardRun = false;
         lastRunning = false;
     }
 }

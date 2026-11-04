@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -85,7 +86,7 @@ public class TrackEditorScreen extends Screen {
 
     private enum SelKind { TRACK, ANCHOR, TILT, GRADE, PIECE }
 
-    private enum Drag { NONE, VIEW, ANCHOR, HANDLE, TILT_VIEW, GRADE_VIEW, TILT_STRIP, GRADE_STRIP, SCRUB, SCRUB_PENDING }
+    private enum Drag { NONE, VIEW, ANCHOR, HANDLE, TILT_VIEW, GRADE_VIEW, TILT_STRIP, GRADE_STRIP, SCRUB, SCRUB_PENDING, BOX }
 
     private static final int MARGIN = 4;
     private static final int ROW1_Y = 2;
@@ -115,7 +116,7 @@ public class TrackEditorScreen extends Screen {
     private static final int HIT_CARD_FOLD = 13, HIT_SCRUB = 14, HIT_DELETE_SEL = 15, HIT_SEG = 16, HIT_RESET = 17;
     private static final int HIT_DISCLOSE = 18, HIT_STYLES = 19, HIT_FLIP = 20, HIT_MATCH = 21, HIT_PIECE_ROW = 22;
     private static final int HIT_ADD_PIECE = 23, HIT_SPLIT = 24, HIT_EASE_ADD = 25, HIT_EASE_REMOVE = 26, HIT_LOCK = 27;
-    private static final int HIT_LANES = 28, HIT_STRIP_FOLD = 29, HIT_AUTO_APPLY = 30, HIT_CLEAR_TILT = 31, HIT_FIT = 32, HIT_MTR = 33;
+    private static final int HIT_LANES = 28, HIT_STRIP_FOLD = 29, HIT_AUTO_APPLY = 30, HIT_CLEAR_TILT = 31, HIT_FIT = 32, HIT_MTR = 33, HIT_NEARBY = 34;
     private static final int HIT_MODAL_SAVE = 40, HIT_MODAL_DISCARD = 41, HIT_MODAL_BACK = 42, HIT_DISCARD = 43, HIT_KEEP = 44;
 
     private static final int SEG_VMODE = 1, SEG_SMOOTH = 2, SEG_SHAPE = 3, SEG_TYPE = 4, SEG_HAND = 5, SEG_FOLLOW = 6;
@@ -220,6 +221,27 @@ public class TrackEditorScreen extends Screen {
     private int hoverHandle = -1;
     private int hoverOther = -1;
     private String hoverText = "";
+
+    // ---- multi-point selection (Shift+drag draws a box, Shift+click adds/drops one point)
+    /** Every selected point when more than one is (same kind as {@link #selKind}, includes {@link #selIndex}); empty = one point. */
+    private final TreeSet<Integer> multi = new TreeSet<>();
+    private double boxX0, boxY0, boxX1, boxY1;
+    /** Start values of a group drag: index → {x, z} (Bézier points) or {value} (tilt / height). */
+    private final Map<Integer, double[]> groupStart = new HashMap<>();
+
+    // ---- nearby rails: every rail around the edited ones, drawn faintly as a reference
+    private static final double NEARBY_RADIUS = 48;
+    private static final double NEARBY_DY = 32;
+    private static final int NEARBY_MAX = 80;
+    private static final int COLOR_NEARBY = 0xFF4E4E5A;
+    private static final int COLOR_NEARBY_HOT = 0xFF9A9AA8;
+    private static final long DOUBLE_CLICK_MS = 400;
+    private final List<TrackEditorDraft> nearby = new ArrayList<>();
+    private boolean nearbyOn = true;
+    private boolean nearbyLoaded;
+    private int hoverNearby = -1;
+    private int lastNearbyClick = -1;
+    private long lastNearbyClickAt;
 
     // ---- popovers / modals
     private boolean autoMenu;
@@ -620,6 +642,7 @@ public class TrackEditorScreen extends Screen {
     }
 
     private void afterRestore() {
+        multi.clear();
         clampSelection();
         sceneDirty = true;
         previewDirty = true;
@@ -850,6 +873,17 @@ public class TrackEditorScreen extends Screen {
         FlatUi.button(c, textRenderer, "Fit", x, ROW1_Y, 22, 15, mx, my, ButtonStyle.GHOST);
         hit(x, ROW1_Y, 22, 15, HIT_FIT, 0, 0);
         x += 26;
+        final int nearW = textRenderer.getWidth("Nearby") + 10;
+        FlatUi.button(c, textRenderer, "Nearby", x, ROW1_Y, nearW, 15, mx, my, nearbyOn ? ButtonStyle.FLAT : ButtonStyle.GHOST);
+        if (nearbyOn) {
+            FlatUi.rect(c, x + 3, ROW1_Y + 13, nearW - 6, 1, FlatUi.ACCENT);
+        }
+        hit(x, ROW1_Y, nearW, 15, HIT_NEARBY, 0, 0);
+        if (FlatUi.inside(mx, my, x, ROW1_Y, nearW, 15)) {
+            hoverText = "Nearby rails: " + (nearbyOn ? "ON" : "OFF") + " — every rail within " + (int) NEARBY_RADIUS
+                + " blocks drawn faintly as a guide · double-click one to edit it";
+        }
+        x += nearW + 4;
 
         int rx = width - MARGIN;
         final int saveW = 40;
@@ -1029,10 +1063,10 @@ public class TrackEditorScreen extends Screen {
 
     private static String toolHint(Tool t) {
         return switch (t) {
-            case SELECT -> "Click a track or point to select it · drag points and handles · drag empty space to move the view";
-            case BEZIER -> "Click the track to add a Bézier point · drag points/handles · right-click a point to delete";
-            case TILT -> "Click the track to add a tilt point · drag it up/down to bank · right-click deletes · or press Auto tilt";
-            case HEIGHT -> "Click the track to add a height point · drag it up/down · right-click deletes";
+            case SELECT -> "Click a track or point to select it · drag points and handles · Shift+drag box-selects points · drag empty space to move the view";
+            case BEZIER -> "Click the track to add a Bézier point · drag points/handles · Shift+drag box-selects · right-click a point to delete";
+            case TILT -> "Click the track to add a tilt point · drag it up/down to bank · Shift+drag box-selects · right-click deletes · or press Auto tilt";
+            case HEIGHT -> "Click the track to add a height point · drag it up/down · Shift+drag box-selects · right-click deletes";
         };
     }
 
@@ -1061,6 +1095,9 @@ public class TrackEditorScreen extends Screen {
             c.drawText(textRenderer, "This view is not available", mainX + 6, mainY + 6, FlatUi.DANGER, false);
             return;
         }
+        if (nearbyOn && !nearbyLoaded) {
+            loadNearby();
+        }
         if (tab == ViewTab.SCHEMATIC) {
             schematic.setPane(mainX, mainY, mainW, mainH);
             if (!schematic.fitted()) {
@@ -1088,6 +1125,7 @@ public class TrackEditorScreen extends Screen {
         overlay.clear();
         hoverHandle = -1;
         hoverOther = -1;
+        hoverNearby = -1;
         hoverS = Double.NaN;
         buildOverlay(vp);
         if (mouseInMain && drag == Drag.NONE) {
@@ -1098,6 +1136,9 @@ public class TrackEditorScreen extends Screen {
                     hoverS = near[1];
                 } else {
                     hoverOther = otherTrackAt(mx, my);
+                    if (hoverOther < 0) {
+                        hoverNearby = nearbyAt(mx, my);
+                    }
                 }
             }
         }
@@ -1116,6 +1157,8 @@ public class TrackEditorScreen extends Screen {
         if (mouseInMain && hoverText.isEmpty()) {
             if (hoverOther >= 0) {
                 hoverText = "Click to edit " + trackName(hoverOther);
+            } else if (hoverNearby >= 0) {
+                hoverText = "Nearby rail (" + fmt(nearby.get(hoverNearby).path.length(), 1) + " bl) — double-click to edit it";
             } else if (hoverHandle >= 0) {
                 hoverText = handleHint(overlay.get(hoverHandle));
             }
@@ -1143,6 +1186,13 @@ public class TrackEditorScreen extends Screen {
             for (int i = 0; i < drafts.size(); i++) {
                 if (i != sel) {
                     context.add(drafts.get(i).path);
+                }
+            }
+            if (nearbyOn) {
+                for (final TrackEditorDraft draft : nearby) {
+                    if (!followerDrafts.containsKey(draft.key)) {
+                        context.add(draft.path);
+                    }
                 }
             }
             final List<TrackPath> followers = new ArrayList<>();
@@ -1180,6 +1230,22 @@ public class TrackEditorScreen extends Screen {
 
     private void drawSchematicTracks(DrawContext c) {
         final TrackEditorDraft cur = d();
+        if (nearbyOn) {
+            final double[] q = new double[3];
+            for (int i = 0; i < nearby.size(); i++) {
+                final TrackEditorDraft draft = nearby.get(i);
+                if (followerDrafts.containsKey(draft.key)) {
+                    continue;
+                }
+                final boolean hot = i == hoverNearby;
+                drawPoly(c, draft, hot ? COLOR_NEARBY_HOT : COLOR_NEARBY, hot ? 2.0 : 1.2);
+                // its nodes, so curves can be lined up with them
+                for (int end = 0; end < 2; end++) {
+                    schematic.project(draft.nodes[end * 3] + 0.5, 0, draft.nodes[end * 3 + 2] + 0.5, q);
+                    FlatUi.rect(c, (int) q[0] - 1, (int) q[1] - 1, 3, 3, hot ? COLOR_NEARBY_HOT : COLOR_NEARBY);
+                }
+            }
+        }
         for (int i = 0; i < drafts.size(); i++) {
             if (i != sel) {
                 drawPoly(c, drafts.get(i), i == hoverOther ? FlatUi.TEXT_DIM : COLOR_OTHER, i == hoverOther ? 2.2 : 1.5);
@@ -1249,6 +1315,9 @@ public class TrackEditorScreen extends Screen {
     private void projectDrafts(TrackViewport vp) {
         projected.clear();
         final List<TrackEditorDraft> list = new ArrayList<>(drafts);
+        if (nearbyOn) {
+            list.addAll(nearby);
+        }
         final double[] out = new double[3];
         for (final TrackEditorDraft draft : list) {
             final int n = draft.polyX.length;
@@ -1305,6 +1374,123 @@ public class TrackEditorScreen extends Screen {
             }
         }
         return best;
+    }
+
+    private int nearbyAt(double mx, double my) {
+        if (!nearbyOn) {
+            return -1;
+        }
+        int best = -1;
+        double bestDist = 5;
+        for (int i = 0; i < nearby.size(); i++) {
+            if (followerDrafts.containsKey(nearby.get(i).key)) {
+                continue;
+            }
+            final double dist = nearest(nearby.get(i), mx, my)[0];
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Collects every rail within {@link #NEARBY_RADIUS} blocks of the tracks at this node (any
+     * direction, any shape — not only exact parallels) as read-only drafts, nearest first.
+     */
+    private void loadNearby() {
+        nearbyLoaded = true;
+        nearby.clear();
+        try {
+            final MinecraftClientData data = MinecraftClientData.getInstance();
+            if (data == null) {
+                return;
+            }
+            double x0 = nodeX + 0.5, x1 = x0, z0 = nodeZ + 0.5, z1 = z0;
+            final Set<String> skip = new HashSet<>();
+            for (final TrackEditorDraft draft : drafts) {
+                skip.add(draft.hexId);
+                for (int i = 0; i < draft.polyX.length; i++) {
+                    x0 = Math.min(x0, draft.polyX[i]);
+                    x1 = Math.max(x1, draft.polyX[i]);
+                    z0 = Math.min(z0, draft.polyZ[i]);
+                    z1 = Math.max(z1, draft.polyZ[i]);
+                }
+            }
+            x0 -= NEARBY_RADIUS;
+            x1 += NEARBY_RADIUS;
+            z0 -= NEARBY_RADIUS;
+            z1 += NEARBY_RADIUS;
+            final Set<String> seen = new HashSet<>();
+            final List<TrackEditorDraft> found = new ArrayList<>();
+            final Map<TrackEditorDraft, Double> distance = new IdentityHashMap<>();
+            for (final Object2ObjectOpenHashMap<Position, Rail> rails : data.positionsToRail.values()) {
+                for (final Rail rail : rails.values()) {
+                    if (rail == null || !seen.add(rail.getHexId()) || skip.contains(rail.getHexId())) {
+                        continue;
+                    }
+                    final long[] n = com.stationannouncer.mtr.track.TrackRails.access(rail).stationannouncer$nodes();
+                    // cheap reject: a curve bulges at most about half its chord off the node line
+                    final double pad = Math.hypot(n[3] - n[0], n[5] - n[2]) * 0.6 + 1;
+                    if (Math.max(n[0], n[3]) + pad < x0 || Math.min(n[0], n[3]) - pad > x1
+                        || Math.max(n[2], n[5]) + pad < z0 || Math.min(n[2], n[5]) - pad > z1
+                        || Math.min(n[1], n[4]) > nodeY + NEARBY_DY || Math.max(n[1], n[4]) < nodeY - NEARBY_DY) {
+                        continue;
+                    }
+                    final TrackEditorDraft draft = TrackEditorDraft.of(rail, n[0], n[1], n[2]);
+                    if (draft == null) {
+                        continue;
+                    }
+                    boolean inside = false;
+                    double best = Double.MAX_VALUE;
+                    for (int i = 0; i < draft.polyX.length; i++) {
+                        final double px = draft.polyX[i], pz = draft.polyZ[i];
+                        if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1) {
+                            inside = true;
+                            best = Math.min(best, Math.hypot(px - nodeX - 0.5, pz - nodeZ - 0.5));
+                        }
+                    }
+                    if (inside) {
+                        found.add(draft);
+                        distance.put(draft, best);
+                    }
+                }
+            }
+            found.sort(Comparator.comparingDouble(distance::get));
+            nearby.addAll(found.subList(0, Math.min(NEARBY_MAX, found.size())));
+        } catch (RuntimeException | LinkageError e) {
+            // a reference layer only; never let it take the editor down
+        }
+    }
+
+    /** Double-click on a nearby rail: reopen the editor on it (only when nothing is unsaved). */
+    private void openNearby(int index, double mx, double my) {
+        final TrackEditorDraft target = nearby.get(index);
+        if (dirtyCount() > 0) {
+            showToast("Save or cancel your changes first, then double-click it again");
+            return;
+        }
+        // open at the end of that rail closest to where it was clicked
+        final double[] g = new double[2];
+        int end = 0;
+        if (viewport().groundAt(mx, my, nodeY, g)) {
+            final double da = Math.hypot(g[0] - target.nodes[0] - 0.5, g[1] - target.nodes[2] - 0.5);
+            final double db = Math.hypot(g[0] - target.nodes[3] - 0.5, g[1] - target.nodes[5] - 0.5);
+            end = db < da ? 1 : 0;
+        }
+        final TrackEditorScreen next = new TrackEditorScreen(target.nodes[end * 3], target.nodes[end * 3 + 1], target.nodes[end * 3 + 2],
+            target.hexId);
+        if (next.drafts.isEmpty()) {
+            showToast("That rail can't be edited here");
+            return;
+        }
+        next.nearbyOn = nearbyOn;
+        final ViewTab keep = tab;
+        MinecraftClient.getInstance().setScreen(next);
+        if (keep != ViewTab.SCHEMATIC) {
+            next.setTab(keep);
+        }
     }
 
     // ---- handles
@@ -1389,9 +1575,10 @@ public class TrackEditorScreen extends Screen {
         final int kind = (int) h[0];
         final int index = (int) h[1];
         return switch (kind) {
-            case K_ANCHOR, K_IN, K_OUT -> selKind == SelKind.ANCHOR && selIndex == index;
-            case K_TILT -> selKind == SelKind.TILT && selIndex == index;
-            case K_GRADE -> selKind == SelKind.GRADE && selIndex == index;
+            case K_ANCHOR -> selKind == SelKind.ANCHOR && (selIndex == index || multi.contains(index));
+            case K_IN, K_OUT -> selKind == SelKind.ANCHOR && selIndex == index;
+            case K_TILT -> selKind == SelKind.TILT && (selIndex == index || multi.contains(index));
+            case K_GRADE -> selKind == SelKind.GRADE && (selIndex == index || multi.contains(index));
             default -> false;
         };
     }
@@ -1400,10 +1587,10 @@ public class TrackEditorScreen extends Screen {
         final int kind = (int) h[0];
         final int index = (int) h[1];
         return switch (drag) {
-            case ANCHOR -> kind == K_ANCHOR && index == dragArg;
+            case ANCHOR -> kind == K_ANCHOR && (index == dragArg || groupStart.containsKey(index));
             case HANDLE -> (kind == (dragOut ? K_OUT : K_IN)) && index == dragArg;
-            case TILT_VIEW, TILT_STRIP -> kind == K_TILT && index == dragArg;
-            case GRADE_VIEW, GRADE_STRIP -> kind == K_GRADE && index == dragArg;
+            case TILT_VIEW, TILT_STRIP -> kind == K_TILT && (index == dragArg || groupStart.containsKey(index));
+            case GRADE_VIEW, GRADE_STRIP -> kind == K_GRADE && (index == dragArg || groupStart.containsKey(index));
             default -> false;
         };
     }
@@ -1511,6 +1698,12 @@ public class TrackEditorScreen extends Screen {
                 : "y " + fmt(p.grades.get(index).y, 2);
             label(c, text, (int) h[2] + 9, (int) h[3] - 4, kind == K_TILT ? COLOR_TILT : COLOR_HEIGHT);
         }
+        if (drag == Drag.BOX) {
+            final int bx = (int) Math.min(boxX0, boxX1), by = (int) Math.min(boxY0, boxY1);
+            final int bw = (int) Math.abs(boxX1 - boxX0), bh = (int) Math.abs(boxY1 - boxY0);
+            FlatUi.rect(c, bx, by, bw, bh, 0x283D8BFF);
+            FlatUi.outline(c, bx, by, bw, bh, FlatUi.ACCENT);
+        }
         if (!Double.isNaN(hoverS) && tool != Tool.SELECT && tool != Tool.BEZIER) {
             final String text = tool == Tool.TILT ? signed(cur.path.tilt(hoverS), 1) + "°" : "y " + fmt(cur.path.height(hoverS), 2);
             final double[] pt = point(cur.path, hoverS);
@@ -1572,6 +1765,10 @@ public class TrackEditorScreen extends Screen {
         final int w = cardW - 10;
         int y = top + 3 - cardScroll;
         final int start = y;
+        if (multi.size() > 1) {
+            y = note(c, "Drag any of them to move them together · Delete removes them · Shift+click adds or drops one. Fields below are for the one you clicked last.",
+                x, y, w);
+        }
         y = switch (selKind) {
             case ANCHOR -> cardAnchor(c, mx, my, x, y, w);
             case TILT -> cardTilt(c, mx, my, x, y, w);
@@ -1586,6 +1783,9 @@ public class TrackEditorScreen extends Screen {
 
     private String cardTitle() {
         final TrackProfile p = d().profile;
+        if (multi.size() > 1) {
+            return multi.size() + (selKind == SelKind.ANCHOR ? " Bézier points" : selKind == SelKind.TILT ? " tilt points" : " height points");
+        }
         return switch (selKind) {
             case ANCHOR -> selIndex == 0 ? "Node A (fixed)" : selIndex == p.anchors.size() - 1 ? "Node B (fixed)"
                 : "Bézier point " + selIndex + " of " + (p.anchors.size() - 2);
@@ -2646,6 +2846,10 @@ public class TrackEditorScreen extends Screen {
     }
 
     private void deleteSelected() {
+        if (multi.size() > 1 && (selKind == SelKind.ANCHOR || selKind == SelKind.TILT || selKind == SelKind.GRADE)) {
+            deleteGroup();
+            return;
+        }
         final TrackEditorDraft cur = d();
         final TrackProfile p = cur.profile;
         switch (selKind) {
@@ -2731,6 +2935,7 @@ public class TrackEditorScreen extends Screen {
     }
 
     private int insertGrade(TrackEditorDraft cur, double s) {
+        multi.clear();
         final GradePoint point = new GradePoint(s, Math.round(cur.path.height(s) * 100) / 100.0, 0);
         cur.profile.grades.add(point);
         cur.profile.grades.sort(Comparator.comparingDouble(g -> g.s));
@@ -2738,6 +2943,7 @@ public class TrackEditorScreen extends Screen {
     }
 
     private int insertTilt(TrackEditorDraft cur, double s) {
+        multi.clear();
         final TiltPoint point = new TiltPoint(s, Math.round(cur.path.tilt(s) * 10) / 10.0);
         cur.profile.tilts.add(point);
         cur.profile.tilts.sort(Comparator.comparingDouble(t -> t.s));
@@ -2794,6 +3000,9 @@ public class TrackEditorScreen extends Screen {
     }
 
     private void select(SelKind kind, int index) {
+        if (!(kind == selKind && multi.contains(index))) {
+            multi.clear();
+        }
         if (kind != selKind || index != selIndex) {
             if (focused != null) {
                 focus(null);
@@ -2810,6 +3019,7 @@ public class TrackEditorScreen extends Screen {
             return;
         }
         endGesture();
+        multi.clear();
         sel = Math.max(0, Math.min(drafts.size() - 1, index));
         select(SelKind.TRACK, -1);
         sceneDirty = true;
@@ -2917,6 +3127,14 @@ public class TrackEditorScreen extends Screen {
                 }
             }
             case HIT_TOOL -> setTool(Tool.values()[arg]);
+            case HIT_NEARBY -> {
+                nearbyOn = !nearbyOn;
+                if (nearbyOn && !nearbyLoaded) {
+                    loadNearby();
+                }
+                sceneDirty = true;
+                showToast(nearbyOn ? "Nearby rails shown (" + nearby.size() + ")" : "Nearby rails hidden");
+            }
             case HIT_AUTO -> autoTilt();
             case HIT_AUTO_MENU -> autoMenu = !autoMenu;
             case HIT_AUTO_APPLY -> {
@@ -3128,6 +3346,7 @@ public class TrackEditorScreen extends Screen {
                 final int kind = (int) h[0];
                 final int index = (int) h[1];
                 if (kind == K_ANCHOR || kind == K_TILT || kind == K_GRADE) {
+                    multi.clear();
                     select(kind == K_ANCHOR ? SelKind.ANCHOR : kind == K_TILT ? SelKind.TILT : SelKind.GRADE, index);
                     deleteSelected();
                     return;
@@ -3138,6 +3357,20 @@ public class TrackEditorScreen extends Screen {
         }
         if (button != 0) {
             forwardToView(mx, my, button);
+            return;
+        }
+        if (handle >= 0 && hasShiftDown()) {
+            final double[] h = overlay.get(handle);
+            final int kind = (int) h[0];
+            if (kind == K_ANCHOR || kind == K_TILT || kind == K_GRADE) {
+                togglePoint(kind == K_ANCHOR ? SelKind.ANCHOR : kind == K_TILT ? SelKind.TILT : SelKind.GRADE, (int) h[1]);
+                return;
+            }
+        }
+        if (handle < 0 && hasShiftDown()) {
+            drag = Drag.BOX;
+            boxX0 = boxX1 = mx;
+            boxY0 = boxY1 = my;
             return;
         }
         if (handle >= 0) {
@@ -3220,6 +3453,17 @@ public class TrackEditorScreen extends Screen {
             selectRail(other);
             return;
         }
+        final int near2 = nearbyAt(mx, my);
+        if (near2 >= 0) {
+            final long now = System.currentTimeMillis();
+            if (near2 == lastNearbyClick && now - lastNearbyClickAt < DOUBLE_CLICK_MS) {
+                lastNearbyClick = -1;
+                openNearby(near2, mx, my);
+                return;
+            }
+            lastNearbyClick = near2;
+            lastNearbyClickAt = now;
+        }
         // empty space: drop the point selection, the view moves
         if (selKind != SelKind.TRACK && selKind != SelKind.PIECE) {
             select(SelKind.TRACK, -1);
@@ -3256,6 +3500,7 @@ public class TrackEditorScreen extends Screen {
                 changed();
                 return;
             }
+            multi.clear();
             cur.setProfile(TrackEdit.insertAnchor(cur.profile, cur.path, at), "");
             final int index = TrackEdit.lastInsertedAnchor();
             changed();
@@ -3266,6 +3511,193 @@ public class TrackEditorScreen extends Screen {
         } catch (RuntimeException e) {
             showToast("Could not add a point: " + e.getMessage());
         }
+    }
+
+    // ---- multi-point selection
+
+    private boolean movableAnchor(int index) {
+        return index > 0 && index < d().profile.anchors.size() - 1;
+    }
+
+    /** Shift+click on a point: adds it to the selection, or drops it if it was in. */
+    private void togglePoint(SelKind kind, int index) {
+        if (kind == SelKind.ANCHOR && !movableAnchor(index)) {
+            select(kind, index);
+            return;
+        }
+        final TreeSet<Integer> next = new TreeSet<>();
+        if (selKind == kind) {
+            next.addAll(multi);
+            if (selIndex != -1 && (kind != SelKind.ANCHOR || movableAnchor(selIndex))) {
+                next.add(selIndex);
+            }
+        }
+        if (!next.remove(index)) {
+            next.add(index);
+        }
+        setGroup(kind, next, index);
+    }
+
+    private void setGroup(SelKind kind, java.util.Collection<Integer> members, int primary) {
+        multi.clear();
+        if (members.isEmpty()) {
+            select(SelKind.TRACK, -1);
+            return;
+        }
+        select(kind, members.contains(primary) ? primary : members.iterator().next());
+        if (members.size() > 1) {
+            multi.addAll(members);
+        }
+    }
+
+    /** End of a Shift+drag: selects every point of the current tool inside the box (Ctrl adds to the selection). */
+    private void finishBox() {
+        final double x0 = Math.min(boxX0, boxX1), x1 = Math.max(boxX0, boxX1);
+        final double y0 = Math.min(boxY0, boxY1), y1 = Math.max(boxY0, boxY1);
+        if (x1 - x0 < 3 && y1 - y0 < 3) {
+            return; // a Shift+click on empty space
+        }
+        final boolean add = hasControlDown();
+        SelKind kind = null;
+        final TreeSet<Integer> picked = new TreeSet<>();
+        for (final double[] h : overlay) {
+            final int k = (int) h[0];
+            final int index = (int) h[1];
+            if (h[2] < x0 || h[2] > x1 || h[3] < y0 || h[3] > y1) {
+                continue;
+            }
+            if (k == K_ANCHOR && movableAnchor(index)) {
+                kind = SelKind.ANCHOR;
+            } else if (k == K_TILT) {
+                kind = SelKind.TILT;
+            } else if (k == K_GRADE) {
+                kind = SelKind.GRADE;
+            } else {
+                continue;
+            }
+            picked.add(index);
+        }
+        if (kind == null) {
+            if (!add) {
+                select(SelKind.TRACK, -1);
+            }
+            return;
+        }
+        if (add && selKind == kind) {
+            picked.addAll(multi);
+            if (selIndex != -1 && (kind != SelKind.ANCHOR || movableAnchor(selIndex))) {
+                picked.add(selIndex);
+            }
+        }
+        setGroup(kind, picked, picked.first());
+        if (picked.size() > 1) {
+            showToast(picked.size() + " points selected — drag one to move them all · Delete removes them");
+        }
+    }
+
+    /** Selects every point of the current tool (Ctrl+A). */
+    private void selectAllPoints() {
+        final TrackProfile p = d().profile;
+        final TreeSet<Integer> all = new TreeSet<>();
+        final SelKind kind;
+        switch (tool) {
+            case TILT -> {
+                kind = SelKind.TILT;
+                all.add(TILT_A);
+                all.add(TILT_B);
+                for (int i = 0; i < p.tilts.size(); i++) {
+                    all.add(i);
+                }
+            }
+            case HEIGHT -> {
+                kind = SelKind.GRADE;
+                if (p.vertical == TrackProfile.VerticalMode.CUSTOM) {
+                    for (int i = 0; i < p.grades.size(); i++) {
+                        all.add(i);
+                    }
+                }
+            }
+            default -> {
+                kind = SelKind.ANCHOR;
+                if (d().isSpline()) {
+                    for (int i = 1; i < p.anchors.size() - 1; i++) {
+                        all.add(i);
+                    }
+                }
+            }
+        }
+        if (all.isEmpty()) {
+            showToast("No points to select on this track");
+            return;
+        }
+        setGroup(kind, all, all.first());
+    }
+
+    /** Remembers where every point of the group started, when a drag begins on one of them. */
+    private void captureGroup(int index) {
+        groupStart.clear();
+        if (multi.size() < 2 || !multi.contains(index)) {
+            return;
+        }
+        final TrackProfile p = d().profile;
+        for (final int i : multi) {
+            switch (selKind) {
+                case ANCHOR -> {
+                    if (i > 0 && i < p.anchors.size() - 1) {
+                        groupStart.put(i, new double[]{p.anchors.get(i).x, p.anchors.get(i).z});
+                    }
+                }
+                case TILT -> groupStart.put(i, new double[]{tiltOf(p, i)});
+                case GRADE -> {
+                    if (i >= 0 && i < p.grades.size()) {
+                        groupStart.put(i, new double[]{p.grades.get(i).y});
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+    }
+
+    private void deleteGroup() {
+        final TrackEditorDraft cur = d();
+        final List<Integer> order = new ArrayList<>(multi.descendingSet());
+        edit();
+        int removed = 0;
+        switch (selKind) {
+            case ANCHOR -> {
+                for (final int i : order) {
+                    if (i > 0 && i < cur.profile.anchors.size() - 1) {
+                        cur.setProfile(TrackEdit.removeAnchor(cur.profile, cur.path, i), "");
+                        removed++;
+                    }
+                }
+            }
+            case TILT -> {
+                for (final int i : order) {
+                    if (i >= 0 && i < cur.profile.tilts.size()) {
+                        cur.profile.tilts.remove(i);
+                        removed++;
+                    }
+                }
+                cur.rebuild();
+            }
+            case GRADE -> {
+                for (final int i : order) {
+                    if (i >= 0 && i < cur.profile.grades.size()) {
+                        cur.profile.grades.remove(i);
+                        removed++;
+                    }
+                }
+                cur.rebuild();
+            }
+            default -> {
+            }
+        }
+        multi.clear();
+        select(SelKind.TRACK, -1);
+        changed();
+        showToast(removed == 1 ? "Deleted 1 point" : "Deleted " + removed + " points");
     }
 
     private void startAnchorDrag(TrackViewport vp, int index, double mx, double my) {
@@ -3282,6 +3714,7 @@ public class TrackEditorScreen extends Screen {
         beginGesture();
         drag = Drag.ANCHOR;
         dragArg = index;
+        captureGroup(index);
     }
 
     private void startHandleDrag(TrackViewport vp, int index, boolean out, double mx, double my) {
@@ -3301,6 +3734,7 @@ public class TrackEditorScreen extends Screen {
         beginGesture();
         drag = Drag.HANDLE;
         dragArg = index;
+        groupStart.clear();
         dragOut = out;
     }
 
@@ -3308,6 +3742,7 @@ public class TrackEditorScreen extends Screen {
         beginGesture();
         drag = kind;
         dragArg = index;
+        captureGroup(index);
         dragStartY = my;
         dragStartValue = value;
         laneFreeze = new double[]{hMin, hMax, tRange};
@@ -3324,6 +3759,22 @@ public class TrackEditorScreen extends Screen {
                 }
                 final double x = g[0] + grabDX;
                 final double z = g[1] + grabDZ;
+                if (drag == Drag.ANCHOR && groupStart.containsKey(dragArg)) {
+                    // the whole group moves by the same offset
+                    final double[] start = groupStart.get(dragArg);
+                    final double ox = x - start[0], oz = z - start[1];
+                    final TrackProfile next = p.copy();
+                    for (final Map.Entry<Integer, double[]> e : groupStart.entrySet()) {
+                        final int i = e.getKey();
+                        if (i > 0 && i < next.anchors.size() - 1) {
+                            next.anchors.get(i).x = e.getValue()[0] + ox;
+                            next.anchors.get(i).z = e.getValue()[1] + oz;
+                        }
+                    }
+                    cur.setProfile(next, "");
+                    changed();
+                    return;
+                }
                 try {
                     cur.setProfile(drag == Drag.ANCHOR ? TrackEdit.moveAnchor(p, dragArg, x, z) : TrackEdit.setHandle(p, dragArg, dragOut, x, z), "");
                     changed();
@@ -3333,13 +3784,30 @@ public class TrackEditorScreen extends Screen {
             }
             case TILT_VIEW -> {
                 final double degrees = TrackProfile.clampTilt(Math.round((dragStartValue + (dragStartY - my) * 0.2) * 10) / 10.0);
-                setTilt(p, dragArg, degrees);
+                if (groupStart.containsKey(dragArg)) {
+                    final double delta = degrees - dragStartValue;
+                    for (final Map.Entry<Integer, double[]> e : groupStart.entrySet()) {
+                        setTilt(p, e.getKey(), TrackProfile.clampTilt(Math.round((e.getValue()[0] + delta) * 10) / 10.0));
+                    }
+                } else {
+                    setTilt(p, dragArg, degrees);
+                }
                 cur.rebuild();
                 changed();
             }
             case GRADE_VIEW -> {
                 if (dragArg >= 0 && dragArg < p.grades.size()) {
-                    p.grades.get(dragArg).y = Math.round((dragStartValue + (dragStartY - my) * 0.05) * 20) / 20.0;
+                    final double y = Math.round((dragStartValue + (dragStartY - my) * 0.05) * 20) / 20.0;
+                    if (groupStart.containsKey(dragArg)) {
+                        final double delta = y - dragStartValue;
+                        for (final Map.Entry<Integer, double[]> e : groupStart.entrySet()) {
+                            if (e.getKey() >= 0 && e.getKey() < p.grades.size()) {
+                                p.grades.get(e.getKey()).y = Math.round((e.getValue()[0] + delta) * 20) / 20.0;
+                            }
+                        }
+                    } else {
+                        p.grades.get(dragArg).y = y;
+                    }
                     cur.rebuild();
                     changed();
                 }
@@ -3352,6 +3820,7 @@ public class TrackEditorScreen extends Screen {
     // ---- strip input
 
     private void stripClick(double mx, double my, int button) {
+        multi.clear();
         final TrackEditorDraft cur = d();
         final double length = Math.max(0.01, cur.path.length());
         final boolean inHeight = lanes != 1 && FlatUi.inside(mx, my, laneX - 4, heightTop - 4, laneW + 8, heightH + 8);
@@ -3470,6 +3939,10 @@ public class TrackEditorScreen extends Screen {
                 }
             }
             case ANCHOR, HANDLE, TILT_VIEW, GRADE_VIEW -> viewDrag(mx, my);
+            case BOX -> {
+                boxX1 = mx;
+                boxY1 = my;
+            }
             case TILT_STRIP, GRADE_STRIP -> stripDrag(mx, my);
             case SCRUB -> scrubTo(mx);
             case SCRUB_PENDING -> {
@@ -3492,6 +3965,13 @@ public class TrackEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        if (drag == Drag.BOX) {
+            boxX1 = mx;
+            boxY1 = my;
+            drag = Drag.NONE;
+            finishBox();
+            return true;
+        }
         if (drag == Drag.SCRUB_PENDING) {
             // a plain click on a number: type into it
             drag = Drag.NONE;
@@ -3516,6 +3996,7 @@ public class TrackEditorScreen extends Screen {
         }
         drag = Drag.NONE;
         laneFreeze = null;
+        groupStart.clear();
         if (focused != null) {
             focused.mouseReleased();
         }
@@ -3558,7 +4039,14 @@ public class TrackEditorScreen extends Screen {
                 focus(null);
                 return true;
             }
-            requestCancel();
+            // the player's Esc setting (Settings → Esc in editors) skips our own prompt
+            if (dirtyCount() > 0 && "save".equals(com.stationannouncer.client.ClientConfig.get().escapeAction)) {
+                save();
+            } else if (dirtyCount() > 0 && "discard".equals(com.stationannouncer.client.ClientConfig.get().escapeAction)) {
+                close();
+            } else {
+                requestCancel();
+            }
             return true;
         }
         if (discardModal || stylesModal) {
@@ -3582,6 +4070,10 @@ public class TrackEditorScreen extends Screen {
         }
         if (ctrl && keyCode == 89) { // Ctrl+Y
             redo();
+            return true;
+        }
+        if (ctrl && keyCode == 65 && focused == null) { // Ctrl+A = every point of the current tool
+            selectAllPoints();
             return true;
         }
         if (focused == null && !ctrl) {

@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * <b>What:</b> the train-crew hooks (driver / guard interlocks, guard-owned doors,
@@ -37,7 +38,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *       and the neutral-power clamp, before MTR's own "power &gt; 0 → startUp" check.</li>
  *   <li>private {@code simulateMoving(JLObjectArrayList;I)V} HEAD — vigilance.</li>
  *   <li>private {@code simulateInDepot()V} HEAD — keeps "aboard" current while the train
- *       waits in its siding (a manual train sits there until its driver takes power).</li>
+ *       waits in its siding (a manual train sits there until its driver takes power); TAIL — a
+ *       run in CONDUCTOR MODE leaves the siding by itself at its yard time.</li>
+ *   <li>private {@code isCurrentlyManual()Z} HEAD — false for a conductor-mode run with no driver
+ *       aboard: MTR counts the guard's key as a driver's, which would keep the train manual (and
+ *       standing) for ever; its automatic driving takes over instead.</li>
  * </ul>
  *
  * <p><b>Thread:</b> the vehicle's SIMULATOR thread. <b>Toggle:</b> {@code crew.enabled};
@@ -57,7 +62,7 @@ public abstract class VehicleCrewMixin extends VehicleSchema {
             at = @At("HEAD"))
     private void stationAnnouncer$crewFilterInputs(ObjectArrayList<VehicleRidingEntity> vehicleRidingEntities,
                                                    CallbackInfo ci) {
-        CrewEngine.filterInputs(getId(), vehicleExtraData, data, vehicleRidingEntities);
+        CrewEngine.filterInputs(getId(), vehicleExtraData, data, vehicleRidingEntities, reversed);
     }
 
     @Inject(method = "updateRidingEntities(Lorg/mtr/libraries/it/unimi/dsi/fastutil/objects/ObjectArrayList;)V",
@@ -73,12 +78,24 @@ public abstract class VehicleCrewMixin extends VehicleSchema {
             long millisElapsed,
             ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions,
             int currentIndex, CallbackInfo ci) {
-        CrewEngine.tickStopped(getId(), vehicleExtraData, railProgress, speed, data);
+        CrewEngine.tickStopped(getId(), vehicleExtraData, railProgress, speed, data, reversed);
     }
 
     @Inject(method = "simulateInDepot()V", at = @At("HEAD"))
     private void stationAnnouncer$crewTickInDepot(CallbackInfo ci) {
         CrewEngine.tickInDepot(getId(), vehicleExtraData, railProgress, data);
+    }
+
+    @Inject(method = "simulateInDepot()V", at = @At("TAIL"))
+    private void stationAnnouncer$conductorYardStart(CallbackInfo ci) {
+        SlotEngine.conductorYardStart((Vehicle) (Object) this, vehicleExtraData.getSidingId(), data);
+    }
+
+    @Inject(method = "isCurrentlyManual()Z", at = @At("HEAD"), cancellable = true)
+    private void stationAnnouncer$conductorComputerDrives(CallbackInfoReturnable<Boolean> cir) {
+        if (SlotEngine.computerDrives(getId())) {
+            cir.setReturnValue(false);
+        }
     }
 
     /**
@@ -101,6 +118,6 @@ public abstract class VehicleCrewMixin extends VehicleSchema {
             long millisElapsed,
             ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions,
             int currentIndex, CallbackInfo ci) {
-        CrewEngine.tickMoving(getId(), vehicleExtraData, railProgress, speed, data);
+        CrewEngine.tickMoving(getId(), vehicleExtraData, railProgress, speed, data, reversed);
     }
 }

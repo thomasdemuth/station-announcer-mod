@@ -32,19 +32,29 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * High Entrance/Exit Turnstile (v2, 2026-09-06): the stainless full-height
- * "iron maiden", built to the real 5'6" x 3'8" x 7' footprint as a 2 wide x
- * 1 deep x 2 tall multiblock. The LANE cell (placed block) holds the curved
- * perforated cage the rider slides along and the rotor spindle on its comb
- * side boundary; the COMB cell on the rider's right holds the frame post,
- * fixed comb bars the rotor wings interleave with, and the indicator pylon.
- * The upper lane cell carries the top beam and the round drum canopy with
- * the ENTRY band. The three-wing curved-bar rotor is drawn by
- * {@code TurnstileRenderer} from the lane_lower cell's block entity.
+ * High Entrance/Exit Turnstile (v2, 2026-09-06; refit 2026-10-29): the
+ * stainless full-height "iron maiden" as a 2 wide x 1 deep x 2 tall
+ * multiblock, and NOTHING of it leaves that 2 x 2 box (rotor sweep included).
+ * The LANE cell (placed block) holds the curved perforated cage the rider
+ * slides along and the rotor spindle (hub at x 12, z 8 in the north frame);
+ * the COMB cell on the rider's right holds the frame post, the fixed comb
+ * bars the rotor wings interleave with, and the indicator pylon. The canopy
+ * (y 29..32 of the group, a rider walks under it) spans both upper cells.
+ * The three-wing curved-bar rotor is drawn by {@code TurnstileRenderer} from
+ * the lane_lower cell's block entity. Models: tools/gen_turnstile_assets.py.
+ *
+ * <p>Two variants, same placement (look the way riders ENTER):
+ * <ul>
+ *   <li>two-way ({@code turnstile_heet}): MTR decides entry vs exit from the
+ *       travel record, the rotor turns whichever way the rider goes;</li>
+ *   <li>exit only ({@code turnstile_heet_exit}): like MTR's ticket barriers it
+ *       passes riders ONE way only — out (against FACING), charged as an exit.
+ *       From the unpaid side it stays locked and shows STOP, no fare taken.</li>
+ * </ul>
  *
  * <p>Locked, both lane cells carry a barrier wall across the passage; on
  * MTR's approval {@link #OPEN} drops it and the rotor turns 120 degrees in
- * the rider's direction (the rotor is bidirectional — exits turn it back).
+ * the rider's direction.
  */
 public class TurnstileHeetBlock extends Block implements BlockEntityProvider, FareLane.Host {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -69,6 +79,7 @@ public class TurnstileHeetBlock extends Block implements BlockEntityProvider, Fa
         }
     }
 
+    private final boolean allowEntry;
     // [open][facing.getHorizontal()]
     private final VoxelShape[][] laneCollision = new VoxelShape[2][];
     private final VoxelShape[] laneLowerOutline;
@@ -77,28 +88,33 @@ public class TurnstileHeetBlock extends Block implements BlockEntityProvider, Fa
     private final VoxelShape[] combUpper;
 
     public TurnstileHeetBlock(Settings settings) {
+        this(settings, true);
+    }
+
+    /** {@code allowEntry = false}: the exit-only variant (riders pass out, never in). */
+    public TurnstileHeetBlock(Settings settings, boolean allowEntry) {
         super(settings);
+        this.allowEntry = allowEntry;
         setDefaultState(getDefaultState().with(FACING, Direction.NORTH).with(PART, Part.LANE_LOWER)
                 .with(OPEN, false).with(INDICATOR, TurnstileBlock.Indicator.OFF));
+        // Shapes in each cell's OWN coordinates (north frame). Group layout:
+        // cage x 2.8..7.1, spindle at (12, 8), comb cell = group x 16..32,
+        // canopy group y 29..32 (= upper cells' y 13..16).
         VoxelShape wall = createCuboidShape(0, 0, 7, 16, 16, 9);
         laneCollision[0] = rotations(wall);
         laneCollision[1] = rotations(VoxelShapes.empty());
-        // outline: cage arc footprint + spindle
-        laneLowerOutline = rotations(VoxelShapes.union(
-                createCuboidShape(2, 0, 0, 8, 16, 16),
-                createCuboidShape(14, 0, 6, 16, 16, 10)).simplify());
+        VoxelShape cage = createCuboidShape(2.6, 0, 0.2, 7.4, 16, 15.8);
+        VoxelShape spindle = createCuboidShape(10.4, 0, 6.4, 13.6, 16, 9.6);
+        laneLowerOutline = rotations(VoxelShapes.union(cage, spindle).simplify());
         laneUpperOutline = rotations(VoxelShapes.union(
-                createCuboidShape(2, 0, 0, 8, 11, 16),
-                createCuboidShape(14, 0, 6, 16, 16, 10),
-                createCuboidShape(0, 16, 6.5, 16, 18, 9.5),
-                createCuboidShape(1, 18, 0, 16, 24, 16)).simplify());
-        // comb cell (its own coords: post at x 13..15)
-        VoxelShape combWall = createCuboidShape(0, 0, 6, 16, 16, 10);
-        VoxelShape pylonLower = createCuboidShape(12, 8, 2, 16, 16, 5);
-        VoxelShape pylonUpper = createCuboidShape(12, 0, 2, 16, 14.6, 5);
-        combLower = rotations(VoxelShapes.union(combWall, pylonLower).simplify());
-        combUpper = rotations(VoxelShapes.union(combWall, pylonUpper,
-                createCuboidShape(0, 16, 6.5, 16, 18, 9.5)).simplify());
+                createCuboidShape(2.6, 0, 0.2, 7.4, 13, 15.8),
+                createCuboidShape(10.4, 0, 6.4, 13.6, 13, 9.6),
+                createCuboidShape(2.7, 13, 0.15, 16, 16, 15.85)).simplify());
+        // comb cell: bars x 0..13, post x 13..15, pylon housing x 12..16 z 6..10 (all inside the wall)
+        combLower = rotations(createCuboidShape(0, 0, 6, 16, 16, 10));
+        combUpper = rotations(VoxelShapes.union(
+                createCuboidShape(0, 0, 6, 16, 13, 10),
+                createCuboidShape(0, 13, 0.15, 16, 16, 15.85)).simplify());
     }
 
     @Override
@@ -246,7 +262,13 @@ public class TurnstileHeetBlock extends Block implements BlockEntityProvider, Fa
 
     @Override
     public boolean allowEntry() {
-        return true;
+        return allowEntry;
+    }
+
+    /** Exit only: riders may only go out (against FACING, dir -1). */
+    @Override
+    public boolean allowsTravel(int dir) {
+        return allowEntry || dir < 0;
     }
 
     @Override

@@ -52,8 +52,8 @@ public class CurvedGapFillerBlock extends Block implements BlockEntityProvider, 
     public CurvedGapFillerBlock(Settings settings, GapFillerBlock.Style style) {
         super(settings);
         this.style = style;
-        setDefaultState(getDefaultState().with(GapFillerBlock.TRACK_SIDE, Direction.NORTH)
-                .with(CurvedPlatformEdgeBlock.CUT_A, 8).with(CurvedPlatformEdgeBlock.CUT_B, 8)
+        setDefaultState(CurvedCut.withIndex(getDefaultState().with(GapFillerBlock.TRACK_SIDE, Direction.NORTH),
+                        CurvedCut.FLAT)
                 .with(GapFillerBlock.PHASE, GapFillerPhase.RETRACTED));
         for (Direction side : Direction.Type.HORIZONTAL) {
             for (int a = 0; a <= 20; a++) {
@@ -67,8 +67,7 @@ public class CurvedGapFillerBlock extends Block implements BlockEntityProvider, 
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(GapFillerBlock.TRACK_SIDE, CurvedPlatformEdgeBlock.CUT_A, CurvedPlatformEdgeBlock.CUT_B,
-                GapFillerBlock.PHASE);
+        builder.add(GapFillerBlock.TRACK_SIDE, CurvedCut.CUT_HI, CurvedCut.CUT_LO, GapFillerBlock.PHASE);
     }
 
     @Override
@@ -91,11 +90,11 @@ public class CurvedGapFillerBlock extends Block implements BlockEntityProvider, 
     }
 
     static float cutA(BlockState state) {
-        return CurvedPlatformEdgeBlock.depthPx(state.get(CurvedPlatformEdgeBlock.CUT_A));
+        return CurvedPlatformEdgeBlock.depthPx(CurvedCut.a(state));
     }
 
     static float cutB(BlockState state) {
-        return CurvedPlatformEdgeBlock.depthPx(state.get(CurvedPlatformEdgeBlock.CUT_B));
+        return CurvedPlatformEdgeBlock.depthPx(CurvedCut.b(state));
     }
 
     /** By hand it places straight, like a curved edge; the Curved Platform Creator cuts it. */
@@ -109,8 +108,8 @@ public class CurvedGapFillerBlock extends Block implements BlockEntityProvider, 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         Direction side = state.get(GapFillerBlock.TRACK_SIDE);
-        int a = state.get(CurvedPlatformEdgeBlock.CUT_A);
-        int b = state.get(CurvedPlatformEdgeBlock.CUT_B);
+        int a = CurvedCut.a(state);
+        int b = CurvedCut.b(state);
         VoxelShape body = bodies[side.getHorizontal()][a][b];
         if (!state.get(GapFillerBlock.PHASE).plateSolid() || world == null
                 || !(world.getBlockEntity(pos) instanceof GapFillerBlockEntity filler)) {

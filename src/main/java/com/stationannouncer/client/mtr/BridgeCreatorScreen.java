@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtr;
 
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.client.mtraddon.FlatUi.ButtonStyle;
 import com.stationannouncer.client.mtraddon.FlatUi.TextBox;
@@ -44,7 +45,7 @@ import java.util.Map;
  * server. Manual track mode builds from here too.
  */
 @Environment(EnvType.CLIENT)
-public class BridgeCreatorScreen extends Screen {
+public class BridgeCreatorScreen extends Screen implements EscGuard.Guarded {
     private enum Part {
         TRACKS("Tracks"), DECK("Deck"), GIRDERS("Girders"), RAILING("Railing"), PIERS("Piers"), ARCH("Arches");
 
@@ -111,6 +112,8 @@ public class BridgeCreatorScreen extends Screen {
     private final Hand hand;
     private final ItemStack stack;
     private final BridgeSpec spec;
+    /** What Save would send, as loaded (for the Esc unsaved-changes prompt). */
+    private final net.minecraft.nbt.NbtCompound savedSpec;
     private Part selected = Part.DECK;
 
     private final List<int[]> hits = new ArrayList<>();
@@ -143,10 +146,27 @@ public class BridgeCreatorScreen extends Screen {
     private int leftX, leftW, midX, midW, rightX, rightW, paneY, paneH;
 
     public BridgeCreatorScreen(Hand hand, ItemStack stack) {
-        super(Text.literal("Bridge Creator"));
+        super(Text.literal("Bridge Designer"));
         this.hand = hand;
         this.stack = stack;
         this.spec = BridgeSpec.read(stack);
+        this.savedSpec = spec.copy().clamp().toNbt();
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return !spec.copy().clamp().toNbt().equals(savedSpec);
+    }
+
+    @Override
+    public void saveAndClose() {
+        send();
+        close();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     // --------------------------------------------------------------- layout
@@ -198,8 +218,8 @@ public class BridgeCreatorScreen extends Screen {
     }
 
     private void drawTopBar(DrawContext c, int mx, int my) {
-        c.drawText(textRenderer, "Bridge Creator", MARGIN, 8, FlatUi.TEXT, false);
-        int titleW = textRenderer.getWidth("Bridge Creator");
+        c.drawText(textRenderer, "Bridge Designer", MARGIN, 8, FlatUi.TEXT, false);
+        int titleW = textRenderer.getWidth("Bridge Designer");
         int bw = 82;
         int x = width - MARGIN - bw;
         int subtitleRoom = x - 66 - 8 - (MARGIN + titleW + 8);
@@ -1110,7 +1130,7 @@ public class BridgeCreatorScreen extends Screen {
                 focus(null);
                 return true;
             }
-            close();
+            EscGuard.requestClose(this);
             return true;
         }
         if (keyCode == 257 || keyCode == 335) { // enter

@@ -77,10 +77,12 @@ public final class MtrStationDecor {
     public static final TurnstileBlock TURNSTILE = new TurnstileBlock(fareGateSettings());
     public static final TurnstileBlock TURNSTILE_EXIT = new TurnstileBlock(fareGateSettings(), false);
     public static final TurnstileHeetBlock TURNSTILE_HEET = new TurnstileHeetBlock(fareGateSettings());
+    public static final TurnstileHeetBlock TURNSTILE_HEET_EXIT = new TurnstileHeetBlock(fareGateSettings(), false);
     public static final TurnstileCapBlock TURNSTILE_CAP = new TurnstileCapBlock(settings());
     /** Lane data cell (turnstile lower half / HEET lane_lower): animation + lock bookkeeping. */
     public static final BlockEntityType<TurnstileBlockEntity> TURNSTILE_BLOCK_ENTITY =
-            BlockEntityType.Builder.create(TurnstileBlockEntity::new, TURNSTILE, TURNSTILE_EXIT, TURNSTILE_HEET).build(null);
+            BlockEntityType.Builder.create(TurnstileBlockEntity::new, TURNSTILE, TURNSTILE_EXIT,
+                    TURNSTILE_HEET, TURNSTILE_HEET_EXIT).build(null);
 
     /** Holding lights (timed off MTR arrivals) and their hanging hardware. */
     public static final HoldingLightBlock HOLDING_LIGHT_YELLOW = new HoldingLightBlock(
@@ -229,6 +231,12 @@ public final class MtrStationDecor {
             AbstractBlock.Settings.create().strength(1.0f).sounds(net.minecraft.sound.BlockSoundGroup.METAL).nonOpaque(), true);
     public static final MtaSignBlock MTA_SIGN_HALF = new MtaSignBlock(
             AbstractBlock.Settings.create().strength(1.0f).sounds(net.minecraft.sound.BlockSoundGroup.METAL).nonOpaque(), false);
+    /** One pole for both mounts: drop rod above a hanging sign, post under a standing one. */
+    public static final MtaSignPoleBlock MTA_SIGN_POLE = new MtaSignPoleBlock(
+            AbstractBlock.Settings.create().strength(1.0f).sounds(net.minecraft.sound.BlockSoundGroup.METAL).nonOpaque());
+    /** L-bracket: horizontal arm out of a wall that a hanging sign (or pole) hangs from. */
+    public static final MtaSignArmBlock MTA_SIGN_ARM = new MtaSignArmBlock(
+            AbstractBlock.Settings.create().strength(1.0f).sounds(net.minecraft.sound.BlockSoundGroup.METAL).nonOpaque());
 
     public static final BlockEntityType<StationDecorBlockEntity> DECOR_BLOCK_ENTITY =
             BlockEntityType.Builder.create(StationDecorBlockEntity::new,
@@ -236,7 +244,7 @@ public final class MtrStationDecor {
                     ENTRANCE_RAILING_SIGN, HOLDING_LIGHT_YELLOW, HOLDING_LIGHT_GREEN,
                     EMPLOYEE_DOOR_MESH, EMPLOYEE_DOOR_BLACK, EMPLOYEE_DOOR_WHITE,
                     EL_COLUMN_NAMED, EL_COLUMN_NAMED_STATION, EL_NAME_BOARD, EL_POST_NAMED, EL_RAILING_SIGN, EL_WALL_SIGN, EL_SIGN, EL_ENTRANCE_SIGN,
-                    MTA_SIGN, MTA_SIGN_HALF).build(null);
+                    MTA_SIGN, MTA_SIGN_HALF, EsiKit.POST_NAMED, EsiKit.WINDSCREEN_SIGN).build(null);
 
     /** Service change poster frame (wall, two-block, lower half = data). */
     public static final ServicePosterBlock SERVICE_POSTER = new ServicePosterBlock(
@@ -408,6 +416,8 @@ public final class MtrStationDecor {
         registerBlock("el_entrance_sign", EL_ENTRANCE_SIGN, ModContent.DECORATION_ENTRIES);
         registerBlock("mta_sign", MTA_SIGN, ModContent.DECORATION_ENTRIES);
         registerBlock("mta_sign_half", MTA_SIGN_HALF, ModContent.DECORATION_ENTRIES);
+        registerBlock("mta_sign_pole", MTA_SIGN_POLE, ModContent.DECORATION_ENTRIES);
+        registerBlock("mta_sign_arm", MTA_SIGN_ARM, ModContent.DECORATION_ENTRIES);
         registerBlock("el_platform_lamp", EL_LAMP_POLE, ModContent.DECORATION_ENTRIES);
         registerBlock("station_name_mosaic", STATION_NAME_MOSAIC, ModContent.DECORATION_ENTRIES);
         registerBlock("column_iron", COLUMN_IRON, ModContent.DECORATION_ENTRIES);
@@ -469,6 +479,7 @@ public final class MtrStationDecor {
         registerBlock("turnstile", TURNSTILE, ModContent.DECORATION_ENTRIES);
         registerBlock("turnstile_exit", TURNSTILE_EXIT, ModContent.DECORATION_ENTRIES);
         registerBlock("turnstile_heet", TURNSTILE_HEET, ModContent.DECORATION_ENTRIES);
+        registerBlock("turnstile_heet_exit", TURNSTILE_HEET_EXIT, ModContent.DECORATION_ENTRIES);
         registerBlock("turnstile_cap", TURNSTILE_CAP, ModContent.DECORATION_ENTRIES);
         registerBlock("stop_marker", STOP_MARKER, ModContent.DECORATION_ENTRIES);
         registerBlock("stop_marker_pole", STOP_MARKER_POLE, ModContent.DECORATION_ENTRIES);
@@ -506,7 +517,8 @@ public final class MtrStationDecor {
     private static void registerBlock(String name, Block block,
                                       java.util.List<net.minecraft.item.ItemConvertible> tab) {
         Registry.register(Registries.BLOCK, StationAnnouncer.id(name), block);
-        BlockItem item = new BlockItem(block, new Item.Settings());
+        BlockItem item = block == PLATFORM_EDGE ? new PlatformEdgeItem(block, new Item.Settings())
+                : new BlockItem(block, new Item.Settings());
         Registry.register(Registries.ITEM, StationAnnouncer.id(name), item);
         if (tab != null) {
             tab.add(item); // null = registered but hidden (deprecated v1 el kit)

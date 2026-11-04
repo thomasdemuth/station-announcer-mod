@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtr;
 
+import com.stationannouncer.client.render.OverlayBuffers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -174,7 +175,7 @@ public final class ClientLayouts {
         }
         Entry entry = ENTRIES.get(station);
         MatrixStack matrices = context.matrixStack();
-        VertexConsumerProvider consumers = context.consumers();
+        VertexConsumerProvider consumers = OverlayBuffers.get();
         if (entry == null || entry.layout() == null || matrices == null || consumers == null) {
             return;
         }

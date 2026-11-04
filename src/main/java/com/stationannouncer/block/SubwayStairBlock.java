@@ -104,12 +104,19 @@ public class SubwayStairBlock extends Block {
     private final VoxelShape[][][] shapes = new VoxelShape[2][2][];
     private final boolean solidToggle;
 
+    /**
+     * @param solidToggle the modern stair: right-click toggles {@link #SOLID}.
+     *                    Only then is SOLID a property at all (the old concrete
+     *                    stair never draws it, and every state costs memory);
+     *                    old saves' {@code solid=false} on the old stair is ignored.
+     */
     public SubwayStairBlock(Settings settings, boolean solidToggle) {
-        super(settings);
+        super(declaring(settings, solidToggle));
         this.solidToggle = solidToggle;
-        setDefaultState(getDefaultState().with(FACING, Direction.NORTH)
-                .with(BOTTOM, true).with(TOP, true).with(SOLID, false)
-                .with(LEFT, InSide.NONE).with(RIGHT, InSide.NONE).with(POST, true));
+        BlockState state = getDefaultState().with(FACING, Direction.NORTH)
+                .with(BOTTOM, true).with(TOP, true)
+                .with(LEFT, InSide.NONE).with(RIGHT, InSide.NONE).with(POST, true);
+        setDefaultState(state.contains(SOLID) ? state.with(SOLID, false) : state);
         // Ascending toward NORTH: lower half full, upper half on the north side.
         VoxelShape steps = VoxelShapes.union(
                 createCuboidShape(0, 0, 0, 16, 8, 16),
@@ -137,9 +144,21 @@ public class SubwayStairBlock extends Block {
         return panel;
     }
 
+    /** appendProperties runs inside the Block constructor, before {@link #solidToggle} is set: hand it over here. */
+    private static final ThreadLocal<Boolean> DECLARING_SOLID = ThreadLocal.withInitial(() -> false);
+
+    private static Settings declaring(Settings settings, boolean solidToggle) {
+        DECLARING_SOLID.set(solidToggle);
+        return settings;
+    }
+
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING, BOTTOM, TOP, SOLID, LEFT, RIGHT, POST);
+        builder.add(FACING, BOTTOM, TOP, LEFT, RIGHT, POST);
+        if (DECLARING_SOLID.get()) {
+            builder.add(SOLID);
+        }
+        DECLARING_SOLID.remove();
     }
 
     /** Empty-hand right-click on the modern stair toggles the closed
@@ -242,8 +261,10 @@ public class SubwayStairBlock extends Block {
         World world = context.getWorld();
         BlockPos pos = context.getBlockPos();
         Direction facing = StairFamily.placementAscent(context);
-        BlockState base = getDefaultState().with(FACING, facing).with(SOLID, solidToggle
-                && com.stationannouncer.item.SubwayStairItem.selectedSolid(context.getStack()));
+        BlockState base = getDefaultState().with(FACING, facing);
+        if (solidToggle) {
+            base = base.with(SOLID, com.stationannouncer.item.SubwayStairItem.selectedSolid(context.getStack()));
+        }
         // continuing a run: carry its in-cell sides along (not when the player forces a fresh start)
         if (!StairFamily.forced(context)) {
             for (BlockPos cell : new BlockPos[]{downhill(pos, facing), uphill(pos, facing)}) {

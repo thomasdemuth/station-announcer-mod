@@ -1,0 +1,29 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "building",
+ "key": {
+  "N": {
+   "item": "minecraft:iron_nugget"
+  },
+  "D": {
+   "item": "minecraft:gray_dye"
+  }
+ },
+ "pattern": [
+  "N",
+  "D",
+  "N"
+ ],
+ "result": {
+  "item": "station_announcer:mta_sign_pole",
+  "count": 6
+ },
+ "fabric:load_conditions": [
+  {
+   "condition": "fabric:all_mods_loaded",
+   "values": [
+    "mtr"
+   ]
+  }
+ ]
+}

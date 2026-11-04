@@ -53,10 +53,22 @@ public class StationAnnouncerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // World overlays draw into our own buffers, drawn at the end of each phase (Iris batches the shared ones).
+        com.stationannouncer.client.render.OverlayBuffers.register();
         // Key binds (both unbound by default) show up in vanilla's Controls screen.
         StationAnnouncerKeys.register();
+        // One Esc rule for every editor (Save / Discard / Keep editing).
+        com.stationannouncer.client.gui.EscGuard.install();
+        // /stationannouncer (settings) and /mapplus (web map link) work without Mod Menu or keybinds.
+        ClientCommands.register();
+        // Tooltip hints from lang (hint.station_announcer.<id>) + the empty-hand "hold the brush" hint.
+        HintTooltips.register();
         // Ramps and stairs in any full block's texture: palette, models, picker.
         com.stationannouncer.client.material.MaterialClient.register();
+        // CCTV: live feeds, monitor/camera renderers, brush screens, link beams.
+        com.stationannouncer.client.cctv.CctvClient.init();
+        // Handrails / ramp rails: icon per mode, ghost of a two-click run.
+        com.stationannouncer.client.rail.RailClient.register();
 
         // The barrier's wire mesh is a cutout texture (alpha holes).
         BlockRenderLayerMap.INSTANCE.putBlock(ModContent.EL_ROOF, net.minecraft.client.render.RenderLayer.getCutoutMipped());
@@ -165,6 +177,9 @@ public class StationAnnouncerClient implements ClientModInitializer {
                                     // Dev-only: F3+T without a keyboard, so a headless rig can
                                     // pick up regenerated models/textures copied into build/resources.
                                     client.reloadResources();
+                                } else if (cmd.startsWith("#cctv-")) {
+                                    // #cctv-open x y z | #cctv-view heading tilt fov | #cctv-close
+                                    com.stationannouncer.client.cctv.CctvClient.devHook(client, cmd);
                                 } else if (cmd.startsWith("#atmo-")) {
                                     // Dev-only: atmosphere screens (#atmo-maint, #atmo-weather, #atmo-close).
                                     com.stationannouncer.client.atmosphere.AtmosphereClient.devHook(client, cmd);
@@ -176,6 +191,9 @@ public class StationAnnouncerClient implements ClientModInitializer {
                                     // Dev-only: the Bridge Creator screen for the held item.
                                     client.setScreen(new com.stationannouncer.client.mtr.BridgeCreatorScreen(
                                             net.minecraft.util.Hand.MAIN_HAND, client.player.getMainHandStack()));
+                                } else if (cmd.startsWith("#arch-")) {
+                                    // Dev-only: Arch Bridge Creator panel (#arch-editor, #arch-set k v, #arch-build, #arch-close).
+                                    com.stationannouncer.client.mtr.ArchClient.devHook(client, cmd);
                                 } else if (cmd.startsWith("#sweep-")) {
                                     // Dev-only: Structure Sweeper screens (#sweep-editor [view], #sweep-save, #sweep-close).
                                     com.stationannouncer.client.mtr.SweepClient.devHook(client, cmd);
@@ -208,6 +226,32 @@ public class StationAnnouncerClient implements ClientModInitializer {
                                         buf.writeString(a[4]);
                                         buf.writeBoolean(true);
                                         ClientPlayNetworking.send(com.stationannouncer.material.MaterialBlocks.SET_BLOCK_MATERIAL_C2S, buf);
+                                    }
+                                } else if (cmd.startsWith("#curved-edge")) {
+                                    // Dev-only: curved edge picker (#curved-edge hand), editor
+                                    // (#curved-edge x y z), or the editor's real save packet
+                                    // (#curved-edge-send x y z facing shape strip [material]).
+                                    String[] a = cmd.split(" ");
+                                    if (a[0].equals("#curved-edge-send") && a.length >= 7) {
+                                        net.minecraft.network.PacketByteBuf buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
+                                        buf.writeBlockPos(new net.minecraft.util.math.BlockPos(Integer.parseInt(a[1]),
+                                                Integer.parseInt(a[2]), Integer.parseInt(a[3])));
+                                        buf.writeByte(Integer.parseInt(a[4]));
+                                        buf.writeVarInt(Integer.parseInt(a[5]));
+                                        buf.writeBoolean(Boolean.parseBoolean(a[6]));
+                                        buf.writeString(a.length > 7 ? a[7] : "");
+                                        ClientPlayNetworking.send(com.stationannouncer.mtr.CurvedEdgeNetworking.BLOCK_C2S, buf);
+                                    } else if (a.length >= 4) {
+                                        net.minecraft.util.math.BlockPos p = new net.minecraft.util.math.BlockPos(
+                                                Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                                        net.minecraft.client.gui.screen.Screen screen =
+                                                com.stationannouncer.client.mtr.CurvedEdgeScreen.forBlock(p, client.world.getBlockState(p));
+                                        if (screen != null) {
+                                            client.setScreen(screen);
+                                        }
+                                    } else {
+                                        client.setScreen(com.stationannouncer.client.mtr.CurvedEdgeScreen.forHand(
+                                                net.minecraft.util.Hand.MAIN_HAND, client.player.getMainHandStack()));
                                     }
                                 } else if (cmd.equals("#material-picker")) {
                                     // Dev-only: the ramp/stairs texture picker for the held item.
@@ -289,6 +333,15 @@ public class StationAnnouncerClient implements ClientModInitializer {
                                     com.stationannouncer.client.mtraddon.PlatformSettingsScreen.devHook(client, cmd);
                                 } else if (cmd.startsWith("#line-style")) {
                                     com.stationannouncer.client.mtraddon.ClientLineStyles.devHook(client, cmd);
+                                } else if (cmd.startsWith("#place ")) {
+                                    // Dev-only: a real right-click with the held block item on the
+                                    // top of the block under (x y z), i.e. placing it at x y z.
+                                    String[] a = cmd.split("\\s+");
+                                    net.minecraft.util.math.BlockPos below = new net.minecraft.util.math.BlockPos(
+                                            Integer.parseInt(a[1]), Integer.parseInt(a[2]) - 1, Integer.parseInt(a[3]));
+                                    client.interactionManager.interactBlock(client.player, net.minecraft.util.Hand.MAIN_HAND,
+                                            new net.minecraft.util.hit.BlockHitResult(below.toCenterPos().add(0, 0.5, 0),
+                                                    net.minecraft.util.math.Direction.UP, below, false));
                                 } else if (cmd.equals("#use")) {
                                     // Dev-only: a right-click with the held item (opens MTR's dashboard).
                                     client.interactionManager.interactItem(client.player, net.minecraft.util.Hand.MAIN_HAND);

@@ -40,6 +40,8 @@ public class ElStairSideItem extends BlockItem {
                     SubwayStairBlock.InSide side = ((com.stationannouncer.block.ElStairSideBlock) getBlock()).inCell();
                     if (!context.getWorld().isClient) {
                         ((SubwayStairBlock) stair.getBlock()).toggleSide(context.getWorld(), clicked, stair, lateral < 0, side);
+                        context.getPlayer().sendMessage(net.minecraft.text.Text.translatable(
+                                "msg.station_announcer.stair_side.on_edge"), true);
                         context.getWorld().playSound(null, clicked, net.minecraft.sound.SoundEvents.BLOCK_METAL_PLACE,
                                 net.minecraft.sound.SoundCategory.BLOCKS, 0.8f, 0.9f);
                     }
@@ -59,6 +61,10 @@ public class ElStairSideItem extends BlockItem {
                         return super.place(ItemPlacementContext.offset(context, beside, toward));
                     }
                     // the outside column is blocked (floor, wall...): do not dump the course onto the tread
+                    if (!context.getWorld().isClient && context.getPlayer() != null) {
+                        context.getPlayer().sendMessage(net.minecraft.text.Text.translatable(
+                                "msg.station_announcer.stair_side.blocked"), true);
+                    }
                     return ActionResult.FAIL;
                 }
             }

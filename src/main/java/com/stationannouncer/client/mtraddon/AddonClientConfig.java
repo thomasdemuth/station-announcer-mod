@@ -72,6 +72,10 @@ public class AddonClientConfig {
     /** Hold the lean key to look out of the cab window along the train. */
     public boolean cabLeanEnabled = true;
     public double cabLeanMax = 1.8;
+    /** Conductor's spot chosen last time (0 = middle car, NYCT; 1 = rear cab); the picker opens on boarding. */
+    public int cabGuardSpot = 0;
+    /** Ask where to work each time a guard key boards a train (false = always use {@link #cabGuardSpot}). */
+    public boolean cabGuardSpotAsk = true;
 
     /** Cab HUD: speed in mph instead of km/h. */
     public boolean cabMph = false;
@@ -88,6 +92,11 @@ public class AddonClientConfig {
     public boolean cabPassengers = true;
     /** Hard cap on cosmetic passengers (0 = off). */
     public int cabPassengersMax = 40;
+    /** Passengers who come to the crew window with questions (job simulator): 0 off, 1 rare, 2 normal, 3 often. */
+    public int cabQuestions = 2;
+
+    /** At a platform, the cameras of CCTV monitors near the crew spot as a small picture on the cab HUD. */
+    public boolean cabCctv = true;
 
     public boolean isClassicHud() {
         return "classic".equals(hudStyle);

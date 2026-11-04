@@ -142,7 +142,9 @@ public final class DrivingHud {
     public static void register() {
         settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.station_announcer.driving_hud_settings", InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_H, "key.station_announcer.category"));
+                // Unbound: H is a common voice-chat/other-mod key, and the screen is also in
+                // Station Announcer settings → Driving HUD.
+                InputUtil.UNKNOWN_KEY.getCode(), "key.station_announcer.category"));
         ClientTickEvents.END_CLIENT_TICK.register(DrivingHud::tick);
         HudRenderCallback.EVENT.register(DrivingHud::render);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear());
@@ -165,7 +167,9 @@ public final class DrivingHud {
     private static void tick(MinecraftClient client) {
         if (settingsKey != null) {
             while (settingsKey.wasPressed()) {
-                client.setScreen(new com.stationannouncer.client.mtraddon.cab.CabSettingsScreen(client.currentScreen));
+                if (isRidingTrain()) { // off-train the key belongs to whatever else the player bound it for
+                    client.setScreen(new com.stationannouncer.client.mtraddon.cab.CabSettingsScreen(client.currentScreen));
+                }
             }
         }
         AddonClientConfig config = AddonClientConfig.get();
@@ -187,6 +191,16 @@ public final class DrivingHud {
             // that blinks off for one update beats a crash loop.
             snapshot = null;
         }
+    }
+
+    /** True while the player rides any MTR train (driving or not). */
+    public static boolean isRidingTrain() {
+        for (VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
+            if (VehicleRidingMovement.isRiding(vehicle.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The driven vehicle, found exactly like {@code DrivingGuiRenderer}'s visibility condition. */

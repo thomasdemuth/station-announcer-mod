@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.mtraddon.interline.InterlineService;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -43,7 +44,7 @@ import java.util.Set;
  * web page reads); the server answers each request with a fresh one.</p>
  */
 @Environment(EnvType.CLIENT)
-public class InterlineScreen extends Screen {
+public class InterlineScreen extends Screen implements EscGuard.Guarded {
     private static final int TOP = 24;
     private static final int ROW = 11;
     private static final int OK_COLOR = 0xFF43C26B;
@@ -97,6 +98,10 @@ public class InterlineScreen extends Screen {
     private FlatUi.TextBox delayBox;
     private FlatUi.TextBox groupNameBox;
     private String delayBoxFor;
+    // What the delay box / group editor loaded ({@link #hasUnsavedChanges}).
+    private String delayLoaded = "";
+    private String groupNameLoaded = "";
+    private final Set<String> groupMembersLoaded = new LinkedHashSet<>();
 
     // Layout (recomputed each frame).
     private int listX;
@@ -935,6 +940,7 @@ public class InterlineScreen extends Screen {
             delayBoxFor = id;
             long delay = lng(depot, "delayMs");
             delayBox.load(delay > 0 ? durInput(delay) : "");
+            delayLoaded = delayBox.getText();
         }
         delayBox.setBounds(x, y, 70, 14);
         renderBox(c, delayBox, mx, my);
@@ -1051,6 +1057,9 @@ public class InterlineScreen extends Screen {
                     groupMembers.add(id.getAsString());
                 }
             }
+            groupNameLoaded = groupNameBox.getText();
+            groupMembersLoaded.clear();
+            groupMembersLoaded.addAll(groupMembers);
         }
         FlatUi.heading(c, textRenderer, creatingGroup ? "New group" : "Edit group", x, y);
         y += 11;
@@ -1558,7 +1567,57 @@ public class InterlineScreen extends Screen {
                 return true;
             }
         }
+        if (key == GLFW.GLFW_KEY_ESCAPE && shouldCloseOnEsc()) {
+            EscGuard.requestClose(this);
+            return true;
+        }
         return super.keyPressed(key, scancode, modifiers);
+    }
+
+    // ------------------------------------------------------------ Esc guard
+
+    /** The depot whose typed (valid, unsaved) delay is on screen, or null. */
+    private String dirtyDelayDepot() {
+        if (tab != 1 || delayBoxFor == null || !delayBoxFor.equals(selectedDepot)
+                || delayBox.getText().equals(delayLoaded)) {
+            return null;
+        }
+        boolean valid = delayBox.getText().isBlank() || parseDuration(delayBox.getText()) >= 0;
+        return valid ? delayBoxFor : null;
+    }
+
+    /** True when the group editor on screen holds a savable change. */
+    private boolean groupDirty() {
+        if (tab != 2 || groupEditorFor == null || groupMembers.isEmpty()) {
+            return false;
+        }
+        String key = creatingGroup ? "new" : selectedGroup;
+        return groupEditorFor.equals(key) && (!groupNameBox.getText().equals(groupNameLoaded)
+                || !groupMembers.equals(groupMembersLoaded));
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return dirtyDelayDepot() != null || groupDirty();
+    }
+
+    /** What the panel's own Save button sends (the typed delay, or the edited group), then closes. */
+    @Override
+    public void saveAndClose() {
+        String depot = dirtyDelayDepot();
+        if (depot != null) {
+            saveDelay(depot, Math.max(0, parseDuration(delayBox.getText())));
+        }
+        if (groupDirty()) {
+            long id = creatingGroup ? 0 : parseLong(groupEditorFor);
+            sendGroup(false, id, groupNameBox.getText(), groupMembers);
+        }
+        close();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     @Override

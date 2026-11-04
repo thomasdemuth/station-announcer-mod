@@ -1,6 +1,7 @@
 package com.stationannouncer.client.mtraddon;
 
 import com.stationannouncer.StationAnnouncer;
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.gui.FlatPaScreen;
 import com.stationannouncer.client.mtr.PlatformPicker;
 import com.stationannouncer.mtraddon.AddonNetworking;
@@ -50,11 +51,11 @@ import java.util.Set;
  * <p>Save writes the number / default dwell through MTR's own {@code PacketUpdateData}
  * (exactly what MTR's screen sends on close), then the hold rule, groups and per-route
  * dwell through the addon packets; the dwell packet asks the server to regenerate the
- * depots calling here when anything baked into the path changed. Esc saves too, like
- * MTR's screen; Cancel discards.</p>
+ * depots calling here when anything baked into the path changed. Esc asks Save / Discard /
+ * Keep editing when something changed ({@link EscGuard}); Cancel discards.</p>
  */
 @Environment(EnvType.CLIENT)
-public class PlatformSettingsScreen extends FlatPaScreen {
+public class PlatformSettingsScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int HIT_SAVE = 1;
     private static final int HIT_CANCEL = 2;
     private static final int HIT_MTR = 3;
@@ -133,6 +134,8 @@ public class PlatformSettingsScreen extends FlatPaScreen {
     private final List<Row> rows = new ArrayList<>();
     private final Map<Long, Row> rowsByRoute = new HashMap<>();
     private final FlatUi.TextBox numberBox;
+    /** What the number box held when the screen opened (it may be a truncated name). */
+    private final String loadedNumber;
 
     private final long originalDefaultMillis;
     private int defaultHalfSeconds;
@@ -182,6 +185,7 @@ public class PlatformSettingsScreen extends FlatPaScreen {
         this.stationName = platform.area == null ? "" : IGui.formatStationName(platform.area.getName());
         this.numberBox = new FlatUi.TextBox(MinecraftClient.getInstance().textRenderer, 10, false);
         numberBox.load(platform.getName());
+        this.loadedNumber = numberBox.getText();
 
         this.originalDefaultMillis = platform.getDwellTime();
         this.defaultHalfSeconds = halfSeconds(originalDefaultMillis, 1);
@@ -1093,8 +1097,7 @@ public class PlatformSettingsScreen extends FlatPaScreen {
             closePicker(false);
             return true;
         }
-        // Like MTR's platform screen: closing saves.
-        saveAndClose();
+        EscGuard.requestClose(this);
         return true;
     }
 
@@ -1120,12 +1123,59 @@ public class PlatformSettingsScreen extends FlatPaScreen {
 
     // ================================================================ save
 
-    private void saveAndClose() {
+    @Override
+    public boolean hasUnsavedChanges() {
+        String number = numberBox.getText().trim();
+        boolean numberEdited = !numberBox.getText().equals(loadedNumber) && !number.equals(platform.getName());
+        boolean defaultChanged = defaultEdited && defaultMillis() != originalDefaultMillis;
+        return numberEdited || defaultChanged || ruleChanged() || groupsChanged() || overridesChanged();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
+    }
+
+    private boolean ruleChanged() {
+        boolean ruleOn = holdOn && !holdWatched.isEmpty();
+        return originalRule == null ? ruleOn
+                : !ruleOn || originalRule.seconds() != holdSeconds || originalRule.transferSeconds() != holdTransfer
+                || !new LinkedHashSet<>(originalRule.watched()).equals(holdWatched);
+    }
+
+    private boolean groupsChanged() {
+        Set<String> keys = new LinkedHashSet<>(originalGroups.keySet());
+        keys.addAll(groups.keySet());
+        for (String key : keys) {
+            if (!groups.getOrDefault(key, List.of()).equals(originalGroups.getOrDefault(key, List.of()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean overridesChanged() {
+        for (Row row : rows) {
+            if (row.own) {
+                long millis = MathHelper.clamp(row.ownMillis(), AddonNetworking.MIN_DWELL_MILLIS, AddonNetworking.MAX_DWELL_MILLIS);
+                if (!row.hadOwn || millis != row.storedMillis) {
+                    return true;
+                }
+            } else if (row.hadOwn) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void saveAndClose() {
         try {
             save();
         } catch (Exception e) {
             StationAnnouncer.LOGGER.warn("Could not save the platform settings", e);
-            toast("Save failed — see the log", true);
+            String why = e.getMessage() == null || e.getMessage().isBlank() ? e.getClass().getSimpleName() : e.getMessage();
+            toast("Save failed: " + (why.length() > 60 ? why.substring(0, 57) + "..." : why), true);
             return;
         }
         close();
@@ -1148,9 +1198,7 @@ public class PlatformSettingsScreen extends FlatPaScreen {
         // 2. Hold rule.
         List<Long> watched = new ArrayList<>(holdWatched);
         boolean ruleOn = holdOn && !watched.isEmpty();
-        boolean ruleChanged = originalRule == null ? ruleOn
-                : !ruleOn || originalRule.seconds() != holdSeconds || originalRule.transferSeconds() != holdTransfer
-                || !new LinkedHashSet<>(originalRule.watched()).equals(holdWatched);
+        boolean ruleChanged = ruleChanged();
         if (ruleChanged) {
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeLong(platform.getId());

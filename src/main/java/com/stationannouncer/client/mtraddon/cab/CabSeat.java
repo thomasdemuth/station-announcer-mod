@@ -55,7 +55,12 @@ import java.util.Map;
  * {@code AddonClientConfig.cabSeatTrains} keyed by the leading car's vehicle id, else the global
  * defaults; {@code eyeOffset} lifts/lowers the camera ({@link CabCamera}).</p>
  *
- * <p>Active only while this client is the DRIVER ({@link CrewView#isDriver()}) of the vehicle it
+ * <p><b>Conductor</b> (CONDUCTOR_PLAN.md §3.1): a GUARD is seated too — at the rear end of the
+ * middle car (NYCT: car (n−1)/2 counted from the front) or of the last car (rear cab), picked on
+ * boarding ({@link GuardSpotScreen}, remembered in {@code cabGuardSpot}), centred across the car.
+ * The door split for two-part doors is the guard's car (the server reads it from MTR's riding list).</p>
+ *
+ * <p>Active only while this client is the DRIVER ({@link CrewView#isDriver()}) or GUARD of the vehicle it
  * rides. The "cab seat" key stands up / sits back down; MTR's sneak-to-dismount still works.
  * Client thread only (ticks + MTR's render-thread {@code movePlayer}, which is the client
  * thread). Inactive = {@link #seatVehicle} 0, one long compare per {@code movePlayer} call.</p>
@@ -93,8 +98,15 @@ public final class CabSeat {
     private static long seatVehicle;
     /** Index of the leading car. */
     private static int seatCar = -1;
-    /** Leading car's cab end: −1 = local −z (not reversed), +1 = local +z (reversed). */
+    /** End of the seat car the seat is at: −1 = local −z, +1 = local +z (driver: the cab end in front). */
     private static int frontSign = -1;
+
+    public static final int SPOT_MIDDLE = 0;
+    public static final int SPOT_REAR = 1;
+    /** The guard's spot on the train they board ({@link #SPOT_MIDDLE} / {@link #SPOT_REAR}). */
+    private static int guardSpot = SPOT_MIDDLE;
+    /** Vehicle the guard's spot was picked for (the picker opens once per boarding). */
+    private static long guardSpotVehicle;
     private static double carHalfLength;
     private static double inset;
     /** Car-local x of the seat (already signed for the direction of travel). */
@@ -127,7 +139,23 @@ public final class CabSeat {
 
     private static void clear() {
         wantSeat = true;
+        guardSpotVehicle = 0;
         deactivate();
+    }
+
+    /** From {@link GuardSpotScreen}: work this train from the middle car or the rear cab. */
+    public static void chooseGuardSpot(int spot) {
+        guardSpot = spot == SPOT_REAR ? SPOT_REAR : SPOT_MIDDLE;
+        AddonClientConfig config = AddonClientConfig.get();
+        if (config.cabGuardSpot != guardSpot) {
+            config.cabGuardSpot = guardSpot;
+            AddonClientConfig.persist();
+        }
+        wantSeat = true;
+    }
+
+    public static int guardSpot() {
+        return guardSpot;
     }
 
     private static void deactivate() {
@@ -146,7 +174,17 @@ public final class CabSeat {
             pressed = true;
         }
         AddonClientConfig config = AddonClientConfig.get();
-        long vehicleId = CrewView.isDriver() ? CrewView.vehicleId() : 0;
+        boolean guard = CrewView.isGuard();
+        long vehicleId = CrewView.isDriver() || guard ? CrewView.vehicleId() : 0;
+        if (guard && vehicleId != 0 && vehicleId != guardSpotVehicle && client.player != null
+                && VehicleRidingMovement.isRiding(vehicleId)) {
+            guardSpotVehicle = vehicleId; // a new boarding as conductor: where do you work it?
+            guardSpot = config.cabGuardSpot == SPOT_REAR ? SPOT_REAR : SPOT_MIDDLE;
+            if (config.cabGuardSpotAsk && client.currentScreen == null) {
+                client.setScreen(new GuardSpotScreen(guardSpot));
+            }
+        }
+        // Not reset when the key leaves the hand for a moment: the picker asks once per train.
         if (client.player == null || vehicleId == 0 || !config.cabSeatEnabled
                 || !VehicleRidingMovement.isRiding(vehicleId)) {
             if (vehicleId == 0) {
@@ -176,14 +214,22 @@ public final class CabSeat {
                 return;
             }
             boolean reversed = vehicle.getReversed();
-            int lead = reversed ? cars.size() - 1 : 0;
-            VehicleCar car = cars.get(lead);
-            Placement placement = placement(config, car.getVehicleId());
+            int n = cars.size();
+            int lead = reversed ? n - 1 : 0;
+            int seat = lead;
+            if (guard) {
+                // Counted from the front: middle = (n−1)/2 (car 5 of 10, NYCT), rear = the last car.
+                int fromFront = guardSpot == SPOT_REAR ? n - 1 : (n - 1) / 2;
+                seat = reversed ? n - 1 - fromFront : fromFront;
+            }
+            VehicleCar car = cars.get(seat);
+            Placement placement = placement(config, cars.get(lead).getVehicleId());
             double wantInset = placement != null && placement.inset != null ? placement.inset : config.cabSeatInset;
-            double lateral = placement != null && placement.lateral != null ? placement.lateral : config.cabSeatLateral;
+            double lateral = guard ? 0 : placement != null && placement.lateral != null ? placement.lateral : config.cabSeatLateral;
             double eye = placement != null && placement.eyeOffset != null ? placement.eyeOffset : config.cabSeatEyeOffset;
-            seatCar = lead;
-            frontSign = reversed ? 1 : -1;
+            seatCar = seat;
+            // Driver: the cab end in front (−z unless reversed). Guard: the rear end of the seat car.
+            frontSign = (reversed ? 1 : -1) * (guard ? -1 : 1);
             carHalfLength = Math.max(0.5, car.getLength() / 2);
             inset = clamp(wantInset, MIN_INSET, Math.max(MIN_INSET, carHalfLength));
             localX = reversed ? -lateral : lateral;

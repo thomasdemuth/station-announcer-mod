@@ -41,7 +41,8 @@ public final class ClientLineFolders {
     private static volatile LineFolders.State state = LineFolders.State.EMPTY;
     private static int version;
     /** Open folders in the dashboard (this session). */
-    private static final Set<Long> EXPANDED = new HashSet<>();
+    /** Folders the player closed; everything else starts OPEN so no route seems to vanish into a folder. */
+    private static final Set<Long> COLLAPSED = new HashSet<>();
     /** Route id → indent depth while the dashboard shows the folder view. */
     private static Map<Long, Integer> indents = Map.of();
     /** Folder row id → folder, for the rows on screen. */
@@ -280,7 +281,7 @@ public final class ClientLineFolders {
             if (count == 0 && folder.folders.isEmpty()) {
                 continue;
             }
-            boolean open = EXPANDED.contains(folder.id);
+            boolean open = !COLLAPSED.contains(folder.id);
             out.add(new DashboardListItem(folder.id, pad + (open ? "− " : "+ ") + folder.name + "  (" + count + ")", folder.color()));
             rows.put(folder.id, folder);
             if (open) {
@@ -313,8 +314,8 @@ public final class ClientLineFolders {
         if (folder == null) {
             return false;
         }
-        if (!EXPANDED.remove(folder.id)) {
-            EXPANDED.add(folder.id);
+        if (!COLLAPSED.remove(folder.id)) {
+            COLLAPSED.add(folder.id);
         }
         return true;
     }
@@ -335,7 +336,7 @@ public final class ClientLineFolders {
     }
 
     public static void expand(long folderId) {
-        EXPANDED.add(folderId);
+        COLLAPSED.remove(folderId);
     }
 
     // ------------------------------------------------------------ sync

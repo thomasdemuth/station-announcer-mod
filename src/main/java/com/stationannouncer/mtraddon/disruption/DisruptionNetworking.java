@@ -79,7 +79,7 @@ public final class DisruptionNetworking {
 
             server.execute(() -> {
                 AddonServerConfig config = AddonServerConfig.get();
-                if (!config.stopChanges.enabled || !player.hasPermissionLevel(config.editPermissionLevel)) {
+                if (!config.stopChanges.enabled || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 long expiresAt = durationMinutes <= 0 ? 0
@@ -133,7 +133,7 @@ public final class DisruptionNetworking {
 
             server.execute(() -> {
                 AddonServerConfig config = AddonServerConfig.get();
-                if (!config.disruptions.enabled || !player.hasPermissionLevel(config.editPermissionLevel)) {
+                if (!config.disruptions.enabled || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 if (delete) {
@@ -175,7 +175,7 @@ public final class DisruptionNetworking {
 
             server.execute(() -> {
                 AddonServerConfig config = AddonServerConfig.get();
-                if (!config.disruptions.enabled || !player.hasPermissionLevel(config.editPermissionLevel)) {
+                if (!config.disruptions.enabled || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 if (delete) {

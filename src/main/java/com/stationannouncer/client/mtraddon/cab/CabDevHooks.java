@@ -14,6 +14,7 @@ import java.time.ZoneId;
  *       sample situations (line 4 to Baker City Central on the 13:42 slot) so the headless
  *       rig can screenshot it without riding a train;</li>
  *   <li>{@code #cab-demo off} — back to live data;</li>
+ *   <li>{@code #cab-question [stop|dest|next|elevator|hold]} — a passenger question at the current stop;</li>
  *   <li>{@code #cab-report [last]} — the end-of-run report card with a sample (or the newest saved) run;</li>
  *   <li>{@code #cab-detail} — the HUD detail key (default → all expanded → all collapsed);</li>
  *   <li>{@code #cab-key <name> <ticks>} — hold a key binding for N ticks, as if the player
@@ -30,6 +31,46 @@ public final class CabDevHooks {
         String[] parts = cmd.trim().split("\\s+");
         if (parts[0].equals("#cab-key") && parts.length >= 2) {
             holdKey(parts[1], parts.length > 2 ? Integer.parseInt(parts[2]) : 2);
+            return;
+        }
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (parts[0].equals("#cab-look") && parts.length >= 3 && mc.player != null) {
+            // Absolute look direction: "#cab-look <yaw> <pitch>" ("~" keeps that axis).
+            if (!parts[1].equals("~")) {
+                mc.player.setYaw(Float.parseFloat(parts[1]));
+            }
+            if (!parts[2].equals("~")) {
+                mc.player.setPitch(Float.parseFloat(parts[2]));
+            }
+            return;
+        }
+        if (parts[0].equals("#cab-slot") && parts.length >= 2 && mc.player != null) {
+            mc.player.getInventory().selectedSlot = net.minecraft.util.math.MathHelper.clamp(Integer.parseInt(parts[1]), 0, 8);
+            return;
+        }
+        if (parts[0].equals("#cab-cond")) {
+            // Conductor state dump: role, flags, window, seat, lean, snapshot.
+            CabSnapshot s = CabHud.current();
+            org.slf4j.LoggerFactory.getLogger("Station Announcer").info(
+                    "[cab-cond] driver={} guard={} vehicle={} flags={} flags2={} window={} seated={} spot={} leaning={} snap={} atPlatform={} speed={} doorsOpen={} pos={} yaw={}",
+                    com.stationannouncer.client.mtraddon.crew.CrewView.isDriver(),
+                    com.stationannouncer.client.mtraddon.crew.CrewView.isGuard(),
+                    com.stationannouncer.client.mtraddon.crew.CrewView.vehicleId(),
+                    Integer.toBinaryString(com.stationannouncer.client.mtraddon.crew.CrewView.debugFlags()),
+                    Integer.toBinaryString(com.stationannouncer.client.mtraddon.crew.CrewView.debugFlags2()),
+                    com.stationannouncer.client.mtraddon.crew.ConductorClient.windowDown(),
+                    CabSeat.isSeated(), CabSeat.guardSpot(), CabCamera.isLeaning(), s != null,
+                    s != null && s.atPlatform, s == null ? -1 : Math.round(s.speedKph * 10) / 10.0, s != null && s.doorsOpen,
+                    mc.player == null ? "-" : mc.player.getBlockPos().toShortString(),
+                    mc.player == null ? 0 : Math.round(mc.player.getYaw()));
+            return;
+        }
+        if (parts[0].equals("#cab-pa") && parts.length >= 2) {
+            com.stationannouncer.client.mtraddon.crew.ConductorPa.dev(parts[1]);
+            return;
+        }
+        if (parts[0].equals("#cab-cctv")) {
+            CabCctv.devToggle(); // force the platform CCTV panel on/off (nearest monitors, no train needed)
             return;
         }
         if (parts[0].equals("#cab-menu")) {
@@ -57,9 +98,15 @@ public final class CabDevHooks {
                                 "Patagonia  +0:41  −2", "Overran Morgan by 3 m  −3", "Emergency brake  −5",
                                 "Morgan  +0:20  +10", "4 left on the platform  −4", "Stanley Falls  +0:05  +10",
                                 "Perfect stop at Albany  +2", "Albany  -0:03  +10", "Perfect stop at Armory  +2",
-                                "Armory  +0:30  +10", "Sweetwater  +0:15  +10"));
+                                "Armory  +0:30  +10", "Sweetwater  +0:15  +10",
+                                "Answered a passenger: stops at Morgan  +2", "Ignored a passenger's question  −1"), 1);
             }
             net.minecraft.client.MinecraftClient.getInstance().setScreen(new CabReportScreen(run));
+            return;
+        }
+        if (parts[0].equals("#cab-question")) {
+            // A passenger question now: "#cab-question [stop|dest|next|elevator|hold]" (needs a stop session).
+            CabQuestions.devAsk(parts.length > 1 ? parts[1] : "");
             return;
         }
         if (parts[0].equals("#cab-close")) {

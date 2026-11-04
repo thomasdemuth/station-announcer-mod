@@ -22,7 +22,7 @@ import java.util.Map;
  *       future HUDs read rules without a round trip.</li>
  *   <li>{@code station_announcer:addon_update_hold_rule} (C2S) — the hold-rule GUI's
  *       Save/Clear. {@code seconds == 0} or an empty watched list clears the rule.
- *       Requires op level {@code editPermissionLevel} (default 2) — these are
+ *       Gated by {@code AddonServerConfig.canEdit} (MTR's rule by default) — these are
  *       dashboard-style dispatch settings, not block edits, so there is no
  *       block-distance check.</li>
  *   <li>{@code station_announcer:addon_hold_state} (S2C) — which platforms are
@@ -125,7 +125,7 @@ public final class AddonNetworking {
             }
 
             server.execute(() -> {
-                if (!player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (!AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 if (seconds <= 0 || watched.length == 0) {
@@ -158,7 +158,7 @@ public final class AddonNetworking {
             boolean regenerate = buf.readBoolean();
 
             server.execute(() -> {
-                if (!player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (!AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 // LinkedHashMap keeps the GUI's order and drops duplicate route ids
@@ -185,7 +185,7 @@ public final class AddonNetworking {
             String template = buf.readString(MAX_TEMPLATE_LENGTH);
 
             server.execute(() -> {
-                if (!player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (!AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 AddonStore.setAnnouncementTemplate(routeId, template.trim());
@@ -206,7 +206,7 @@ public final class AddonNetworking {
             }
 
             server.execute(() -> {
-                if (!player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (!AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 AddonStore.setAccessibility(stationId, accessible, platformIds);
@@ -220,7 +220,7 @@ public final class AddonNetworking {
 
             server.execute(() -> {
                 if (!AddonServerConfig.get().multiDoorLifts.enabled
-                        || !player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                        || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 // mask 0 clears the entry (setLiftDoors treats all-off as clear).
@@ -243,7 +243,7 @@ public final class AddonNetworking {
 
             server.execute(() -> {
                 if (!AddonServerConfig.get().dynamicPlatforms.enabled
-                        || !player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                        || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 // Structural cleanup: dedupe + drop zero ids; empty result clears

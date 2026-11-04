@@ -56,9 +56,21 @@ public final class MtrPillars {
      */
     public static org.mtr.mapping.holder.ActionResult claimNodeClick(org.mtr.mapping.holder.ItemUsageContext context,
                                                                      org.mtr.mapping.holder.ActionResult result) {
-        if (context.getWorld().isClient() && !result.data.isAccepted()
-                && context.getWorld().getBlockState(context.getBlockPos()).getBlock().data instanceof org.mtr.mod.block.BlockNode) {
-            return org.mtr.mapping.holder.ActionResult.SUCCESS;
+        boolean onNode = context.getWorld().getBlockState(context.getBlockPos()).getBlock().data
+                instanceof org.mtr.mod.block.BlockNode;
+        if (context.getWorld().isClient()) {
+            // Claim EVERY block click, not just nodes: a click that misses the
+            // node by a pixel used to fall through to "use in the air" — the
+            // settings screen, or the curved creator's undo.
+            return result.data.isAccepted() ? result : org.mtr.mapping.holder.ActionResult.SUCCESS;
+        }
+        // Server: after MTR's first node click the stack carries TAG_POS; say so.
+        org.mtr.mapping.holder.PlayerEntity player = context.getPlayer();
+        if (onNode && player != null && !player.isSneaking()) {
+            net.minecraft.nbt.NbtCompound nbt = context.getStack().data.getNbt();
+            if (nbt != null && nbt.contains(org.mtr.mod.item.ItemBlockClickingBase.TAG_POS)) {
+                player.data.sendMessage(net.minecraft.text.Text.translatable("msg.station_announcer.creator.first_node"), true);
+            }
         }
         return result;
     }
@@ -71,6 +83,7 @@ public final class MtrPillars {
     }
 
     public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> CreatorUndo.clear());
         PILLAR_CREATOR = new ItemPillarCreator(3, 6);
         Registry.register(Registries.ITEM, StationAnnouncer.id("pillar_creator"), PILLAR_CREATOR);
         ModContent.OPERATIONS_ENTRIES.add(PILLAR_CREATOR);
@@ -89,12 +102,14 @@ public final class MtrPillars {
         for (int width : RAILING_WIDTHS) {
             ItemRailingCreator item = new ItemRailingCreator(width);
             Registry.register(Registries.ITEM, StationAnnouncer.id("railing_creator_" + width), item);
-            ModContent.OPERATIONS_ENTRIES.add(item);
+            // hidden from the tab like the legacy pillar sizes: the Bridge Designer does
+            // railings / decks / girders / piers on any width; existing items keep working
         }
         for (int width : VIADUCT_WIDTHS) {
             ItemViaductCreator item = new ItemViaductCreator(width);
             Registry.register(Registries.ITEM, StationAnnouncer.id("viaduct_creator_" + width), item);
-            ModContent.OPERATIONS_ENTRIES.add(item);
+            // hidden from the tab like the legacy pillar sizes: the Bridge Designer does
+            // railings / decks / girders / piers on any width; existing items keep working
         }
 
         ServerPlayNetworking.registerGlobalReceiver(UPDATE_CREATOR_C2S, (server, player, handler, buf, responseSender) -> {
@@ -142,5 +157,6 @@ public final class MtrPillars {
         BridgeCommand.register();
         Earthworks.register();
         Sweep.register();
+        ArchBridge.register();
     }
 }

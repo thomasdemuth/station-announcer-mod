@@ -59,7 +59,7 @@ final class RailBuildHelper {
         for (int y = startY; y >= world.getBottomY(); y--) {
             BlockPos pos = new BlockPos(x, y, z);
             if (world.getBlockState(pos).isReplaceable()) {
-                world.setBlockState(pos, state, 3);
+                CreatorUndo.set(world, pos, state);
                 placed++;
             } else if (placed > 0 || y <= startY - MAX_DECK_SKIP) {
                 break; // hit the ground (existing deck right under the rail is skipped)
@@ -72,7 +72,7 @@ final class RailBuildHelper {
     static boolean placeIfReplaceable(ServerWorld world, Vector position, int y, net.minecraft.block.BlockState state) {
         BlockPos pos = new BlockPos((int) Math.floor(position.x), y, (int) Math.floor(position.z));
         if (world.getBlockState(pos).isReplaceable()) {
-            world.setBlockState(pos, state, 3);
+            CreatorUndo.set(world, pos, state);
             return true;
         }
         return false;

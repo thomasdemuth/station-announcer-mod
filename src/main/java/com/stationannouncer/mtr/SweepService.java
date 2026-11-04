@@ -175,7 +175,7 @@ public final class SweepService {
                 who, template.name, String.format(java.util.Locale.ROOT, "%.1f", path.length()),
                 result.placed(), result.legs(), result.cleared(), result.kept(), result.copies(),
                 String.format(java.util.Locale.ROOT, "%.3f", result.stretch()), (System.nanoTime() - started) / 1_000_000);
-        EarthworksService.submit(owner, world, changes, summary.toString(), true);
+        EarthworksService.submit(owner, world, changes, summary.toString(), true, EarthworksService.SLOT_SWEEP);
         return true;
     }
 }

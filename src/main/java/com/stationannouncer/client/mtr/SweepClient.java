@@ -1,5 +1,7 @@
 package com.stationannouncer.client.mtr;
 
+import com.stationannouncer.client.render.OverlayBuffers;
+import com.stationannouncer.client.render.QuadLines;
 import com.stationannouncer.mtr.ItemSweepWand;
 import com.stationannouncer.mtr.Sweep;
 import com.stationannouncer.mtr.SweepTemplate;
@@ -13,13 +15,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
@@ -34,7 +34,7 @@ import java.util.Set;
  * Client side of the Structure Sweeper: the template list and template
  * cells fetched from the server (for the screen's preview), the wand's save
  * screen, and the wand's selection drawn in the world while it is held
- * (box in white, the rail cell in cyan, an arrow for "forward").
+ * (box in white; yellow while the second corner is still open).
  */
 @Environment(EnvType.CLIENT)
 public final class SweepClient {
@@ -160,9 +160,10 @@ public final class SweepClient {
             PENDING.clear();
             UNAVAILABLE.clear();
         }));
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+        WorldRenderEvents.AFTER_ENTITIES.register(SweepGhostRenderer::renderTrack);
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             MinecraftClient client = MinecraftClient.getInstance();
-            if (client.player == null || context.consumers() == null) {
+            if (client.player == null || OverlayBuffers.get() == null) {
                 return;
             }
             ItemStack stack = client.player.getMainHandStack();
@@ -172,7 +173,7 @@ public final class SweepClient {
                     return;
                 }
             }
-            drawSelection(context.matrixStack(), context.consumers(), context.camera().getPos(), ItemSweepWand.read(stack));
+            drawSelection(context.matrixStack(), OverlayBuffers.get(), context.camera().getPos(), ItemSweepWand.read(stack));
         });
     }
 
@@ -207,9 +208,11 @@ public final class SweepClient {
         if (s.c1() == null) {
             return;
         }
-        VertexConsumer lines = consumers.getBuffer(RenderLayer.getLines());
+        // solid bars, not RenderLayer.getLines(): vanilla lines break up in a world overlay
+        VertexConsumer quads = consumers.getBuffer(RenderLayer.getDebugQuads());
         matrices.push();
         matrices.translate(-cam.x, -cam.y, -cam.z);
+        org.joml.Matrix4f m = matrices.peek().getPositionMatrix();
         if (s.c2() == null) {
             // live box: from corner 1 to the block you aim at (or stand in) — where the next click puts corner 2
             MinecraftClient client = MinecraftClient.getInstance();
@@ -217,12 +220,14 @@ public final class SweepClient {
                     && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
                     ? hit.getBlockPos() : client.player.getBlockPos();
             ItemSweepWand.Selection live = new ItemSweepWand.Selection(s.c1(), other);
-            WorldRenderer.drawBox(matrices, lines, new Box(s.c1()).expand(0.01), 1f, 0.85f, 0.2f, 1f);
-            WorldRenderer.drawBox(matrices, lines, new Box(Vec3d.of(live.min()), Vec3d.of(live.max()).add(1, 1, 1)).expand(0.004),
-                    1f, 0.85f, 0.2f, 0.6f);
+            BlockPos c = s.c1();
+            QuadLines.box(m, quads, c.getX() - 0.01, c.getY() - 0.01, c.getZ() - 0.01,
+                    c.getX() + 1.01, c.getY() + 1.01, c.getZ() + 1.01, 0.035, 1f, 0.85f, 0.2f);
+            QuadLines.box(m, quads, live.min().getX(), live.min().getY(), live.min().getZ(),
+                    live.max().getX() + 1, live.max().getY() + 1, live.max().getZ() + 1, 0.025, 0.8f, 0.68f, 0.16f);
         } else {
-            Box box = new Box(Vec3d.of(s.min()), Vec3d.of(s.max()).add(1, 1, 1)).expand(0.004);
-            WorldRenderer.drawBox(matrices, lines, box, 1f, 1f, 1f, 1f);
+            QuadLines.box(m, quads, s.min().getX(), s.min().getY(), s.min().getZ(),
+                    s.max().getX() + 1, s.max().getY() + 1, s.max().getZ() + 1, 0.035, 1f, 1f, 1f);
         }
         matrices.pop();
     }

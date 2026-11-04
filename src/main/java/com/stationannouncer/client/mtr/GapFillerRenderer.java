@@ -72,9 +72,9 @@ public class GapFillerRenderer implements BlockEntityRenderer<GapFillerBlockEnti
         // Where the plate's tip sits at rest, at the block's left (x = 0) and right (x = 16)
         // ends: on the track face for a straight filler, along the cut for a curved one.
         float cutA = 0f, cutB = 0f;
-        if (state.contains(CurvedPlatformEdgeBlock.CUT_A)) {
-            cutA = Math.max(0f, CurvedPlatformEdgeBlock.depthPx(state.get(CurvedPlatformEdgeBlock.CUT_A)));
-            cutB = Math.max(0f, CurvedPlatformEdgeBlock.depthPx(state.get(CurvedPlatformEdgeBlock.CUT_B)));
+        if (state.contains(com.stationannouncer.mtr.CurvedCut.CUT_HI)) {
+            cutA = Math.max(0f, CurvedPlatformEdgeBlock.depthPx(com.stationannouncer.mtr.CurvedCut.a(state)));
+            cutB = Math.max(0f, CurvedPlatformEdgeBlock.depthPx(com.stationannouncer.mtr.CurvedCut.b(state)));
         }
 
         // Advance the plate toward where the phase wants it.

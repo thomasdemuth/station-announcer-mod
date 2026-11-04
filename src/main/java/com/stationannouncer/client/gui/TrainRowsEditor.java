@@ -59,6 +59,8 @@ public final class TrainRowsEditor {
     public final TextBox editor;
     private int selected = -1;
     public boolean dirty;
+    /** The rows as last loaded / saved, for the Esc prompt ({@link #changed()}). */
+    private List<TrainAnnouncements.Row> saved = List.of();
 
     /**
      * @param sample turns a row's raw text into the sample the editor shows (tokens filled)
@@ -71,6 +73,7 @@ public final class TrainRowsEditor {
         this.sample = sample;
         this.play = play;
         rows.addAll(initial);
+        saved = List.copyOf(rows);
         editor = new TextBox(font(), TrainAnnouncements.MAX_TEXT, true);
         editor.placeholder = onboard ? "What riders hear at each stop…" : "What to say about the train…";
         editor.onChange(value -> {
@@ -84,7 +87,19 @@ public final class TrainRowsEditor {
     public void load(List<TrainAnnouncements.Row> value) {
         rows.clear();
         rows.addAll(value);
+        saved = List.copyOf(rows);
         selected = -1;
+        dirty = false;
+    }
+
+    /** True when the rows differ from what was last loaded (or {@link #markSaved() saved}). */
+    public boolean changed() {
+        return !rows.equals(saved);
+    }
+
+    /** The current rows are now what the server has. */
+    public void markSaved() {
+        saved = List.copyOf(rows);
         dirty = false;
     }
 

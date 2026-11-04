@@ -428,6 +428,12 @@ def side_assets():
                     parts.append({"when": dict(base, mode="rect"), "apply": ap(f"el_stair_{kind}_rect")})
                     parts.append({"when": dict(base, mode="rect", post="true"), "apply": ap("el_stair_post_rect")})
                     parts.append({"when": dict(base, mode="rect", level="true"), "apply": ap("el_stair_post_rect_head")})
+        if not fills:
+            # Railing / posts-only courses are always band: ElStairSideBlock gives them no
+            # `mode` property at all (every state costs memory), and every condition left
+            # here ("band", "band|fill") would always hold.
+            for part in parts:
+                part["when"].pop("mode", None)
         K.write_json(os.path.join(K.BLOCKSTATES, name + ".json"), {"multipart": parts})
         K.write_json(os.path.join(K.ITEM_MODELS, name + ".json"), {
             "parent": f"{MOD}:block/{name}_item",
@@ -1094,8 +1100,9 @@ ROOF_PROPS = {"facing": {"north", "east", "south", "west"}, "edge_left": {"true"
 LAND_PROPS = {"edge_north": {"true", "false"}, "edge_east": {"true", "false"},
               "edge_south": {"true", "false"}, "edge_west": {"true", "false"}}
 SIGN_PROPS = {"facing": {"north", "east", "south", "west"}, "left": {"true", "false"}, "right": {"true", "false"}}
-VERIFY = [("el_entrance_sign", SIGN_PROPS), ("el_stair_railing", SIDE_PROPS), ("el_stair_wall", SIDE_PROPS), ("el_stair_wall_glass", SIDE_PROPS),
-          ("el_stair_open", SIDE_PROPS), ("el_stair_upper", UPPER_PROPS),
+BAND_SIDE_PROPS = {k: v for k, v in SIDE_PROPS.items() if k != "mode"}  # railing / posts-only: no `mode`
+VERIFY = [("el_entrance_sign", SIGN_PROPS), ("el_stair_railing", BAND_SIDE_PROPS), ("el_stair_wall", SIDE_PROPS),
+          ("el_stair_wall_glass", SIDE_PROPS), ("el_stair_open", BAND_SIDE_PROPS), ("el_stair_upper", UPPER_PROPS),
           ("el_stair_roof", ROOF_PROPS), ("el_landing_roof", LAND_PROPS)]
 
 

@@ -201,6 +201,9 @@ final class MtaSignPainter {
         } else if (block instanceof com.stationannouncer.mtr.ElNameBoardBlock board && board.merges()) {
             family = st -> com.stationannouncer.mtr.ElNameBoardBlock.sameSign(state, st);
             posDir = state.get(FacingDecorBlock.FACING).rotateYClockwise();
+        } else if (block instanceof com.stationannouncer.mtr.EsiWindscreenSignBlock) {
+            family = st -> com.stationannouncer.mtr.EsiWindscreenSignBlock.sameSign(state, st);
+            posDir = state.get(FacingDecorBlock.FACING).rotateYClockwise();
         } else if (block instanceof com.stationannouncer.mtr.ElWallSignBlock
                 || block instanceof com.stationannouncer.mtr.ElRailingSignBlock
                 || block instanceof com.stationannouncer.mtr.ElEntranceSignBlock) {

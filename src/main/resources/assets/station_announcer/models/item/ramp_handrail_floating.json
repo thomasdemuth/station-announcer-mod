@@ -2,5 +2,49 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "station_announcer:item/ramp_handrail_floating"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.05
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__run"
+    },
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.15
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__flat"
+    },
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.25
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__start"
+    },
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.35
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__slope"
+    },
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.45
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__end"
+    },
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.55
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__corner_outer"
+    },
+    {
+      "predicate": {
+        "station_announcer:rail_mode": 0.65
+      },
+      "model": "station_announcer:item/ramp_handrail_floating__corner_inner"
+    }
+  ]
 }

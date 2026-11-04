@@ -173,7 +173,7 @@ public final class InterlineService {
 
     private static boolean allowed(ServerPlayerEntity player) {
         AddonServerConfig config = AddonServerConfig.get();
-        return config.depotGroups.enabled && player.hasPermissionLevel(config.editPermissionLevel);
+        return config.depotGroups.enabled && AddonServerConfig.canEdit(player);
     }
 
     // ---------------------------------------------------------------- analysis

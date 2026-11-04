@@ -22,6 +22,8 @@ public final class LegacySigns {
         ENTRANCE,
         /** El name boards / sign courses / named column boards: one centred upper-case station name, plain black. */
         BOARD,
+        /** ESI name-sign windscreen: the station name, mixed case, left aligned on a black 1989-style panel. */
+        WINDSCREEN,
         /** Not a legacy sign block. */
         NONE
     }
@@ -30,6 +32,9 @@ public final class LegacySigns {
     }
 
     public static Kind kindOf(Block block) {
+        if (block instanceof com.stationannouncer.mtr.EsiWindscreenSignBlock) {
+            return Kind.WINDSCREEN;
+        }
         if (block instanceof com.stationannouncer.mtr.RailingSignBlock) {
             return Kind.RAILING;
         }
@@ -58,6 +63,8 @@ public final class LegacySigns {
                     back ? SignFaces.BackMode.OWN : SignFaces.BackMode.OFF, railing(customName, backRoutes));
             case ENTRANCE -> new SignFaces(front, entrance(customName, frontRoutes),
                     back ? SignFaces.BackMode.OWN : SignFaces.BackMode.OFF, entrance(customName, backRoutes));
+            case WINDSCREEN -> SignFaces.of(new SignSpec(SignSpec.Style.BLACK,
+                    List.of(SignSpec.Row.of(name(customName, false)))));
             default -> SignFaces.of(board(customName));
         };
     }

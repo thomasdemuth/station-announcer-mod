@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "building",
+ "ingredients": [
+  {
+   "item": "station_announcer:esi_roof_flat"
+  }
+ ],
+ "result": {
+  "item": "station_announcer:esi_roof",
+  "count": 1
+ }
+}

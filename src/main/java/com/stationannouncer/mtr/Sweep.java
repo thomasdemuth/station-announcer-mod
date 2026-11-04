@@ -115,7 +115,7 @@ public final class Sweep {
             String arg = buf.readString(256);
             server.execute(() -> {
                 switch (action) {
-                    case ACTION_UNDO -> EarthworksService.undo(player);
+                    case ACTION_UNDO -> EarthworksService.undo(player, EarthworksService.SLOT_SWEEP);
                     case ACTION_DELETE -> {
                         if (player.hasPermissionLevel(2) || player.isCreative()) {
                             if (SweepTemplateStore.delete(arg)) {
@@ -540,7 +540,8 @@ public final class Sweep {
                         .then(CommandManager.literal("line").then(fromTo(false)))
                         .then(CommandManager.literal("undo").executes(ctx -> {
                             ServerCommandSource src = ctx.getSource();
-                            EarthworksService.undo(owner(src), src.getWorld(), text -> feedback(src).send(text, true));
+                            EarthworksService.undo(owner(src), src.getWorld(), text -> feedback(src).send(text, true),
+                                    EarthworksService.SLOT_SWEEP);
                             return 1;
                         }))));
     }

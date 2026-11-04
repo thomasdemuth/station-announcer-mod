@@ -83,6 +83,19 @@ public final class ShapeModel implements UnbakedModel, BakedModel {
     public interface Geometry {
         List<Face> faces(BlockState state);
 
+        /**
+         * Weighted look variants of a state (null = one look), picked per block from the
+         * render random like vanilla's weighted models — the concrete floor's grime.
+         */
+        default int @Nullable [] variantWeights(BlockState state) {
+            return null;
+        }
+
+        /** The faces of one variant (only called when {@link #variantWeights} is non-null). */
+        default List<Face> faces(BlockState state, int variant) {
+            return faces(state);
+        }
+
         /** The material a state wears (null for fixed-texture geometry). */
         @Nullable
         default BlockState material(BlockState state) {
@@ -118,6 +131,7 @@ public final class ShapeModel implements UnbakedModel, BakedModel {
     private Map<String, Sprite> sprites = Map.of();
     private Sprite particle;
     private final Map<BlockState, List<BakedQuad>[]> cache = new ConcurrentHashMap<>();
+    private final Map<BlockState, List<BakedQuad>[][]> variantCache = new ConcurrentHashMap<>();
     private volatile int cacheVersion = -1;
 
     public ShapeModel(Geometry geometry, Map<String, Identifier> textures, @Nullable String particleKey) {
@@ -163,7 +177,31 @@ public final class ShapeModel implements UnbakedModel, BakedModel {
         int version = MaterialSprites.version();
         if (version != cacheVersion) {
             cache.clear();
+            variantCache.clear();
             cacheVersion = version;
+        }
+        int[] weights = geometry.variantWeights(state);
+        if (weights != null && weights.length > 1) {
+            int total = 0;
+            for (int w : weights) {
+                total += w;
+            }
+            // Vanilla's WeightedBakedModel pick: same random (seeded from the position) → same look.
+            int roll = Math.abs((int) random.nextLong()) % Math.max(1, total);
+            int variant = 0;
+            while (variant < weights.length - 1 && roll >= weights[variant]) {
+                roll -= weights[variant];
+                variant++;
+            }
+            @SuppressWarnings("unchecked")
+            List<BakedQuad>[][] all = variantCache.computeIfAbsent(state, k -> new List[weights.length][]);
+            List<BakedQuad>[] bySide = all[variant];
+            if (bySide == null) {
+                final int v = variant;
+                bySide = build(state, geometry.faces(state, v));
+                all[variant] = bySide;
+            }
+            return bySide[side == null ? 6 : side.ordinal()];
         }
         List<BakedQuad>[] bySide = cache.computeIfAbsent(state, this::build);
         return bySide[side == null ? 6 : side.ordinal()];
@@ -171,6 +209,11 @@ public final class ShapeModel implements UnbakedModel, BakedModel {
 
     @SuppressWarnings("unchecked")
     private List<BakedQuad>[] build(BlockState state) {
+        return build(state, geometry.faces(state));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<BakedQuad>[] build(BlockState state, List<Face> faceList) {
         List<BakedQuad>[] bySide = new List[7];
         for (int i = 0; i < 7; i++) {
             bySide[i] = new ArrayList<>();
@@ -179,7 +222,7 @@ public final class ShapeModel implements UnbakedModel, BakedModel {
         MaterialSprites.Set materialSprites = material == null ? null : MaterialSprites.of(material);
         BlockState second = geometry.secondMaterial(state);
         MaterialSprites.Set secondSprites = second == null ? null : MaterialSprites.of(second);
-        for (Face face : geometry.faces(state)) {
+        for (Face face : faceList) {
             Sprite sprite;
             int tint = -1;
             int uvTransform = 0;

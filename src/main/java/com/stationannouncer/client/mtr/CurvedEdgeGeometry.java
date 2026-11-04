@@ -3,7 +3,9 @@ package com.stationannouncer.client.mtr;
 import com.stationannouncer.StationAnnouncer;
 import com.stationannouncer.client.material.Geo;
 import com.stationannouncer.client.material.ShapeModel;
+import com.stationannouncer.mtr.CurvedCut;
 import com.stationannouncer.mtr.CurvedPlatformEdgeBlock;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.block.BlockState;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
@@ -24,10 +26,34 @@ import java.util.Map;
  * get no wall — the neighbouring cell continues the strip there.</p>
  */
 public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
-    public static final Map<String, Identifier> TEXTURES = Map.of(
-            "top", StationAnnouncer.id("block/platform_concrete_floor_top_c0_0"),
-            "side", StationAnnouncer.id("block/platform_concrete_floor_side"),
-            "strip", StationAnnouncer.id("block/platform_edge_strip"));
+    /**
+     * The curved edge's textures: the concrete floor family's tops (joint combo c0..c3
+     * × grime variant, grimy and clean) so the edge carries the floor's joint lines on,
+     * both sides, and the strip.
+     */
+    /** The concrete floor blockstates' grime weights (gen_floor_assets.py). Declared
+     * before TEXTURES: static fields initialise in source order, and edgeTextures() reads them. */
+    private static final int[] DIRTY_WEIGHTS = {4, 2, 1, 1};
+    private static final int[] CLEAN_WEIGHTS = {1, 1};
+    public static final Map<String, Identifier> TEXTURES = edgeTextures();
+
+    private static Map<String, Identifier> edgeTextures() {
+        Map<String, Identifier> map = new java.util.HashMap<>();
+        map.put("top", StationAnnouncer.id("block/platform_concrete_floor_top_c0_0"));
+        map.put("side", StationAnnouncer.id("block/platform_concrete_floor_side"));
+        map.put("side_clean", StationAnnouncer.id("block/platform_concrete_floor_clean_side"));
+        map.put("strip", StationAnnouncer.id("block/platform_edge_strip"));
+        for (int j = 0; j < 4; j++) {
+            for (int g = 0; g < DIRTY_WEIGHTS.length; g++) {
+                map.put("c" + j + "_" + g, StationAnnouncer.id("block/platform_concrete_floor_top_c" + j + "_" + g));
+            }
+            for (int g = 0; g < CLEAN_WEIGHTS.length; g++) {
+                map.put("clean_c" + j + "_" + g, StationAnnouncer.id("block/platform_concrete_floor_clean_top_c" + j + "_" + g));
+            }
+        }
+        return Map.copyOf(map);
+    }
+
     /** The curved gap fillers add the filler slot and deck nosing (per style). */
     public static Map<String, Identifier> fillerTextures(boolean loop) {
         return Map.of(
@@ -37,8 +63,8 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
                 "slot", StationAnnouncer.id("block/gap_filler_slot"),
                 "fascia", StationAnnouncer.id("block/gap_filler_fascia" + (loop ? "_loop" : "")));
     }
-    private static final ShapeModel.Tex TOP = new ShapeModel.Tex.Fixed("top");
-    private static final ShapeModel.Tex SIDE = new ShapeModel.Tex.Fixed("side");
+    private static final ShapeModel.Tex TOP_DEFAULT = new ShapeModel.Tex.Fixed("top");
+    private static final ShapeModel.Tex SIDE_DEFAULT = new ShapeModel.Tex.Fixed("side");
     private static final ShapeModel.Tex STRIP_TEX = new ShapeModel.Tex.Fixed("strip");
     private static final ShapeModel.Tex SLOT = new ShapeModel.Tex.Fixed("slot");
     private static final ShapeModel.Tex FASCIA = new ShapeModel.Tex.Fixed("fascia");
@@ -60,15 +86,55 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
 
     @Override
     public List<ShapeModel.Face> faces(BlockState state) {
-        float a = CurvedPlatformEdgeBlock.depthPx(state.get(CurvedPlatformEdgeBlock.CUT_A));
-        float b = CurvedPlatformEdgeBlock.depthPx(state.get(CurvedPlatformEdgeBlock.CUT_B));
+        return faces(state, 0);
+    }
+
+    @Override
+    public int @Nullable [] variantWeights(BlockState state) {
+        if (slotFloor > 0 || !state.contains(CurvedPlatformEdgeBlock.SURFACE) || !CurvedPlatformEdgeBlock.isConcrete(state)) {
+            return null;
+        }
+        return (CurvedPlatformEdgeBlock.surface(state) & 4) != 0 ? CLEAN_WEIGHTS : DIRTY_WEIGHTS;
+    }
+
+    @Override
+    public @Nullable BlockState material(BlockState state) {
+        if (!state.contains(CurvedPlatformEdgeBlock.SURFACE)) {
+            return null;
+        }
+        int index = CurvedPlatformEdgeBlock.materialIndex(state);
+        return index < 0 ? null : com.stationannouncer.client.material.ClientMaterialPalette.curvedState(index);
+    }
+
+    @Override
+    public List<ShapeModel.Face> faces(BlockState state, int variant) {
+        float a = CurvedPlatformEdgeBlock.depthPx(CurvedCut.a(state));
+        float b = CurvedPlatformEdgeBlock.depthPx(CurvedCut.b(state));
+        ShapeModel.Tex top = TOP_DEFAULT;
+        ShapeModel.Tex side = SIDE_DEFAULT;
+        boolean withStrip = true;
+        if (state.contains(CurvedPlatformEdgeBlock.SURFACE)) {
+            int surface = CurvedPlatformEdgeBlock.surface(state);
+            withStrip = CurvedPlatformEdgeBlock.hasStrip(state);
+            if (CurvedPlatformEdgeBlock.isConcrete(state)) {
+                boolean clean = (surface & 4) != 0;
+                int g = Math.max(0, Math.min((clean ? CLEAN_WEIGHTS : DIRTY_WEIGHTS).length - 1, variant));
+                top = new ShapeModel.Tex.Fixed((clean ? "clean_c" : "c") + (surface & 3) + "_" + g);
+                side = new ShapeModel.Tex.Fixed(clean ? "side_clean" : "side");
+            } else {
+                top = ShapeModel.Tex.MATERIAL;
+                side = ShapeModel.Tex.MATERIAL;
+            }
+        }
         List<ShapeModel.Face> faces = new ArrayList<>();
         if (slotFloor > 0) {
-            slottedBody(faces, a, b, slotFloor);
+            slottedBody(faces, a, b, slotFloor, top, side);
         } else {
-            body(faces, a, b);
+            body(faces, a, b, top, side);
         }
-        strip(faces, a, b);
+        if (withStrip) {
+            strip(faces, a, b);
+        }
         int y = Geo.yFor(state.get(CurvedPlatformEdgeBlock.TRACK_SIDE));
         List<ShapeModel.Face> out = new ArrayList<>(faces.size());
         for (ShapeModel.Face face : faces) {
@@ -79,7 +145,7 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
 
     // ------------------------------------------------------------------ body
 
-    private static void body(List<ShapeModel.Face> faces, float a, float b) {
+    private static void body(List<ShapeModel.Face> faces, float a, float b, ShapeModel.Tex TOP, ShapeModel.Tex SIDE) {
         List<float[]> poly = clip(square(), a, b, false);
         if (poly.size() < 3) {
             return;
@@ -107,7 +173,8 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
      * slot floor and ceiling in the slot texture, inner cheeks at the block's
      * two ends and a back wall, so neighbouring fillers' slots never show through.
      */
-    private static void slottedBody(List<ShapeModel.Face> faces, float a, float b, float floor) {
+    private static void slottedBody(List<ShapeModel.Face> faces, float a, float b, float floor,
+                                    ShapeModel.Tex TOP, ShapeModel.Tex SIDE) {
         List<float[]> poly = clip(square(), a, b, false);
         if (poly.size() < 3) {
             return;

@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtraddon.nav;
 
+import com.stationannouncer.client.render.OverlayBuffers;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.stationannouncer.client.mtraddon.AddonClientConfig;
 import net.fabricmc.api.EnvType;
@@ -92,7 +93,7 @@ public final class NavWaypointRenderer {
             return;
         }
         MatrixStack matrices = context.matrixStack();
-        VertexConsumerProvider consumers = context.consumers();
+        VertexConsumerProvider consumers = OverlayBuffers.get();
         if (matrices == null || consumers == null || context.camera() == null) {
             return;
         }

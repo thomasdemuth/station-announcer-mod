@@ -41,8 +41,12 @@ public final class SubwayWalls {
     public static final Block TILE_WALL = new Block(tile());
     public static final Block TILE_WALL_CLEAN = new Block(tile());
 
-    /** The station-colour band. Tinted at render time, so the block itself is plain. */
-    public static final Block TILE_BAND = new Block(tile());
+    /**
+     * The station-colour band. Tinted at render time; steps up and down by
+     * itself where a column has band blocks at two levels (see TileBandBlock).
+     */
+    public static final com.stationannouncer.block.TileBandBlock TILE_BAND =
+            new com.stationannouncer.block.TileBandBlock(tile());
 
     /** Painted black: the wall below platform level, facing the track. */
     public static final Block TILE_DARK = new Block(tile());

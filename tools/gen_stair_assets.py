@@ -14,12 +14,13 @@ Rules honoured (learned elsewhere in this repo):
   the BOTTOM rows of the sampled window to land on the step's leading edge.
 - Yellow safety ends are separate baked MODELS (plain/bottom/top/both)
   picked by blockstate — never overlay quads (coplanar z-fighting).
-- Diagonal geometry is element rotation 45 with rescale, the octagonal
-  tube is the core + 45-rotated twin (turnstile tubing's trick).
+- Diagonal geometry is element rotation 45 with rescale; handrails are
+  square 2x2 tubes (the octagon twin was dropped 2026-10-31).
 """
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -388,11 +389,11 @@ HR_TEX = {"rail": f"{MOD}:block/handrail_steel",
           "particle": f"{MOD}:block/handrail_steel"}
 
 
-def tube(frm, to, axis, rotation=None):
-    """Octagonal tube: core + 45-rotated twin about its own long axis. When
-    the whole tube is itself rotated (slopes), only the core rotates — the
-    twin would need compound rotation vanilla doesn't have, so slopes read
-    square; at 2 px nobody can tell."""
+def tube(frm, to, axis, rotation=None, caps=(True, True)):
+    """Square 2x2 tube (Thomas 2026-10-31: every rail the same square
+    section — the old octagon twin read as a star). ``caps`` = end faces at
+    the low / high end of the axis; a leg that butts into another tube drops
+    its end there so no faces overlap."""
     x0, y0, z0 = frm
     x1, y1, z1 = to
     length = {"x": x1 - x0, "y": y1 - y0, "z": z1 - z0}[axis]
@@ -406,15 +407,13 @@ def tube(frm, to, axis, rotation=None):
     }
     names = sides_by_axis[axis]
     faces = {n: side for n in names[:4]}
-    faces[names[4]] = cap
-    faces[names[5]] = cap
-    core = elem(frm, to, faces, rotation)
-    if rotation:
-        return [core]
-    twin = elem(frm, to, {n: side for n in names[:4]},
-                {"origin": [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
-                 "axis": axis, "angle": 45})
-    return [core, twin]
+    # names[4] is the high end (east / up / south... north is low z)
+    high, low = (names[4], names[5]) if axis != "z" else ("south", "north")
+    if caps[0]:
+        faces[low] = cap
+    if caps[1]:
+        faces[high] = cap
+    return [elem(frm, to, faces, rotation)]
 
 
 def post(x, z, y0, y1):
@@ -440,13 +439,18 @@ def slope_rotation(cy):
     return {"origin": [8, cy, 8], "axis": "x", "angle": 45, "rescale": True}
 
 
+SLOPE_HALF = 1 / math.sqrt(2)  # rescale stretches y by sqrt(2): author 1.41 px -> 2 px tube
+
+
 def slope_tube(x0, x1, z0, z1):
     """A sloped rail stretch: authored [z0,z1] at rail height, rotated 45
     rescale about (*, 14.5, 8) so a center-line point maps to
     y = 22.5 - z: a full 0..16 slope runs 6.5 -> 22.5 (chaining one block up
     per block forward), and the transitions' half-slopes meet the flat rail
-    (center 14.5) exactly at the block middle."""
-    return tube([x0, 13.5, z0], [x1, 15.5, z1], "z",
+    (center 14.5) exactly at the block middle. Rescale also thickens the
+    section by sqrt(2), so it is authored 1.41 px tall to come out 2 x 2 like
+    the flat rail."""
+    return tube([x0, 14.5 - SLOPE_HALF, z0], [x1, 14.5 + SLOPE_HALF, z1], "z",
                 {"origin": [(x0 + x1) / 2, 14.5, 8], "axis": "x", "angle": 45, "rescale": True})
 
 
@@ -515,9 +519,8 @@ def handrail_models():
     corner_right variants are mirrored copies of corner_left."""
     out = {}
 
-    def corner_single(x_rail=(7, 9)):
-        x0, x1 = x_rail
-        return (rail(x0, x1, x0, 16) + xrail(0, x1, x0, x1))
+    def corner_single():
+        return corner_at(8, 8, True)
 
     # ---- floating ----
     floating = {
@@ -583,6 +586,35 @@ def handrail_models():
 
 ALIGN_SHIFT = 5.5  # keep in sync with HandrailBlock.ALIGN_SHIFT
 ALIGNABLE = ("flat", "slope", "slope_bottom", "slope_top")
+CORNERS = ("corner_left", "corner_right")
+
+
+def corner_point(turn_left, align):
+    """Turn point (x, z), entering from the south — HandrailBlock.cornerPoint:
+    the rail keeps the walker's side, so a left-hand rail turning left meets
+    on the inside of the turn, turning right on the outside."""
+    s = {"left": ALIGN_SHIFT, "right": -ALIGN_SHIFT, "center": 0}[align]
+    return 8 - s, (8 + s if turn_left else 8 - s)
+
+
+def corner_at(cx, cz, turn_left):
+    """Entering leg from the south edge to the turn point, exit leg out of
+    the west (left turn) / east edge. The exit leg stops at the entering tube
+    and drops its end there, so nothing overlaps."""
+    els = tube([cx - 1, 13.5, cz - 1], [cx + 1, 15.5, 16], "z")
+    if turn_left:
+        els += tube([0, 13.5, cz - 1], [cx - 1, 15.5, cz + 1], "x", caps=(True, False))
+    else:
+        els += tube([cx + 1, 13.5, cz - 1], [16, 15.5, cz + 1], "x", caps=(False, True))
+    return els
+
+
+def edge_corner(style, turn_left, align):
+    cx, cz = corner_point(turn_left, align)
+    els = corner_at(cx, cz, turn_left)
+    if style == "standing":
+        els += [post(cx, cz, 1, 13.5), foot(cx, cz)]
+    return els
 
 
 def translate_x(element, dx):
@@ -616,6 +648,11 @@ def write_handrails():
                 shifted = [translate_x(json.loads(json.dumps(e)), dx)
                            for e in models[style][variant]]
                 model(f"subway_handrail_{style}_{variant}_{suffix}", HR_TEX, shifted)
+        # corners at an edge: the turn point moves to keep the walker's side
+        for variant in CORNERS:
+            for align in ("left", "right"):
+                model(f"subway_handrail_{style}_{variant}_{align}", HR_TEX,
+                      edge_corner(style, variant == "corner_left", align))
 
 
 def mirror_x(element):
@@ -741,7 +778,8 @@ def handrail_blockstate(style):
                 variants[f"facing={facing},variant={variant}"] = ap(base, rot)
             else:  # floating / standing: edge-aligned models exist
                 for align in ("left", "center", "right"):
-                    mdl = base + (f"_{align}" if align != "center" and variant in ALIGNABLE else "")
+                    mdl = base + (f"_{align}" if align != "center"
+                                  and (variant in ALIGNABLE or variant in CORNERS) else "")
                     variants[f"facing={facing},variant={variant},align={align}"] = ap(mdl, rot)
     return {"variants": variants}
 
@@ -890,9 +928,9 @@ def main():
                           ("subway_stair_divider", "subway_stair_divider_mid")):
         wj(os.path.join(ASSETS, "models/item", block + ".json"),
            {"parent": f"{MOD}:block/{parent}"})
-    for style in ("wall", "standing", "double", "floating"):
-        wj(os.path.join(ASSETS, f"models/item/subway_handrail_{style}.json"),
-           {"parent": f"{MOD}:block/subway_handrail_{style}_flat"})
+    # handrail icons follow the item's mode (Auto / Run / each shape)
+    import gen_rail_icons
+    gen_rail_icons.write_subway()
 
     for block in PROPS:
         wj(os.path.join(DATA, MOD, "loot_tables/blocks", block + ".json"), loot(block))

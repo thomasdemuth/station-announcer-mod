@@ -46,6 +46,10 @@ public class ItemElStructureCreator extends ItemNodeModifierSelectableBlockBase 
 
     @Override
     protected void onConnect(Rail rail, ServerPlayerEntity player, ItemStack stack, int radius, int height) {
+        CreatorUndo.record(player.data, () -> build(rail, player, stack));
+    }
+
+    private void build(Rail rail, ServerPlayerEntity player, ItemStack stack) {
         int width = CreatorSettings.width(stack.data, DEFAULT_WIDTH);
         int spacing = CreatorSettings.spacing(stack.data, DEFAULT_SPACING);
         boolean lattice = CreatorSettings.lattice(stack.data);
@@ -69,7 +73,7 @@ public class ItemElStructureCreator extends ItemNodeModifierSelectableBlockBase 
                 Vector cell = center.add(perpendicular.multiply(k * cellStep, 0, k * cellStep));
                 BlockPos pos = new BlockPos((int) Math.floor(cell.x), deckY, (int) Math.floor(cell.z));
                 if (decked.add(pos) && world.getBlockState(pos).isReplaceable()) {
-                    world.setBlockState(pos, ModContent.EL_TRACK_DECK.getDefaultState().with(ElDeckBlock.AXIS, run), 3);
+                    CreatorUndo.set(world, pos, ModContent.EL_TRACK_DECK.getDefaultState().with(ElDeckBlock.AXIS, run));
                     deckCells[0]++;
                 }
             }
@@ -100,7 +104,7 @@ public class ItemElStructureCreator extends ItemNodeModifierSelectableBlockBase 
                     if (world.getBlockState(pos).isReplaceable()) {
                         net.minecraft.block.BlockState state = ModContent.EL_GIRDER_PLATE.getDefaultState()
                                 .with(ElGirderBlock.AXIS, across);
-                        world.setBlockState(pos, ElGirderBlock.compute(state, world, pos), 3);
+                        CreatorUndo.set(world, pos, ElGirderBlock.compute(state, world, pos));
                     }
                 }
             }
@@ -126,7 +130,7 @@ public class ItemElStructureCreator extends ItemNodeModifierSelectableBlockBase 
                 break;
             }
             boolean above = world.getBlockState(pos.up()).getBlock() instanceof ColumnBlock;
-            world.setBlockState(pos, column.getDefaultState().with(ColumnBlock.UP, above).with(ColumnBlock.DOWN, false), 3);
+            CreatorUndo.set(world, pos, column.getDefaultState().with(ColumnBlock.UP, above).with(ColumnBlock.DOWN, false));
             placed++;
         }
         return placed > 0 ? 1 : 0;
@@ -139,6 +143,12 @@ public class ItemElStructureCreator extends ItemNodeModifierSelectableBlockBase 
 
     @Override
     public void useWithoutResult(World world, PlayerEntity player, Hand hand) {
+        if (player.isSneaking()) { // sneak-right-click the air: undo the last build
+            if (!world.isClient() && player.data instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer) {
+                CreatorUndo.undo(serverPlayer);
+            }
+            return;
+        }
         if (world.isClient()) {
             MtrPillars.SETTINGS_OPENER.accept(hand.data);
         }
@@ -155,6 +165,8 @@ public class ItemElStructureCreator extends ItemNodeModifierSelectableBlockBase 
         tooltip.add(TextHelper.translatable("tooltip.station_announcer.structure_creator",
                 CreatorSettings.width(stack.data, DEFAULT_WIDTH), CreatorSettings.spacing(stack.data, DEFAULT_SPACING))
                 .formatted(TextFormatting.GRAY));
+        tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.two_nodes").formatted(TextFormatting.DARK_GRAY));
+        tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.undo").formatted(TextFormatting.DARK_GRAY));
         tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.settings").formatted(TextFormatting.DARK_GRAY));
     }
 }

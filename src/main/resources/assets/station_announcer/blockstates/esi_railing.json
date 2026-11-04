@@ -86,7 +86,7 @@
    "when": {
     "facing": "north",
     "corner_cell": "none",
-    "inner_left": "true"
+    "inner": "left"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_left"
@@ -96,7 +96,7 @@
    "when": {
     "facing": "north",
     "corner_cell": "none",
-    "inner_right": "true"
+    "inner": "right"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_right"
@@ -234,7 +234,7 @@
    "when": {
     "facing": "east",
     "corner_cell": "none",
-    "inner_left": "true"
+    "inner": "left"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_left",
@@ -245,7 +245,7 @@
    "when": {
     "facing": "east",
     "corner_cell": "none",
-    "inner_right": "true"
+    "inner": "right"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_right",
@@ -388,7 +388,7 @@
    "when": {
     "facing": "south",
     "corner_cell": "none",
-    "inner_left": "true"
+    "inner": "left"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_left",
@@ -399,7 +399,7 @@
    "when": {
     "facing": "south",
     "corner_cell": "none",
-    "inner_right": "true"
+    "inner": "right"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_right",
@@ -542,7 +542,7 @@
    "when": {
     "facing": "west",
     "corner_cell": "none",
-    "inner_left": "true"
+    "inner": "left"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_left",
@@ -553,7 +553,7 @@
    "when": {
     "facing": "west",
     "corner_cell": "none",
-    "inner_right": "true"
+    "inner": "right"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_railing_return_right",

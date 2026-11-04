@@ -73,6 +73,20 @@ public final class CrewView {
         return Math.max(0, (CrewState.incidentMillisLeft - (now - CrewState.statusReceivedAt) + 999) / 1000);
     }
 
+    /** Raw status flags, for the dev dump. */
+    public static int debugFlags() {
+        return CrewState.flags;
+    }
+
+    public static int debugFlags2() {
+        return CrewState.flags2;
+    }
+
+    /** Conductor flags (CrewProtocol.FLAG2_*) from the last status. */
+    public static boolean flag2(int bit) {
+        return CrewState.active() && (CrewState.flags2 & bit) != 0;
+    }
+
     /** The horn this train uses (index into CrewProtocol.HORNS). */
     public static byte horn() {
         return CrewState.horn;

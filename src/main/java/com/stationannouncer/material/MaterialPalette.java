@@ -21,7 +21,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.state.property.IntProperty;
+import net.minecraft.state.property.EnumProperty;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
@@ -54,8 +54,9 @@ import java.util.function.Function;
  */
 public final class MaterialPalette {
     public static final int SLOTS = 64;
-    public static final IntProperty MAT_HI = IntProperty.of("mat_hi", 0, 7);
-    public static final IntProperty MAT_LO = IntProperty.of("mat_lo", 0, 7);
+    /** Enum, not int, for boot time ({@link PaletteDigit}); saved as "0".."7" like the int it replaced. */
+    public static final EnumProperty<PaletteDigit> MAT_HI = EnumProperty.of("mat_hi", PaletteDigit.class);
+    public static final EnumProperty<PaletteDigit> MAT_LO = EnumProperty.of("mat_lo", PaletteDigit.class);
     public static final String DEFAULT = "minecraft:smooth_stone";
     public static final String NBT_KEY = "Material";
     public static final int MAX_MATERIAL_LENGTH = 256;
@@ -63,6 +64,15 @@ public final class MaterialPalette {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String[] SERVER_SLOTS = new String[SLOTS];
+    /**
+     * Curved platform edges' own small palette: a curved edge stores one of
+     * {@link #CURVED_SLOTS} indexes (its shapes × 64 slots would be far too many
+     * states), each pointing at a slot of the main palette (−1 = unused).
+     */
+    public static final int CURVED_SLOTS = 16;
+    private static final int[] SERVER_CURVED = new int[CURVED_SLOTS];
+    /** Client side: curved index → main slot (−1 unknown), installed by the client palette. */
+    public static java.util.function.IntUnaryOperator clientCurvedSlot = index -> -1;
     private static Path path;
     private static MinecraftServer server;
 
@@ -81,12 +91,12 @@ public final class MaterialPalette {
     // ------------------------------------------------------------ state helpers
 
     public static int slot(BlockState state) {
-        return state.contains(MAT_HI) ? state.get(MAT_HI) * 8 + state.get(MAT_LO) : 0;
+        return state.contains(MAT_HI) ? state.get(MAT_HI).ordinal() * 8 + state.get(MAT_LO).ordinal() : 0;
     }
 
     public static BlockState withSlot(BlockState state, int slot) {
         int s = Math.max(0, Math.min(SLOTS - 1, slot));
-        return state.with(MAT_HI, s / 8).with(MAT_LO, s % 8);
+        return state.with(MAT_HI, PaletteDigit.of(s / 8)).with(MAT_LO, PaletteDigit.of(s % 8));
     }
 
     // ------------------------------------------------------------ materials
@@ -217,14 +227,90 @@ public final class MaterialPalette {
         return used;
     }
 
+    /**
+     * The curved-edge index for a material, allocating one (and a main slot) on the
+     * server when needed; −1 when they are used up or the material is unusable.
+     * Client side: the index the client already knows, else −1.
+     */
+    public static int curvedIndexFor(String material, boolean isClient) {
+        if (parse(material) == null) {
+            return -1;
+        }
+        if (isClient) {
+            Integer slot = clientSlotLookup.apply(material);
+            if (slot == null || slot < 0) {
+                return -1;
+            }
+            for (int i = 0; i < CURVED_SLOTS; i++) {
+                if (clientCurvedSlot.applyAsInt(i) == slot) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+        int existingSlot = -1;
+        if (DEFAULT.equals(material)) {
+            existingSlot = 0;
+        } else {
+            for (int i = 1; i < SLOTS; i++) {
+                if (material.equals(SERVER_SLOTS[i])) {
+                    existingSlot = i;
+                    break;
+                }
+            }
+        }
+        if (existingSlot >= 0) {
+            for (int i = 0; i < CURVED_SLOTS; i++) {
+                if (SERVER_CURVED[i] == existingSlot) {
+                    return i;
+                }
+            }
+        }
+        int free = -1;
+        for (int i = 0; i < CURVED_SLOTS; i++) {
+            if (SERVER_CURVED[i] < 0) {
+                free = i;
+                break;
+            }
+        }
+        if (free < 0) {
+            return -1;
+        }
+        int slot = existingSlot >= 0 ? existingSlot : slotFor(material, false);
+        if (slot == 0 && !DEFAULT.equals(material)) {
+            return -1; // main palette full
+        }
+        SERVER_CURVED[free] = slot;
+        save();
+        broadcast();
+        return free;
+    }
+
+    /** The material string a curved-edge index points at (the default when unused). */
+    public static String curvedMaterialAt(int index, boolean isClient) {
+        if (index < 0 || index >= CURVED_SLOTS) {
+            return DEFAULT;
+        }
+        int slot = isClient ? clientCurvedSlot.applyAsInt(index) : SERVER_CURVED[index];
+        return slot < 0 ? DEFAULT : materialAt(slot, isClient);
+    }
+
     static void load(MinecraftServer minecraftServer) {
         server = minecraftServer;
         path = minecraftServer.getSavePath(WorldSavePath.ROOT).resolve("station_announcer").resolve("materials.json").normalize();
         java.util.Arrays.fill(SERVER_SLOTS, null);
+        java.util.Arrays.fill(SERVER_CURVED, -1);
         SERVER_SLOTS[0] = DEFAULT;
         try {
             if (Files.exists(path)) {
-                JsonArray slots = JsonParser.parseString(Files.readString(path)).getAsJsonObject().getAsJsonArray("slots");
+                JsonObject rootIn = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+                JsonArray curved = rootIn.getAsJsonArray("curved");
+                for (int i = 0; curved != null && i < Math.min(CURVED_SLOTS, curved.size()); i++) {
+                    JsonElement e = curved.get(i);
+                    int slot = e == null || e.isJsonNull() ? -1 : e.getAsInt();
+                    SERVER_CURVED[i] = slot >= 0 && slot < SLOTS ? slot : -1;
+                }
+                JsonArray slots = rootIn.getAsJsonArray("slots");
                 for (int i = 1; slots != null && i < Math.min(SLOTS, slots.size()); i++) {
                     JsonElement e = slots.get(i);
                     SERVER_SLOTS[i] = e == null || e.isJsonNull() ? null : e.getAsString();
@@ -239,6 +325,7 @@ public final class MaterialPalette {
         server = null;
         path = null;
         java.util.Arrays.fill(SERVER_SLOTS, null);
+        java.util.Arrays.fill(SERVER_CURVED, -1);
     }
 
     private static void save() {
@@ -255,6 +342,11 @@ public final class MaterialPalette {
         }
         JsonObject root = new JsonObject();
         root.add("slots", slots);
+        JsonArray curved = new JsonArray();
+        for (int slot : SERVER_CURVED) {
+            curved.add(slot);
+        }
+        root.add("curved", curved);
         try {
             Files.createDirectories(path.getParent());
             Files.writeString(path, GSON.toJson(root));
@@ -268,6 +360,11 @@ public final class MaterialPalette {
         buf.writeVarInt(SLOTS);
         for (String slot : SERVER_SLOTS) {
             buf.writeString(slot == null ? "" : slot, MAX_MATERIAL_LENGTH);
+        }
+        // Trailing (older clients stop reading before it): the curved-edge palette.
+        buf.writeVarInt(CURVED_SLOTS);
+        for (int slot : SERVER_CURVED) {
+            buf.writeVarInt(slot + 1);
         }
         return buf;
     }

@@ -1,0 +1,137 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "station_announcer:block/cctv_steel",
+    "steel": "station_announcer:block/cctv_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        5.5,
+        8,
+        15
+      ],
+      "to": [
+        10.5,
+        14,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            2,
+            10.5,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            2,
+            10.5,
+            8
+          ],
+          "texture": "#steel",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            15,
+            2,
+            16,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            2,
+            1,
+            8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            15,
+            10.5,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            0,
+            10.5,
+            1
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        7.25,
+        10.5,
+        7.25
+      ],
+      "to": [
+        8.75,
+        12,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            4,
+            8.75,
+            5.5
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            7.25,
+            4,
+            15,
+            5.5
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            1,
+            4,
+            8.75,
+            5.5
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            7.25,
+            8.75,
+            15
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            1,
+            8.75,
+            8.75
+          ],
+          "texture": "#steel"
+        }
+      }
+    }
+  ]
+}

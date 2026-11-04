@@ -182,6 +182,10 @@
       "id": "station_announcer:turnstile_heet",
       "required": false
     },
+    {
+      "id": "station_announcer:turnstile_heet_exit",
+      "required": false
+    },
     "station_announcer:subway_stairs",
     "station_announcer:subway_stairs_old",
     "station_announcer:subway_stair_divider",
@@ -342,6 +346,17 @@
     "station_announcer:material_wall",
     "station_announcer:material_fence",
     "station_announcer:material_mixed_slab",
-    "station_announcer:material_vertical_slab"
+    "station_announcer:material_vertical_slab",
+    "station_announcer:cctv_camera",
+    "station_announcer:cctv_crt_hanging",
+    "station_announcer:cctv_crt_wall",
+    "station_announcer:cctv_lcd_hanging",
+    "station_announcer:cctv_lcd_wall",
+    "station_announcer:station_light_corner",
+    "station_announcer:esi_roof_flat",
+    "station_announcer:esi_post_named",
+    "station_announcer:esi_windscreen_sign",
+    "station_announcer:mta_sign_pole",
+    "station_announcer:mta_sign_arm"
   ]
 }

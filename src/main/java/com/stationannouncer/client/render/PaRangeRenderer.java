@@ -87,7 +87,7 @@ public final class PaRangeRenderer {
         ClientPlayerEntity player = client.player;
         ClientWorld world = context.world();
         MatrixStack matrices = context.matrixStack();
-        VertexConsumerProvider consumers = context.consumers();
+        VertexConsumerProvider consumers = OverlayBuffers.get();
         if (player == null || world == null || matrices == null || consumers == null) {
             return;
         }

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "station_announcer:item/subway_handrail_floating__slope_bottom"
+  }
+}

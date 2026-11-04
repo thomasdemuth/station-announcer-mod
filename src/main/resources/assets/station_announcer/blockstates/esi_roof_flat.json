@@ -1,0 +1,219 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "axis": "x"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_deck"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "south": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_side_s"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "north": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_side_n"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "east": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_end_e"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "west": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_end_w"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "south": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_se"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "south": "false",
+    "west": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_sw"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "north": "false",
+    "east": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_ne"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "north": "false",
+    "west": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_nw"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "beam": "true"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_frame"
+   }
+  },
+  {
+   "when": {
+    "axis": "x",
+    "hang": "true"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_hang"
+   }
+  },
+  {
+   "when": {
+    "axis": "z"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_deck",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "west": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_side_s",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "east": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_side_n",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "south": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_end_e",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "north": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_end_w",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "west": "false",
+    "south": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_se",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "west": "false",
+    "north": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_sw",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "east": "false",
+    "south": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_ne",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "east": "false",
+    "north": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_corner_nw",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "beam": "true"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_frame",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "axis": "z",
+    "hang": "true"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/esi_roof_flat_hang",
+    "y": 90
+   }
+  }
+ ]
+}

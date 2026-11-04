@@ -25,6 +25,13 @@ final class CrewState {
     volatile long lastVigilAck;
     /** The current driver has started the train up (reset whenever the driver changes). */
     volatile boolean startedUp;
+    /** Conductor's window is down (reported by the guard's client; CONDUCTOR_PLAN.md §3.2). */
+    volatile boolean windowDown;
+    /** Wall-clock time of the guard's last reopen press (handled once by the simulator). */
+    volatile long reopenRequest;
+    /** Zebra-board berth report for this stop (CrewProtocol.ACT_BERTH_* / ACT_POINTED) and when it came. */
+    volatile byte berth;
+    volatile long berthAt;
 
     // ---- written on the simulator thread
     volatile boolean driverAboard;
@@ -53,6 +60,24 @@ final class CrewState {
     volatile boolean doorFaultRolled;
     volatile long lastAlarmRoll;
 
+    // ---- conductor, written on the simulator thread
+    /** The guard's riding car (from MTR's riding list), −1 = unknown. */
+    volatile int guardCar = -1;
+    /** Cars exist behind the guard's car in the direction of travel (two-part doors apply). */
+    volatile boolean hasRear;
+    /** Closed door parts at this stop ({@link CrewProtocol#PART_REAR} | {@link CrewProtocol#PART_FRONT}). */
+    volatile int partsMask;
+    volatile long reopenHandled;
+    /** Solo conductor: an automatic train with a guard and no driver; the guard works the doors. */
+    volatile boolean solo;
+    /** Solo conductor: the guard opened the doors at this stop and has not closed them all yet. */
+    volatile boolean soloDoorsWanted;
+    /** Solo conductor: MTR asked to depart (first held startUp) at this wall time, 0 = not yet. */
+    /** Solo conductor: MTR wanted to open the doors at this stop (a door stop: departure waits for the guard). */
+    volatile boolean soloOpenOffered;
+    volatile long soloDepartWanted;
+    volatile boolean soloTimeoutTold;
+
     CrewState(long vehicleId) {
         this.vehicleId = vehicleId;
     }
@@ -65,6 +90,16 @@ final class CrewState {
     /** The driver buzzed since the train came to a stand. */
     boolean driverReady() {
         return !moving && lastDriverBuzz > stopStart;
+    }
+
+    /** A zebra board is in sight at this stop and has not been pointed at. */
+    boolean pointNeeded() {
+        return !moving && berth == CrewProtocol.ACT_BERTH_BOARD && berthAt >= stopStart;
+    }
+
+    /** The conductor pointed at the zebra board at this stop. */
+    boolean pointed() {
+        return !moving && berth == CrewProtocol.ACT_POINTED && berthAt >= stopStart;
     }
 
     long lastBuzzFrom(UUID uuid) {

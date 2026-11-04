@@ -40,6 +40,7 @@ class SystemTtsBackend {
         float clamped = MathHelper.clamp(volume, 0.0f, 1.0f);
         List<String> command = buildCommand(sanitized, clamped, ClientConfig.get().voice);
         if (command == null) {
+            TtsManager.reportFailure();
             return false;
         }
         int startedGeneration = generation.get();
@@ -60,10 +61,14 @@ class SystemTtsBackend {
                     stopCurrent(); // stop() raced our launch: kill the fresh process too
                     return;
                 }
-                process.waitFor();
+                int exit = process.waitFor();
+                if (exit != 0 && startedGeneration == generation.get()) {
+                    TtsManager.reportFailure(); // the engine ran but could not speak (and was not stopped by us)
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
+                TtsManager.reportFailure();
                 if (!warned) {
                     warned = true;
                     StationAnnouncer.LOGGER.warn("System TTS command failed: {}", command.get(0), e);

@@ -1,0 +1,69 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "station_announcer:block/cctv_steel",
+    "steel": "station_announcer:block/cctv_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        15,
+        7
+      ],
+      "to": [
+        8,
+        16,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            15,
+            1
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            1,
+            0,
+            8,
+            1
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            7,
+            0,
+            9,
+            1
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            1,
+            7,
+            8,
+            9
+          ],
+          "texture": "#steel",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [
+            1,
+            7,
+            8,
+            9
+          ],
+          "texture": "#steel"
+        }
+      }
+    }
+  ]
+}

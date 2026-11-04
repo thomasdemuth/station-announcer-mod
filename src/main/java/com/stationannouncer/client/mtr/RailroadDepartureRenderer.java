@@ -118,6 +118,9 @@ public class RailroadDepartureRenderer implements BlockEntityRenderer<RailroadPi
         if (departures.isEmpty()) {
             painter.textCentered(board.noPlatforms() ? "NO NEARBY PLATFORM" : "NO DEPARTURES",
                     CANVAS_WIDTH / 2.0f, y + 40, 14, TEXT_DIM);
+            if (board.noPlatforms()) {
+                painter.textCentered("USE MTR BRUSH", CANVAS_WIDTH / 2.0f, y + 60, 14, TEXT_DIM);
+            }
             matrices.pop();
             return;
         }

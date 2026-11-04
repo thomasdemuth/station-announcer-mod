@@ -382,9 +382,9 @@ body {
 	background: currentColor; color: var(--card);
 	border: 3.5px solid var(--ink); margin-top: 3px; z-index: 1; flex: none;
 }
-/* express-skipped: a smaller, thinner, HOLLOW ring — the map's local-only mark
-   (the rail behind it shows through, exactly as it does on the canvas) */
-.lv-dot.open { width: 9px; height: 9px; border-width: 2px; margin-top: 4px; background: transparent; }
+/* express-skipped: a smaller solid black dot with a white ring — the map's local-only mark */
+.lv-dot.open { width: 9px; height: 9px; border-width: 2px; margin-top: 4px; background: #111214;
+	border-color: #fff !important; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 .lv-rail { position: absolute; top: 13px; bottom: -4px; width: 4px; border-radius: 2px; }
 .lv-body { padding-bottom: 10px; min-width: 0; }
 .lv-name { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
@@ -424,13 +424,42 @@ body {
 	padding: 0 2px; margin: -2px -2px 0 0;
 }
 .fc-close:hover { color: var(--ink); }
-.fc-next {
-	margin-top: 9px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
-	font-size: 12.5px; color: var(--ink);
+.floatcard { width: 268px; }
+.bullet.md { width: 26px; height: 26px; font-size: 14px; }
+.bullet.xs { width: 14px; height: 14px; font-size: 8.5px; margin-left: 2px; }
+.fc-status {
+	margin-top: 10px; padding: 7px 9px; border-radius: 8px; background: var(--field);
+	display: flex; align-items: baseline; gap: 4px; font-size: 13px;
 }
-.fc-key { font-size: 10.5px; font-weight: 700; letter-spacing: 1px; color: var(--ink-3); text-transform: uppercase; }
-.fc-plat { font-size: 11.5px; color: var(--ink-2); }
-.fc-facts { margin-top: 5px; font-size: 12px; color: var(--ink-2); }
+.fc-k { font-size: 10.5px; font-weight: 700; letter-spacing: .8px; color: var(--ink-3); text-transform: uppercase; }
+.fc-sp { flex: 1; }
+.fc-tag { font-size: 11px; color: var(--live); font-weight: 600; }
+.fc-ontime, .fc-late, .fc-early { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.fc-ontime { color: var(--live); }
+.fc-late { color: var(--pin); }
+.fc-early { color: var(--accent); }
+.fc-strip { list-style: none; margin: 10px 0 0; padding: 0; }
+.fc-strip li {
+	position: relative; display: flex; align-items: center; gap: 6px;
+	min-height: 24px; padding-left: 20px; font-size: 12.5px;
+}
+/* the line itself: a bar in the line colour joining the dots */
+.fc-strip li::before {
+	content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 4px; background: var(--lc);
+}
+.fc-strip li.first::before { top: 50%; }
+.fc-strip li.last::before { bottom: 50%; }
+.fc-strip li.first.last::before { display: none; }
+.fc-dot {
+	position: absolute; left: 2px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+	border-radius: 50%; background: var(--card); border: 2px solid var(--ink); box-sizing: border-box;
+}
+.fc-strip li.first .fc-dot { border-color: var(--lc); background: var(--lc); box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--lc); }
+.fc-stop { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-strip li.first .fc-stop { font-weight: 800; }
+.fc-xfer { display: inline-flex; flex: none; }
+.fc-eta { margin-left: auto; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fc-facts { margin-top: 8px; font-size: 11.5px; color: var(--ink-3); }
 .fc-follow {
 	margin-top: 11px; width: 100%; padding: 7px 10px;
 	font-family: var(--font); font-size: 12.5px; font-weight: 700;
@@ -777,7 +806,7 @@ body {
 	.stpanel:not(.hidden) ~ #zoomer,
 	.stpanel:not(.hidden) ~ #attrib { right: 18px; }
 	.stpanel:not(.hidden) ~ #zoomer { bottom: calc(46% + 34px); }
-	.floatcard { width: 210px; }
+	.floatcard { width: 244px; }
 	.followpill { font-size: 12px; padding: 7px 13px; }
 	/* the planner sheet owns the top-left, so guidance moves to the BOTTOM of the map */
 	.trackbanner {
@@ -822,3 +851,38 @@ body {
 /* ---- station layouts (feature 12) ---- */
 .stop-sub.steps { opacity: 0.85; font-size: 0.92em; }
 .st-accnote { margin-top: 4px; opacity: 0.6; font-size: 0.85em; }
+.layer-sub { margin: 6px 0 0; padding: 4px 6px 0; border-top: 1px solid var(--hair);
+	font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+
+/* ---------------- line strip map (map.js stripMapHtml) ---------------- */
+.sm { margin-top: 4px; }
+.sm-legend { display: flex; flex-direction: column; gap: 3px; margin: 0 0 8px; }
+.sm-leg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.sm-leg .bullet.xs { margin-left: 0; }
+.sm-legcol, .sm-colno {
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 14px; height: 14px; border-radius: 3px; font-size: 9.5px; font-weight: 700;
+	background: var(--field); color: var(--ink-3);
+}
+.sm-row { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 4px; border-radius: 6px; cursor: pointer; }
+.sm-row:hover { background: var(--field); }
+.sm-headrow { min-height: 18px; cursor: default; }
+.sm-headrow:hover { background: none; }
+.sm-cols { display: flex; flex: none; align-self: stretch; }
+.sm-col { position: relative; width: 16px; display: flex; align-items: center; justify-content: center; }
+.sm-bar { position: absolute; left: 50%; width: 5px; margin-left: -2.5px; background: var(--lc); }
+.sm-bar.t { top: -1px; bottom: 50%; }
+.sm-bar.b { top: 50%; bottom: -1px; }
+.sm-bar.off { background: none; border-left: 2px dotted var(--lc); width: 0; margin-left: -1px; opacity: .55; }
+.sm-dot {
+	position: relative; z-index: 1; width: 9px; height: 9px; border-radius: 50%;
+	background: #111214; box-shadow: 0 0 0 2px #fff;
+}
+.sm-dot.big { width: 11px; height: 11px; background: #fff; box-shadow: 0 0 0 2.5px #111214; }
+:root[data-theme="dark"] .sm-dot.big { box-shadow: 0 0 0 2.5px #000, 0 0 0 4px #fff; }
+.sm-pass { position: relative; z-index: 1; width: 3px; height: 3px; }
+.sm-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px;
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-name.term { font-weight: 800; }
+.sm-xfer { display: inline-flex; flex: none; }
+.sm-time { flex: none; width: 42px; text-align: right; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }

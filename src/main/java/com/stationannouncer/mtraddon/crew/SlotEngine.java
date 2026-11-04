@@ -74,6 +74,10 @@ public final class SlotEngine {
 
     /** manual siding id → claim. */
     static final ConcurrentHashMap<Long, Claim> CLAIMS = new ConcurrentHashMap<>();
+    /** Conductor mode: vehicle id → its claim, from the yard start until the run ends. */
+    static final ConcurrentHashMap<Long, Claim> COMPUTER = new ConcurrentHashMap<>();
+    /** The yard start is ignored while the simulator clock runs this far ahead of the wall (Instant Deploy's replay). */
+    private static final long REPLAY_SLACK_MILLIS = 5_000;
 
     enum State { PENDING, RUNNING, REINSTATE, ENDED }
 
@@ -96,6 +100,13 @@ public final class SlotEngine {
         final List<RowDef> rows;
         /** The manual siding's stop times line up with the slot's by order (same baked sequence). */
         final boolean manualTimesMatch;
+        /**
+         * Conductor mode: the claim was made by a GUARD with no driver on the train. The train leaves
+         * the yard by itself at {@link #manualYard} once the guard is aboard ({@link #conductorYardStart})
+         * and runs on MTR's automatic driving while no driver is aboard ({@link #computerDrives}); the
+         * guard works the doors (CrewEngine's solo conductor rules).
+         */
+        final boolean conductor;
         /** Absolute yard time of the slot's occurrence on the automatic siding, and the manual train's. */
         long slotYard;
         long manualYard;
@@ -112,8 +123,9 @@ public final class SlotEngine {
 
         Claim(long manualSidingId, UUID driver, long autoSidingId, int index, String label, String routeName,
               String routeNumber, int routeColor, String destination, List<RowDef> rows,
-              boolean manualTimesMatch, long slotYard, long manualYard) {
+              boolean manualTimesMatch, long slotYard, long manualYard, boolean conductor) {
             this.manualSidingId = manualSidingId;
+            this.conductor = conductor;
             this.driver = driver;
             this.autoSidingId = autoSidingId;
             this.index = index;
@@ -146,7 +158,7 @@ public final class SlotEngine {
     /** One slot the picker offers. Times are simulator-clock millis. */
     public record Option(long autoSidingId, int index, long slotYard, long manualYard, String firstStop,
                          long firstDeparture, String routeName, String routeNumber, int routeColor,
-                         String destination, boolean claimedByYou) {
+                         String destination, boolean claimedByYou, boolean conductor) {
     }
 
     private SlotEngine() {
@@ -201,7 +213,7 @@ public final class SlotEngine {
                     options.add(new Option(auto.getId(), i, occurrence, occurrence + first.startTime - manualFirst,
                             FeedBuilder.stationName(simulator, first.platformId), occurrence + first.endTime,
                             firstLang(route.getName()), firstLang(route.getRouteNumber()), route.getColor(),
-                            destinationOf(simulator, autoTimes), mine));
+                            destinationOf(simulator, autoTimes), mine, mine && own.conductor));
                 }
             }
         }
@@ -249,7 +261,7 @@ public final class SlotEngine {
      * siding. Returns null on success, else a CrewProtocol message code. Simulator thread.
      */
     static Byte claim(Simulator simulator, long manualSidingId, long autoSidingId, int index, long wantedYard,
-                      UUID driver, Collection<DepotGroup> groups) {
+                      UUID driver, Collection<DepotGroup> groups, boolean conductor) {
         Siding manual = simulator.sidingIdMap.get(manualSidingId);
         Siding auto = simulator.sidingIdMap.get(autoSidingId);
         if (manual == null || auto == null || !manual.getIsManual() || auto.getIsManual() || manual.area == null
@@ -306,10 +318,11 @@ public final class SlotEngine {
         String label = clock(simulator, slotYard + autoTimes.get(0).endTime) + " · "
                 + (number.isEmpty() ? firstLang(route.getName()) : number) + " to " + destination;
         CLAIMS.put(manualSidingId, new Claim(manualSidingId, driver, autoSidingId, index, label,
-                firstLang(route.getName()), number, route.getColor(), destination, rows, match, slotYard, manualYard));
-        StationAnnouncer.LOGGER.info("[slot] {} claimed {} (auto siding {}, index {}, yard {} / manual yard {}, "
+                firstLang(route.getName()), number, route.getColor(), destination, rows, match, slotYard, manualYard, conductor));
+        StationAnnouncer.LOGGER.info("[slot] {} claimed {}{} (auto siding {}, index {}, yard {} / manual yard {}, "
                         + "manualTimesMatch={}, stops auto {} / manual {})",
-                driver, label, autoSidingId, index, slotYard, manualYard, match, autoTimes.size(), manualTimes.size());
+                driver, label, conductor ? " in CONDUCTOR MODE" : "", autoSidingId, index, slotYard, manualYard, match,
+                autoTimes.size(), manualTimes.size());
         return null;
     }
 
@@ -388,6 +401,61 @@ public final class SlotEngine {
         claim.vehicleId = vehicleId;
         claim.yardDeparted = original;
         return claim.manualYard;
+    }
+
+    /**
+     * Conductor mode, from the HEAD of {@code Vehicle.isCurrentlyManual()}: true = this train is
+     * driven by MTR's automatic driving although its guard holds a key MTR counts as a driver's. Only
+     * while the run is live and no driver is aboard (a driver who boards takes over, MTR-native).
+     * Simulator thread; one {@code isEmpty()} when nobody conducts.
+     */
+    public static boolean computerDrives(long vehicleId) {
+        if (COMPUTER.isEmpty()) {
+            return false;
+        }
+        Claim claim = COMPUTER.get(vehicleId);
+        if (claim == null) {
+            return false;
+        }
+        if (!claim.live()) {
+            COMPUTER.remove(vehicleId, claim);
+            return false;
+        }
+        CrewState crew = CrewService.VEHICLES.get(vehicleId);
+        return crew == null || !crew.driverAboard;
+    }
+
+    /**
+     * Conductor mode, from the TAIL of {@code Vehicle.simulateInDepot()}: at the run's yard time,
+     * with its guard aboard and no driver, the train leaves the siding by itself — the start MTR
+     * makes for a manual train only when a driver takes power. Simulator thread; the client
+     * (integrated server shares this JVM) never gets here ({@code data} is not a Simulator).
+     */
+    public static void conductorYardStart(Vehicle vehicle, long sidingId, Data data) {
+        if (CLAIMS.isEmpty() || !(data instanceof Simulator)) {
+            return;
+        }
+        Claim claim = CLAIMS.get(sidingId);
+        if (claim == null || !claim.conductor || claim.state != State.PENDING) {
+            return;
+        }
+        long now = data.getCurrentMillis();
+        if (now < claim.manualYard || now > System.currentTimeMillis() + REPLAY_SLACK_MILLIS) {
+            return;
+        }
+        CrewState crew = CrewService.VEHICLES.get(vehicle.getId());
+        if (crew == null || !crew.guardAboard || crew.driverAboard || !claim.driver.equals(crew.guard)) {
+            return;
+        }
+        if (claim.vehicleId != vehicle.getId()) {
+            claim.vehicleId = vehicle.getId();
+            claim.yardDeparted = now;
+            StationAnnouncer.LOGGER.info("[slot] {}: conductor mode, the computer takes the train out of the yard", claim.label);
+        }
+        COMPUTER.put(vehicle.getId(), claim);
+        // Same call MTR makes for a driver's start (simulateInDepot, javap 4.0.1); a no-op while the
+        // doors' cooldown runs, so it is simply tried again next tick. track() promotes the claim.
+        vehicle.startUp(-1, claim.manualYard);
     }
 
     // ===================================================================== engine
@@ -558,6 +626,7 @@ public final class SlotEngine {
     }
 
     private static void end(Claim claim, long now, String why) {
+        COMPUTER.remove(claim.vehicleId, claim);
         if (claim.state != State.ENDED) {
             claim.state = State.ENDED;
             claim.endedAt = now;
@@ -599,6 +668,7 @@ public final class SlotEngine {
 
     static void clearAll() {
         CLAIMS.clear();
+        COMPUTER.clear();
     }
 
     // ==================================================================== helpers

@@ -51,6 +51,10 @@ import java.util.List;
  *     writeVarInt(metres)
  * after legs:
  * writeLong(plannedArriveMs)        // 0 = unknown
+ * OPTIONAL trailer (2026-10-27, read only when bytes remain):
+ * writeVarInt(adviceCount)          // max 24, one per ride with a boarding tip
+ * per tip: writeVarInt(legIndex), writeByte(zone 0 rear | 1 middle | 2 front),
+ *          writeString(reason, 64)  // "for Exit A", "for the change to the 2"
  * </pre>
  *
  * <p><b>Why the names and positions are on the wire at all.</b> v1 carried only IDS and
@@ -189,6 +193,21 @@ public final class NavNetworking {
             }
         }
         buf.writeLong(Math.max(0, journey.plannedArriveMs()));
+        // where to stand on the train (BoardingAdvice); never fatal
+        List<BoardingAdvice.Advice> tips;
+        try {
+            tips = BoardingAdvice.advise(journey);
+        } catch (Throwable throwable) {
+            tips = List.of();
+        }
+        int tipCount = Math.min(tips.size(), MAX_LEGS);
+        buf.writeVarInt(tipCount);
+        for (int i = 0; i < tipCount; i++) {
+            BoardingAdvice.Advice tip = tips.get(i);
+            buf.writeVarInt(Math.max(0, Math.min(tip.legIndex(), MAX_LEGS - 1)));
+            buf.writeByte(tip.zone());
+            buf.writeString(text(tip.reason(), MAX_NAME_LENGTH), MAX_NAME_LENGTH);
+        }
         return buf;
     }
 

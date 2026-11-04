@@ -22,18 +22,20 @@ import java.util.Map;
  * with the ramp segment it measures from and meets its neighbours' rails at
  * the block boundary (both ends of a 1:12 segment are shared heights).
  *
- * <p>Tubes are octagons whose cross-section stays VERTICAL as they climb
- * (sheared, not tilted): at 4.76° that is invisible, and it makes two
- * neighbours' tube ends identical polygons, so joints need no end faces and
- * nothing is ever coplanar across them. Corner and end fittings are slightly
- * fatter elbows (the turnstile tubing's cast fittings); every leg stops at a
- * fitting or post face rather than overlapping the leg it turns into.</p>
+ * <p>Tubes are square (2026-10-31: every rail the same square section as
+ * the subway handrails — the octagons read as stars), with a cross-section
+ * that stays VERTICAL as they climb (sheared, not tilted): at 4.76° that is
+ * invisible, and it makes two neighbours' tube ends identical squares, so
+ * joints need no end faces. Corner and end fittings are slightly fatter
+ * square blocks; every leg stops at a fitting or post face rather than
+ * overlapping the leg it turns into.</p>
  */
 @Environment(EnvType.CLIENT)
 public final class RampRailGeometry implements ShapeModel.Geometry {
     private static final ShapeModel.Tex STEEL = new ShapeModel.Tex.Fixed("steel");
     private static final ShapeModel.Tex GLASS = new ShapeModel.Tex.Fixed("glass");
-    private static final float COS_22 = (float) Math.cos(Math.toRadians(22.5));
+    private static final float COS_45 = (float) Math.cos(Math.toRadians(45));
+    private static final int SIDES = 4;
     /** Leg ends stop this far from a fitting / post centre. */
     private static final float GAP = 1f;
 
@@ -181,7 +183,7 @@ public final class RampRailGeometry implements ShapeModel.Geometry {
         c.flush();
     }
 
-    /** Octagonal tube along the line, dy below/above the rail centre. */
+    /** Square tube along the line, dy below/above the rail centre. */
     private static void tube(Ctx ctx, float cx, float za, float zb, float dy, boolean capA, boolean capB, float r, int rot) {
         Ctx c = ctx.turned(rot);
         c.bar(cx, c.rail(za) + dy, za, cx, c.rail(zb) + dy, zb, r, STEEL, capA, capB);
@@ -342,7 +344,7 @@ public final class RampRailGeometry implements ShapeModel.Geometry {
             return RampRailBlock.bottom(state, z);
         }
 
-        /** Octagonal tube from A to B (mostly horizontal); the cross-section stays vertical. */
+        /** Square tube from A to B (mostly horizontal); the cross-section stays vertical. */
         void bar(float ax, float ay, float az, float bx, float by, float bz, float r, ShapeModel.Tex tex,
                  boolean capA, boolean capB) {
             float dx = bx - ax, dz = bz - az;
@@ -351,19 +353,19 @@ public final class RampRailGeometry implements ShapeModel.Geometry {
                 return;
             }
             float px = dz / hl, pz = -dx / hl;
-            float big = r / COS_22;
-            float[][] pa = new float[8][], pb = new float[8][];
-            for (int k = 0; k < 8; k++) {
-                double th = Math.toRadians(-22.5 + 45 * k);
+            float big = r / COS_45;
+            float[][] pa = new float[SIDES][], pb = new float[SIDES][];
+            for (int k = 0; k < SIDES; k++) {
+                double th = Math.toRadians(-45 + 90 * k);
                 float u = (float) (big * Math.cos(th)), v = (float) (big * Math.sin(th));
                 pa[k] = new float[]{ax + u * px, ay + v, az + u * pz};
                 pb[k] = new float[]{bx + u * px, by + v, bz + u * pz};
             }
             float len = (float) Math.sqrt(dx * dx + dz * dz + (by - ay) * (by - ay));
             float u0 = 0.5f, u1 = 0.5f + Math.min(15f, len);
-            for (int k = 0; k < 8; k++) {
-                int k1 = (k + 1) % 8;
-                double mid = Math.toRadians(45 * k);
+            for (int k = 0; k < SIDES; k++) {
+                int k1 = (k + 1) % SIDES;
+                double mid = Math.toRadians(90 * k);
                 float nu = (float) Math.cos(mid), nv = (float) Math.sin(mid);
                 float nx = nu * px, ny = nv, nz = nu * pz;
                 float[] band = band(nv);
@@ -381,23 +383,23 @@ public final class RampRailGeometry implements ShapeModel.Geometry {
             }
         }
 
-        /** Vertical octagonal post at (x, z). */
+        /** Vertical square post at (x, z). */
         void vbar(float x, float z, float y0, float y1, float r, ShapeModel.Tex tex, boolean capBottom, boolean capTop) {
             if (y1 - y0 < 0.05f) {
                 return;
             }
-            float big = r / COS_22;
-            float[][] lo = new float[8][], hi = new float[8][];
-            for (int k = 0; k < 8; k++) {
-                double th = Math.toRadians(-22.5 + 45 * k);
+            float big = r / COS_45;
+            float[][] lo = new float[SIDES][], hi = new float[SIDES][];
+            for (int k = 0; k < SIDES; k++) {
+                double th = Math.toRadians(-45 + 90 * k);
                 float u = (float) (big * Math.cos(th)), w = (float) (big * Math.sin(th));
                 lo[k] = new float[]{x + u, y0, z + w};
                 hi[k] = new float[]{x + u, y1, z + w};
             }
             float u1 = 0.5f + Math.min(15f, y1 - y0);
-            for (int k = 0; k < 8; k++) {
-                int k1 = (k + 1) % 8;
-                double mid = Math.toRadians(45 * k);
+            for (int k = 0; k < SIDES; k++) {
+                int k1 = (k + 1) % SIDES;
+                double mid = Math.toRadians(90 * k);
                 float nx = (float) Math.cos(mid), nz = (float) Math.sin(mid);
                 float[] v = {lo[k][0], lo[k][1], lo[k][2], lo[k1][0], lo[k1][1], lo[k1][2],
                         hi[k1][0], hi[k1][1], hi[k1][2], hi[k][0], hi[k][1], hi[k][2]};
@@ -412,9 +414,9 @@ public final class RampRailGeometry implements ShapeModel.Geometry {
             }
         }
 
-        /** Octagon end as three quads. */
+        /** Square end as one quad. */
         private void cap(float[][] p, float nx, float ny, float nz, ShapeModel.Tex tex) {
-            int[][] quads = {{0, 1, 2, 3}, {0, 3, 4, 7}, {4, 5, 6, 7}};
+            int[][] quads = {{0, 1, 2, 3}};
             float[] uv = {6, 6, 6, 8, 8, 8, 8, 6};
             for (int[] q : quads) {
                 float[] v = new float[12];

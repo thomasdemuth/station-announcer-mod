@@ -1,0 +1,58 @@
+{
+ "textures": {
+  "steel": "station_announcer:block/mta_sign_steel",
+  "particle": "#steel"
+ },
+ "elements": [
+  {
+   "from": [
+    13.5,
+    0,
+    7.5
+   ],
+   "to": [
+    14.5,
+    16,
+    8.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      0,
+      0,
+      16
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      1,
+      0,
+      0,
+      16
+     ],
+     "texture": "#steel"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      1,
+      16
+     ],
+     "texture": "#steel"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      1,
+      16
+     ],
+     "texture": "#steel"
+    }
+   }
+  }
+ ]
+}

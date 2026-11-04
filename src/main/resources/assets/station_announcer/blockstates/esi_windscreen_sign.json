@@ -1,0 +1,254 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "half": "lower",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower"
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "right": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower_end"
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "right": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower_end",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "right": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower_end",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "lower",
+        "right": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_lower_end",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_post"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_post",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_post",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_post",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_stub"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_stub",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_stub",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "left": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_stub",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "right": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_end"
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "right": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_end",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "right": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_end",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "half": "upper",
+        "right": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/esi/windscreen_sign_upper_end",
+        "y": 270
+      }
+    }
+  ]
+}

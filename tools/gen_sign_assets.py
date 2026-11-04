@@ -19,6 +19,22 @@ hanger rods / standing posts only at run ends (left=false / right=false).
     half  hanging   4..12       7..9       yes   (rods 12..16 at the ends)
     full  standing  0..16       7..9       yes
     half  standing  8..16       7..9       yes   (posts 0..8 at the ends)
+
+POLE (`mta_sign_pole`, MtaSignPoleBlock): ONE block for both mounts - stack it
+on top of a hanging sign up to the ceiling, or under a standing sign down to
+the floor. Its shaft is the sign's own 1 px end rod (x 1.5..2.5 / 13.5..14.5,
+z 7.5..8.5, same steel uv), so a rod or post continues it without a step.
+SIDE left / right / both picks which rod(s); UP / DOWN = a pole or a sign
+continues it that way. A free top end gets a ceiling flange, a free bottom
+end a foot plate; the shaft never draws its own up/down faces.
+
+WALL ARM (`mta_sign_arm`, MtaSignArmBlock): the L-bracket. A horizontal bar in
+the cell ABOVE a hanging sign (or on top of a pole stack), running along the
+sign's length; the sign's rods / the pole's shaft meet its underside (bar y
+0..1.5, z 7.25..8.75, rods end at the cell boundary). Authored along x
+(y 0 = axis x, y 90 = axis z: model +x -> world +z). Each end is `join` (the
+next arm cell continues it), `wall` (a solid face there: bolted flange plate)
+or `open` (the bar stops just past the outer rod with a collar).
 """
 import os
 import sys
@@ -26,6 +42,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_el2_assets as K  # noqa: E402
 import pngtool  # noqa: E402
+import atmo_common as A  # noqa: E402
 
 MOD = K.MOD
 
@@ -181,12 +198,176 @@ def build_icons():
         pngtool.write_png(os.path.join(icon_dir, f"{block}.png"), icon(size))
 
 
+# ------------------------------------------------------------------- pole
+
+ROD_X = (1.5, 2.5)          # left rod, model px (right = mirror_x: 13.5..14.5)
+ROD_Z = (7.5, 8.5)
+PLATE_X = (0.2, 3.8)        # flange / foot plate, never touching the cell edge
+PLATE_Z = (6.2, 9.8)
+COLLAR_X = (1.0, 3.0)
+COLLAR_Z = (7.0, 9.0)
+
+
+def _mid(w, h):
+    """A uv window in the lit middle columns of mta_sign_steel."""
+    return [5, 4, 5 + w, 4 + h]
+
+
+def _slab(x, y0, y1, z, faces, cull=None):
+    w, d, h = x[1] - x[0], z[1] - z[0], y1 - y0
+    uv = {"up": _mid(w, d), "down": _mid(w, d), "north": _mid(w, h), "south": _mid(w, h),
+          "east": _mid(d, h), "west": _mid(d, h)}
+    return K.box(x[0], y0, z[0], x[1], y1, z[1], "#steel", uv=uv, faces=faces, cull=cull)
+
+
+def pole_parts():
+    sides4 = ["north", "south", "east", "west"]
+    shaft = [K.box(ROD_X[0], 0, ROD_Z[0], ROD_X[1], 16, ROD_Z[1], "#steel", uv=[0, 0, 1, 16], faces=sides4)]
+    # ceiling flange: plate flush with the cell top (culled against a ceiling), collar under it
+    flange = [_slab(PLATE_X, 15.2, 16, PLATE_Z, ["up", "down", "north", "south", "east", "west"], cull=["up"]),
+              _slab(COLLAR_X, 14.4, 15.2, COLLAR_Z, ["down", "north", "south", "east", "west"])]
+    # foot plate on the floor, collar on it
+    foot = [_slab(PLATE_X, 0, 0.8, PLATE_Z, ["up", "down", "north", "south", "east", "west"], cull=["down"]),
+            _slab(COLLAR_X, 0.8, 1.6, COLLAR_Z, ["up", "north", "south", "east", "west"])]
+    return {"shaft": shaft, "flange": flange, "foot": foot}
+
+
+POLE_PROPS = {"facing": ["north", "east", "south", "west"], "side": ["left", "right", "both"],
+              "up": ["true", "false"], "down": ["true", "false"]}
+
+
+def build_pole():
+    tex = {"steel": "mta_sign_steel"}
+    parts = pole_parts()
+    for name, els in parts.items():
+        K.model(f"mta_sign_pole_{name}_left", els, tex)
+        K.model(f"mta_sign_pole_{name}_right", [K.mirror_x(e) for e in els], tex)
+    every = parts["shaft"] + parts["flange"] + parts["foot"]
+    K.model("mta_sign_pole_item", every + [K.mirror_x(e) for e in every], tex)
+    states = []
+    for facing, rot in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+        for side in ("left", "right"):
+            def ap(m):
+                a = {"model": f"{MOD}:block/mta_sign_pole_{m}_{side}"}
+                if rot:
+                    a["y"] = rot
+                return a
+            when = {"facing": facing, "side": f"{side}|both"}
+            states.append({"when": dict(when), "apply": ap("shaft")})
+            states.append({"when": dict(when, up="false"), "apply": ap("flange")})
+            states.append({"when": dict(when, down="false"), "apply": ap("foot")})
+    K.write_json(os.path.join(K.BLOCKSTATES, "mta_sign_pole.json"), {"multipart": states})
+    verify_pole(states)
+    K.write_json(os.path.join(K.ITEM_MODELS, "mta_sign_pole.json"), {
+        "parent": f"{MOD}:block/mta_sign_pole_item",
+        "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]}}})
+    K.write_json(os.path.join(K.DATA, "loot_tables/blocks/mta_sign_pole.json"), {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{MOD}:mta_sign_pole"}],
+                   "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+    K.write_json(os.path.join(K.DATA, "recipes/mta_sign_pole.json"), {
+        "type": "minecraft:crafting_shaped", "category": "building",
+        "key": {"N": {"item": "minecraft:iron_nugget"}, "D": {"item": "minecraft:gray_dye"}},
+        "pattern": ["N", "D", "N"], "result": {"item": f"{MOD}:mta_sign_pole", "count": 6},
+        "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["mtr"]}]})
+    A.upsert_lang({
+        "block.station_announcer.mta_sign_pole": "Subway Sign Pole",
+        "hint.station_announcer.mta_sign_pole": "Stack above a hanging Subway Sign up to the ceiling,\n"
+                                                "or below a standing one down to the floor\n"
+                                                "Alone: click left/right third for one rod"})
+    A.insert_into_tag("minecraft/tags/blocks/mineable/pickaxe.json", [f"{MOD}:mta_sign_pole"])
+
+
+def verify_pole(states):
+    """Every when-key/value must exist on MtaSignPoleBlock, and every model must exist."""
+    for part in states:
+        for key, val in part["when"].items():
+            assert key in POLE_PROPS, key
+            for v in val.split("|"):
+                assert v in POLE_PROPS[key], (key, v)
+        name = part["apply"]["model"].split("/")[-1]
+        assert os.path.exists(os.path.join(K.ASSETS, "models/block", name + ".json")), name
+
+
+# -------------------------------------------------------------------- arm
+
+ARM_Y = (0, 1.5)
+ARM_Z = (7.25, 8.75)
+ARM_PROPS = {"axis": ["x", "z"], "neg": ["join", "wall", "open"], "pos": ["join", "wall", "open"]}
+
+
+def _bar(x0, x1, faces):
+    return _slab((x0, x1), ARM_Y[0], ARM_Y[1], ARM_Z, faces)
+
+
+def arm_parts():
+    """Pieces for the NEG end (x 0..3); the pos end is mirror_x. Core x 3..13."""
+    sides = ["up", "down", "north", "south"]
+    core = [_bar(3, 13, sides)]
+    join = [_bar(0, 3, sides)]
+    # wall: flange plate on the wall face, bolted collar, bar into it
+    wall = [_slab((0, 0.8), -1.25, 2.75, (5.75, 10.25), ["up", "down", "north", "south", "east", "west"], cull=["west"]),
+            _slab((0.8, 1.6), -0.25, 1.75, (7.0, 9.0), ["up", "down", "north", "south", "east"]),
+            _bar(1.6, 3, sides)]
+    # open: bar ends 1 px past the outer rod (x 1.5..2.5) in a collar
+    open_ = [_slab((0.6, 1.4), -0.25, 1.75, (7.0, 9.0), ["up", "down", "north", "south", "east", "west"]),
+             _bar(1.4, 3, sides)]
+    return {"core": core, "join": join, "wall": wall, "open": open_}
+
+
+def build_arm():
+    tex = {"steel": "mta_sign_steel"}
+    parts = arm_parts()
+    K.model("mta_sign_arm_core", parts["core"], tex)
+    for end in ("join", "wall", "open"):
+        K.model(f"mta_sign_arm_neg_{end}", parts[end], tex)
+        K.model(f"mta_sign_arm_pos_{end}", [K.mirror_x(e) for e in parts[end]], tex)
+    K.model("mta_sign_arm_item", parts["core"] + parts["wall"] + [K.mirror_x(e) for e in parts["open"]], tex)
+    states = []
+    for axis, rot in (("x", 0), ("z", 90)):
+        def ap(m):
+            a = {"model": f"{MOD}:block/mta_sign_arm_{m}"}
+            if rot:
+                a["y"] = rot
+            return a
+        states.append({"when": {"axis": axis}, "apply": ap("core")})
+        for end in ("join", "wall", "open"):
+            states.append({"when": {"axis": axis, "neg": end}, "apply": ap(f"neg_{end}")})
+            states.append({"when": {"axis": axis, "pos": end}, "apply": ap(f"pos_{end}")})
+    K.write_json(os.path.join(K.BLOCKSTATES, "mta_sign_arm.json"), {"multipart": states})
+    for part in states:
+        for key, val in part["when"].items():
+            assert key in ARM_PROPS and val in ARM_PROPS[key], (key, val)
+        name = part["apply"]["model"].split("/")[-1]
+        assert os.path.exists(os.path.join(K.ASSETS, "models/block", name + ".json")), name
+    K.write_json(os.path.join(K.ITEM_MODELS, "mta_sign_arm.json"), {
+        "parent": f"{MOD}:block/mta_sign_arm_item",
+        "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 4, 0], "scale": [0.9, 0.9, 0.9]}}})
+    K.write_json(os.path.join(K.DATA, "loot_tables/blocks/mta_sign_arm.json"), {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{MOD}:mta_sign_arm"}],
+                   "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+    K.write_json(os.path.join(K.DATA, "recipes/mta_sign_arm.json"), {
+        "type": "minecraft:crafting_shaped", "category": "building",
+        "key": {"N": {"item": "minecraft:iron_nugget"}, "D": {"item": "minecraft:gray_dye"}},
+        "pattern": ["NDN"], "result": {"item": f"{MOD}:mta_sign_arm", "count": 6},
+        "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["mtr"]}]})
+    A.upsert_lang({
+        "block.station_announcer.mta_sign_arm": "Subway Sign Wall Arm",
+        "hint.station_announcer.mta_sign_arm": "Click a wall just above a hanging Subway Sign:\n"
+                                               "the arm sticks out of the wall, the sign hangs from it\n"
+                                               "Click the arm's end to make it longer"})
+    A.insert_into_tag("minecraft/tags/blocks/mineable/pickaxe.json", [f"{MOD}:mta_sign_arm"])
+
+
 def main():
     K.write_png("mta_sign_plate", tex_plate())
     K.write_png("mta_sign_steel", tex_steel())
     build_models()
     build_blockstates()
     build_icons()
+    build_pole()
+    build_arm()
     print("mta sign assets written")
 
 

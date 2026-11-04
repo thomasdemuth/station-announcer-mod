@@ -104,7 +104,7 @@ public final class RouteTrainPa {
             }
             Entry parsed = entry;
             server.execute(() -> {
-                if (routeId == 0 || !player.hasPermissionLevel(AddonServerConfig.get().editPermissionLevel)) {
+                if (routeId == 0 || !AddonServerConfig.canEdit(player)) {
                     return;
                 }
                 Map<Long, Entry> next = new HashMap<>(entries);

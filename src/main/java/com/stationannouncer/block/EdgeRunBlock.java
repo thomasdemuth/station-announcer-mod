@@ -27,10 +27,9 @@ public abstract class EdgeRunBlock extends FacingDecorBlock {
      * platform, so two perpendicular runs meet at the platform's corner
      * point with no corner cell: CORNER_RIGHT means the perpendicular run's
      * end cell is diagonally ahead-right, and this cell drops its right post
-     * (the other run's left post stands there); CORNER_LEFT is the mirror
-     * case and only records the fact.
+     * (the other run's left post stands there). (The mirror case drew nothing,
+     * so it has no property: a {@code corner_left} in an old save is ignored.)
      */
-    public static final BooleanProperty CORNER_LEFT = BooleanProperty.of("corner_left");
     public static final BooleanProperty CORNER_RIGHT = BooleanProperty.of("corner_right");
     /**
      * The bottom course of a run that stands against a PLATFORM SLAB: nothing of
@@ -40,13 +39,6 @@ public abstract class EdgeRunBlock extends FacingDecorBlock {
      * slab to bolt to and draws no bracket.
      */
     public static final BooleanProperty BOTTOM = BooleanProperty.of("bottom");
-    /**
-     * Concave (inner) platform corner: the cell BEHIND this one holds a
-     * perpendicular run whose panel line meets ours here, so this cell draws
-     * a second panel along that side edge (a return) to close the corner.
-     */
-    public static final BooleanProperty INNER_LEFT = BooleanProperty.of("inner_left");
-    public static final BooleanProperty INNER_RIGHT = BooleanProperty.of("inner_right");
     /**
      * A block placed IN the diagonal cell outside a convex platform corner:
      * the perpendicular run stands in FRONT of it (toward facing). Such a cell
@@ -71,18 +63,56 @@ public abstract class EdgeRunBlock extends FacingDecorBlock {
 
     public static final net.minecraft.state.property.EnumProperty<Corner> CORNER_CELL =
             net.minecraft.state.property.EnumProperty.of("corner_cell", Corner.class);
+    /**
+     * Concave (inner) platform corner: the cell BEHIND this one holds a
+     * perpendicular run whose panel line meets ours here, so this cell draws
+     * a second panel along that side edge (a return) to close the corner -
+     * on the left or the right (never both: the run behind faces one way).
+     * Saves from before 2026-10-29 had two booleans {@code inner_left} /
+     * {@code inner_right}; {@link com.stationannouncer.LegacyStates} converts them.
+     */
+    public static final net.minecraft.state.property.EnumProperty<Corner> INNER =
+            net.minecraft.state.property.EnumProperty.of("inner", Corner.class);
 
     public EdgeRunBlock(Settings settings, net.minecraft.util.shape.VoxelShape northShape) {
         super(settings, northShape);
-        setDefaultState(getDefaultState().with(LEFT, false).with(RIGHT, false)
-                .with(CORNER_LEFT, false).with(CORNER_RIGHT, false).with(BOTTOM, true)
-                .with(INNER_LEFT, false).with(INNER_RIGHT, false).with(CORNER_CELL, Corner.NONE));
+        BlockState state = with(getDefaultState(), LEFT, false);
+        setDefaultState((state.contains(INNER) ? state.with(INNER, Corner.NONE) : state)
+                .with(RIGHT, false).with(CORNER_RIGHT, false).with(BOTTOM, true).with(CORNER_CELL, Corner.NONE));
+    }
+
+    /**
+     * Only properties a model draws are block-state properties: every state
+     * costs memory and boot time whether it ever occurs or not. LEFT is drawn
+     * by the sign courses only (the board's run end; every course draws its
+     * left post regardless), INNER by every course but the doorway.
+     * Called from the Block constructor (before any field is set): answer
+     * with constants. A property dropped here is ignored when an old save
+     * names it.
+     */
+    protected boolean drawsLeft() {
+        return false;
+    }
+
+    protected boolean drawsInnerCorners() {
+        return true;
     }
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
         super.appendProperties(builder);
-        builder.add(LEFT, RIGHT, CORNER_LEFT, CORNER_RIGHT, BOTTOM, INNER_LEFT, INNER_RIGHT, CORNER_CELL);
+        builder.add(RIGHT, CORNER_RIGHT, BOTTOM, CORNER_CELL);
+        if (drawsLeft()) {
+            builder.add(LEFT);
+        }
+        if (drawsInnerCorners()) {
+            builder.add(INNER);
+        }
+    }
+
+    /** {@code state.with} for a property this block may not have. */
+    private static BlockState with(BlockState state, BooleanProperty property, boolean value) {
+        return state.contains(property) ? state.with(property, value) : state;
     }
 
     /** Same family (any course/kind of this run type) - the only thing a run joins. */
@@ -139,9 +169,7 @@ public abstract class EdgeRunBlock extends FacingDecorBlock {
         Direction left = right.getOpposite();
         // Convex platform corner: the perpendicular run's last cell sits
         // diagonally ahead of our run end; the two panels meet at a point.
-        BlockState atLeft = world.getBlockState(pos.offset(left).offset(facing));
         BlockState atRight = world.getBlockState(pos.offset(right).offset(facing));
-        boolean cornerLeft = sameFamily(atLeft) && atLeft.get(FACING) == right;
         // CORNER_RIGHT now means "extend the right post across the corner
         // square"; with a family block in the diagonal cell that cell's own
         // corner post fills the square instead
@@ -159,12 +187,12 @@ public abstract class EdgeRunBlock extends FacingDecorBlock {
                 cornerCell = Corner.LEFT;
             }
         }
-        return withExtras(state.with(RIGHT, joins(world, pos.offset(right), facing))
-                .with(LEFT, joins(world, pos.offset(left), facing))
-                .with(CORNER_LEFT, cornerLeft)
+        BlockState sides = with(state, LEFT, joins(world, pos.offset(left), facing));
+        if (sides.contains(INNER)) {
+            sides = sides.with(INNER, innerLeft ? Corner.LEFT : innerRight ? Corner.RIGHT : Corner.NONE);
+        }
+        return withExtras(sides.with(RIGHT, joins(world, pos.offset(right), facing))
                 .with(CORNER_RIGHT, cornerRight)
-                .with(INNER_LEFT, innerLeft)
-                .with(INNER_RIGHT, innerRight)
                 .with(CORNER_CELL, cornerCell)
                 .with(BOTTOM, boltsToSlab(world, pos, facing)), world, pos);
     }

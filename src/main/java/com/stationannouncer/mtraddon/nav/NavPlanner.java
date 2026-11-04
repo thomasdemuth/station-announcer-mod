@@ -848,7 +848,16 @@ public final class NavPlanner {
      * @return at most 8 characters, "" when nothing named the route
      */
     public static String routeLabel(String routeNumber, String routeName) {
+        // the Line style editor's bullet text wins, as on signs, PIDS and Map+
+        String styled = com.stationannouncer.mtraddon.LineStyles.styleFor(routeName).label();
+        if (styled != null && !styled.isEmpty()) {
+            return styled.length() <= 8 ? styled : styled.substring(0, 8);
+        }
         String number = displayName(routeNumber).trim();
+        // "IN" / "OUT" / "NB" … in the number box is a direction, not a bullet
+        if (DIRECTION_NUMBERS.contains(number.toUpperCase(java.util.Locale.ROOT))) {
+            number = "";
+        }
         if (!number.isEmpty()) {
             return number.length() <= 8 ? number : number.substring(0, 8);
         }
@@ -864,6 +873,9 @@ public final class NavPlanner {
         }
         return name.isEmpty() ? "" : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
     }
+
+    private static final java.util.Set<String> DIRECTION_NUMBERS = java.util.Set.of("IN", "OUT", "INBOUND",
+            "OUTBOUND", "NB", "SB", "EB", "WB", "UP", "DOWN", "CW", "CCW");
 
     /** MTR names are {@code "English|Other"}; only the first half is ever displayed. */
     public static String displayName(String name) {

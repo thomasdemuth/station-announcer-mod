@@ -2,7 +2,8 @@
  "multipart": [
   {
    "when": {
-    "facing": "north"
+    "facing": "north",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light__73c6ff"
@@ -11,7 +12,17 @@
   {
    "when": {
     "facing": "north",
-    "front": "false"
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_off__fab0ee"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "front": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_front__73c6ff"
@@ -20,7 +31,18 @@
   {
    "when": {
     "facing": "north",
-    "back": "false"
+    "front": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_front_off__fab0ee"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "back": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_back__73c6ff"
@@ -28,7 +50,18 @@
   },
   {
    "when": {
-    "facing": "east"
+    "facing": "north",
+    "back": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_back_off__fab0ee"
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light__73c6ff",
@@ -38,7 +71,18 @@
   {
    "when": {
     "facing": "east",
-    "front": "false"
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_off__fab0ee",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "front": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_front__73c6ff",
@@ -48,7 +92,19 @@
   {
    "when": {
     "facing": "east",
-    "back": "false"
+    "front": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_front_off__fab0ee",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "back": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_back__73c6ff",
@@ -57,7 +113,19 @@
   },
   {
    "when": {
-    "facing": "south"
+    "facing": "east",
+    "back": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_back_off__fab0ee",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light__73c6ff",
@@ -67,7 +135,18 @@
   {
    "when": {
     "facing": "south",
-    "front": "false"
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_off__fab0ee",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "front": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_front__73c6ff",
@@ -77,7 +156,19 @@
   {
    "when": {
     "facing": "south",
-    "back": "false"
+    "front": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_front_off__fab0ee",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "back": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_back__73c6ff",
@@ -86,7 +177,19 @@
   },
   {
    "when": {
-    "facing": "west"
+    "facing": "south",
+    "back": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_back_off__fab0ee",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light__73c6ff",
@@ -96,7 +199,18 @@
   {
    "when": {
     "facing": "west",
-    "front": "false"
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_off__fab0ee",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "front": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_front__73c6ff",
@@ -106,10 +220,33 @@
   {
    "when": {
     "facing": "west",
-    "back": "false"
+    "front": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_front_off__fab0ee",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "back": "false",
+    "lit": "true"
    },
    "apply": {
     "model": "station_announcer:block/esi/el_roof_light_cap_back__73c6ff",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "back": "false",
+    "lit": "false"
+   },
+   "apply": {
+    "model": "station_announcer:block/esi/el_roof_light_cap_back_off__fab0ee",
     "y": 270
    }
   }

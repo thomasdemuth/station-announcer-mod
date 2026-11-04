@@ -41,7 +41,7 @@ import org.joml.Vector3f;
  * sprites, shaded by world-space normal like vanilla block faces.
  *
  * <p>Model frame = the generator's NORTH frame in pixels (rider walks -z,
- * cabinet x 11..16, HEET hub at x 16 / z 8); the blockstate's y rotation is
+ * cabinet x 11..16, HEET hub at x 12 / z 8); the blockstate's y rotation is
  * reproduced on the matrix stack.
  */
 @Environment(EnvType.CLIENT)
@@ -72,14 +72,16 @@ public class TurnstileRenderer implements BlockEntityRenderer<TurnstileBlockEnti
     private static final int ARCH_SEGMENTS = 12;
 
     // HEET rotor
-    private static final float HUB_X = 16f;
+    private static final float HUB_X = 12f;
     private static final float HUB_Z = 8f;
-    private static final float ROTOR_ARC_R = 12f;
+    private static final float ROTOR_ARC_R = 8.8f;   // tip reach 7.4 px: the sweep stays inside z 0..16
     private static final float ROTOR_SWEEP = (float) Math.toRadians(50);
     private static final int ROTOR_SEGMENTS = 3;
-    private static final float BAR_Y0 = 3.6f;
+    private static final float BAR_Y0 = 3.2f;
     private static final float BAR_PITCH = 2.4f;
-    private static final int BAR_COUNT = 12;
+    private static final int BAR_COUNT = 11;
+    /** Canopy underside (group y): spindle and collars stop here. Matches gen_turnstile_assets.py. */
+    private static final float CANOPY_Y = 29f;
     private static final float SPINDLE_R = 1.5f;
 
     /** Dev rig only: absolute barrier angle per block position, overriding the clock (headless screenshots). */
@@ -230,13 +232,13 @@ public class TurnstileRenderer implements BlockEntityRenderer<TurnstileBlockEnti
         // Spindle: octagonal column at the hub.
         ms.push();
         ms.translate(HUB_X, 0, HUB_Z);
-        box(ms, vc, steel, -SPINDLE_R, 1, -SPINDLE_R, SPINDLE_R, 32, SPINDLE_R, light, 1f);
+        box(ms, vc, steel, -SPINDLE_R, 1, -SPINDLE_R, SPINDLE_R, CANOPY_Y, SPINDLE_R, light, 1f);
         ms.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45));
-        box(ms, vc, steel, -SPINDLE_R, 1, -SPINDLE_R, SPINDLE_R, 32, SPINDLE_R, light, 1f);
+        box(ms, vc, steel, -SPINDLE_R, 1, -SPINDLE_R, SPINDLE_R, CANOPY_Y, SPINDLE_R, light, 1f);
         ms.pop();
         // collars
         box(ms, vc, dark, HUB_X - 2.2f, 1, HUB_Z - 2.2f, HUB_X + 2.2f, 2.2f, HUB_Z + 2.2f, light, 1f);
-        box(ms, vc, dark, HUB_X - 2.2f, 30.8f, HUB_Z - 2.2f, HUB_X + 2.2f, 32, HUB_Z + 2.2f, light, 1f);
+        box(ms, vc, dark, HUB_X - 2.2f, CANOPY_Y - 1.2f, HUB_Z - 2.2f, HUB_X + 2.2f, CANOPY_Y, HUB_Z + 2.2f, light, 1f);
 
         // Rest pose: one wing into the cage (-x, 180 deg), the others at +-60
         // toward the comb. Angles measured from +x toward +z; a passage toward

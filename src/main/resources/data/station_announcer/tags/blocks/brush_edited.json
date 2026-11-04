@@ -1,0 +1,32 @@
+{
+  "replace": false,
+  "values": [
+    "station_announcer:pids_nyc_wall_1",
+    "station_announcer:pids_nyc_wall_2",
+    "station_announcer:pids_nyc_standing_1",
+    "station_announcer:pids_nyc_standing_2",
+    "station_announcer:pids_nyc_hanging",
+    "station_announcer:railroad_pids_wall",
+    "station_announcer:railroad_pids_standing",
+    "station_announcer:railroad_pids_hanging",
+    "station_announcer:railroad_departure_wall",
+    "station_announcer:departure_board_wall",
+    "station_announcer:departure_board_hanging",
+    "station_announcer:holding_light_yellow",
+    "station_announcer:holding_light_green",
+    "station_announcer:exit_marker",
+    "station_announcer:place_marker",
+    "station_announcer:gap_filler",
+    "station_announcer:gap_filler_loop",
+    "station_announcer:curved_gap_filler",
+    "station_announcer:curved_gap_filler_loop",
+    "station_announcer:entrance_railing_sign",
+    "station_announcer:el_entrance_sign",
+    "station_announcer:el_railing_sign",
+    "station_announcer:el_wall_sign",
+    "station_announcer:stop_marker",
+    "station_announcer:zebra_board_wall",
+    "station_announcer:zebra_board_hanging",
+    "station_announcer:subway_name_tablet"
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "station_announcer:block/esi/windscreen_steel",
+    "steel": "station_announcer:block/esi/windscreen_steel",
+    "panel": "station_announcer:block/esi/windscreen_panel",
+    "sign": "station_announcer:block/esi/windscreen_sign"
+  },
+  "elements": [
+    {
+      "name": "panel",
+      "from": [
+        0,
+        0,
+        7.7
+      ],
+      "to": [
+        16,
+        5.5,
+        8.3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            10.0,
+            15.5,
+            15.5
+          ],
+          "texture": "#panel"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            10.0,
+            15.5,
+            15.5
+          ],
+          "texture": "#panel"
+        }
+      }
+    },
+    {
+      "name": "mid rail",
+      "from": [
+        0,
+        5.5,
+        7.1
+      ],
+      "to": [
+        16,
+        7.0,
+        8.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            9.0,
+            15.5,
+            10.5
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            9.0,
+            15.5,
+            10.5
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            7.1,
+            15.5,
+            8.9
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            7.1,
+            15.5,
+            8.9
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "sign",
+      "from": [
+        0,
+        7.0,
+        7.3
+      ],
+      "to": [
+        16,
+        14.5,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            1.5,
+            15.5,
+            9.0
+          ],
+          "texture": "#sign"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            1.5,
+            15.5,
+            9.0
+          ],
+          "texture": "#sign"
+        }
+      }
+    },
+    {
+      "name": "top rail",
+      "from": [
+        0,
+        14.5,
+        7.1
+      ],
+      "to": [
+        16,
+        15.8,
+        8.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            0.5,
+            15.5,
+            1.8
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0.5,
+            0.5,
+            15.5,
+            1.8
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0.5,
+            7.1,
+            15.5,
+            8.9
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0.5,
+            7.1,
+            15.5,
+            8.9
+          ],
+          "texture": "#steel"
+        }
+      }
+    }
+  ]
+}

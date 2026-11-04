@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtr;
 
+import com.stationannouncer.client.gui.EscGuard;
 import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.client.mtraddon.FlatUi.ButtonStyle;
 import com.stationannouncer.client.mtraddon.FlatUi.TextBox;
@@ -41,7 +42,7 @@ import java.util.Map;
  * sneak-clicking the world (replace or add), weights set with − / +.
  */
 @Environment(EnvType.CLIENT)
-public class EarthworksScreen extends Screen {
+public class EarthworksScreen extends Screen implements EscGuard.Guarded {
     private enum Part {
         TRACKS("Tracks"), BED("Track bed"), SLOPES("Slopes"), WALLS("Retaining walls"),
         BENCHES("Benches & blending"), CORRIDOR("Corridor"), REMOVE("What to remove");
@@ -83,6 +84,8 @@ public class EarthworksScreen extends Screen {
 
     private final Hand hand;
     private final EarthworksSpec spec;
+    /** What Save would send, as loaded (for the Esc unsaved-changes prompt). */
+    private final net.minecraft.nbt.NbtCompound savedSpec;
     private final List<Part> parts = new ArrayList<>();
     private Part selected;
 
@@ -119,6 +122,7 @@ public class EarthworksScreen extends Screen {
         super(Text.translatable("item.station_announcer." + com.stationannouncer.mtr.EarthworksService.itemId(kind)));
         this.hand = hand;
         this.spec = EarthworksSpec.read(kind, stack);
+        this.savedSpec = spec.copy().clamp().toNbt();
         for (Part part : Part.values()) {
             if (part.usedBy(kind)) {
                 parts.add(part);
@@ -1039,6 +1043,22 @@ public class EarthworksScreen extends Screen {
     }
 
     @Override
+    public boolean hasUnsavedChanges() {
+        return !spec.copy().clamp().toNbt().equals(savedSpec);
+    }
+
+    @Override
+    public void saveAndClose() {
+        send();
+        close();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
+    }
+
+    @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
         if (dragSlider != null) {
             sliderDrag(mx);
@@ -1092,7 +1112,7 @@ public class EarthworksScreen extends Screen {
                 focus(null);
                 return true;
             }
-            close();
+            EscGuard.requestClose(this);
             return true;
         }
         if (keyCode == 257 || keyCode == 335) {

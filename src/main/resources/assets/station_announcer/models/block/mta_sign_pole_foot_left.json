@@ -1,0 +1,136 @@
+{
+ "textures": {
+  "steel": "station_announcer:block/mta_sign_steel",
+  "particle": "#steel"
+ },
+ "elements": [
+  {
+   "from": [
+    0.2,
+    0,
+    6.2
+   ],
+   "to": [
+    3.8,
+    0.8,
+    9.8
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      5,
+      4,
+      8.6,
+      7.6000000000000005
+     ],
+     "texture": "#steel"
+    },
+    "down": {
+     "uv": [
+      5,
+      4,
+      8.6,
+      7.6000000000000005
+     ],
+     "texture": "#steel",
+     "cullface": "down"
+    },
+    "north": {
+     "uv": [
+      5,
+      4,
+      8.6,
+      4.8
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      5,
+      4,
+      8.6,
+      4.8
+     ],
+     "texture": "#steel"
+    },
+    "east": {
+     "uv": [
+      5,
+      4,
+      8.600000000000001,
+      4.8
+     ],
+     "texture": "#steel"
+    },
+    "west": {
+     "uv": [
+      5,
+      4,
+      8.600000000000001,
+      4.8
+     ],
+     "texture": "#steel"
+    }
+   }
+  },
+  {
+   "from": [
+    1.0,
+    0.8,
+    7.0
+   ],
+   "to": [
+    3.0,
+    1.6,
+    9.0
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      5,
+      4,
+      7.0,
+      6.0
+     ],
+     "texture": "#steel"
+    },
+    "north": {
+     "uv": [
+      5,
+      4,
+      7.0,
+      4.8
+     ],
+     "texture": "#steel"
+    },
+    "south": {
+     "uv": [
+      5,
+      4,
+      7.0,
+      4.8
+     ],
+     "texture": "#steel"
+    },
+    "east": {
+     "uv": [
+      5,
+      4,
+      7.0,
+      4.8
+     ],
+     "texture": "#steel"
+    },
+    "west": {
+     "uv": [
+      5,
+      4,
+      7.0,
+      4.8
+     ],
+     "texture": "#steel"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "ambientocclusion": false,
+ "textures": {
+  "roof": "station_announcer:block/esi/esi_roof",
+  "soffit": "station_announcer:block/esi/esi_soffit",
+  "trim": "station_announcer:block/esi/esi_trim",
+  "steel": "station_announcer:block/esi/esi_steel",
+  "lattice": "station_announcer:block/esi/esi_lattice",
+  "particle": "#roof"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    16.74375,
+    14.4
+   ],
+   "to": [
+    16,
+    17.64375,
+    16
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      2,
+      16,
+      2.9
+     ],
+     "texture": "#trim"
+    },
+    "north": {
+     "uv": [
+      0,
+      2,
+      16,
+      2.9
+     ],
+     "texture": "#trim"
+    },
+    "east": {
+     "uv": [
+      1.6,
+      2,
+      0,
+      2.9
+     ],
+     "texture": "#trim"
+    },
+    "west": {
+     "uv": [
+      1.6,
+      2,
+      0,
+      2.9
+     ],
+     "texture": "#trim"
+    },
+    "up": {
+     "uv": [
+      16,
+      0,
+      0,
+      1.6
+     ],
+     "texture": "#trim"
+    },
+    "down": {
+     "uv": [
+      16,
+      0,
+      0,
+      1.6
+     ],
+     "texture": "#trim"
+    }
+   }
+  }
+ ]
+}

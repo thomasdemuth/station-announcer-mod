@@ -8,6 +8,8 @@ import org.mtr.mapping.holder.BlockState;
 import org.mtr.mapping.holder.ItemSettings;
 import org.mtr.mapping.holder.ItemStack;
 import org.mtr.mapping.holder.MutableText;
+import org.mtr.mapping.holder.Hand;
+import org.mtr.mapping.holder.PlayerEntity;
 import org.mtr.mapping.holder.ServerPlayerEntity;
 import org.mtr.mapping.holder.TextFormatting;
 import org.mtr.mapping.holder.TooltipContext;
@@ -38,6 +40,10 @@ public class ItemViaductCreator extends ItemNodeModifierSelectableBlockBase {
 
     @Override
     protected void onConnect(Rail rail, ServerPlayerEntity player, ItemStack stack, int radius, int height) {
+        CreatorUndo.record(player.data, () -> build(rail, player, stack));
+    }
+
+    private void build(Rail rail, ServerPlayerEntity player, ItemStack stack) {
         BlockState savedState = getSavedState(stack);
         if (savedState == null || savedState.isAir()) {
             player.data.sendMessage(Text.translatable("msg.station_announcer.pillar.no_material"), true);
@@ -93,10 +99,30 @@ public class ItemViaductCreator extends ItemNodeModifierSelectableBlockBase {
         return (nbt != null && nbt.contains(TAG_POS)) || super.hasGlint2(stack);
     }
 
+    /** Sneak-right-click the air: undo the last build. */
+    @Override
+    public void useWithoutResult(World world, PlayerEntity player, Hand hand) {
+        if (player.isSneaking() && !world.isClient()
+                && player.data instanceof net.minecraft.server.network.ServerPlayerEntity serverPlayer) {
+            CreatorUndo.undo(serverPlayer);
+        }
+    }
+
+    @Override
+    public org.mtr.mapping.holder.ActionResult useOnBlock2(org.mtr.mapping.holder.ItemUsageContext context) {
+        return MtrPillars.claimNodeClick(context, super.useOnBlock2(context));
+    }
+
     @Override
     public void addTooltips(ItemStack stack, World world, List<MutableText> tooltip, TooltipContext options) {
         tooltip.add(TextHelper.translatable("tooltip.station_announcer.viaduct_creator", width, PILLAR_SPACING)
                 .formatted(TextFormatting.GRAY));
+        tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.two_nodes").formatted(TextFormatting.DARK_GRAY));
+        tooltip.add(TextHelper.translatable("tooltip.station_announcer.creator.undo").formatted(TextFormatting.DARK_GRAY));
+        int widthLine = tooltip.size();
         super.addTooltips(stack, world, tooltip, options); // saved material + usage hints
+        if (tooltip.size() > widthLine) {
+            tooltip.remove(widthLine); // MTR's "Width: 0" line means nothing for this tool
+        }
     }
 }

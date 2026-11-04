@@ -28,7 +28,7 @@ import net.minecraft.util.math.Vec3d;
  * Copy / Paste carry volume + radius from speaker to speaker.
  */
 @Environment(EnvType.CLIENT)
-public class SpeakerScreen extends FlatPaScreen {
+public class SpeakerScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int W = 270;
     private static final int H = 112;
 
@@ -47,12 +47,32 @@ public class SpeakerScreen extends FlatPaScreen {
     private final SpeakerBlockEntity speaker;
     private int volume;
     private int radius;
+    /** What Save would send when the screen opened (Esc prompt). */
+    private final int savedVolume;
+    private final int savedRadius;
 
     public SpeakerScreen(SpeakerBlockEntity speaker) {
         super(Text.literal("PA Speaker"));
         this.speaker = speaker;
         this.volume = speaker.getVolume();
         this.radius = speaker.getRadius();
+        this.savedVolume = volume;
+        this.savedRadius = radius;
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return volume != savedVolume || radius != savedRadius;
+    }
+
+    @Override
+    public void saveAndClose() {
+        save();
+    }
+
+    @Override
+    public void discardAndClose() {
+        close();
     }
 
     @Override

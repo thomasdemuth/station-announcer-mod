@@ -183,6 +183,34 @@ def tex_led():
     return rows
 
 
+def tex_led_off():
+    """A switched-off LED panel (night-only lamps by day)."""
+    base = (92, 96, 100)
+    rows = K.canvas(16, base)
+    for y in range(16):
+        for x in range(16):
+            d = -18 if (x in (0, 15) or y in (0, 15)) else (5 if (x + y) % 5 == 0 else 0)
+            K.put(rows, x, y, K.shade(base, d))
+    return rows
+
+
+def tex_trim():
+    """Silver fascia / barge-board metal: smooth light grey, a soft vertical
+    falloff, a lit top edge and a shadow line near the bottom of each 16 rows."""
+    rng = random.Random("esi_trim")
+    base = (178, 183, 187)
+    rows = K.canvas(32, base)
+    for y in range(32):
+        for x in range(32):
+            d = rng.uniform(-1.5, 1.5) - (y % 16) * 0.6
+            if y % 16 == 0:
+                d += 16
+            elif y % 16 == 14:
+                d -= 22
+            K.put(rows, x, y, K.shade(base, d))
+    return rows
+
+
 def tex_ceiling_black():
     """ESI mezzanine ceiling: black with exposed-structure texture and a
     recessed linear LED slot every 16 texels."""
@@ -248,7 +276,8 @@ def build_textures():
     for name, rows in (("esi_soffit", tex_soffit_wood()), ("esi_panel_black", tex_panel_black()),
                        ("esi_glass", tex_glass()), ("esi_glass_plain", tex_glass(frit=False)),
                        ("esi_mesh", tex_mesh()), ("esi_art_glass", tex_art_glass()),
-                       ("esi_led", tex_led()), ("esi_ceiling", tex_ceiling_black()),
+                       ("esi_led", tex_led()), ("esi_led_off", tex_led_off()), ("esi_trim", tex_trim()),
+                       ("esi_ceiling", tex_ceiling_black()),
                        ("esi_canopy_soffit", tex_canopy_soffit()), ("esi_floor_tile", tex_floor_tile())):
         save(rows_image(rows), name)
 
@@ -258,7 +287,8 @@ DEFAULT_MAP = {
     "el2_green": "esi_steel", "el2_green_panel": "esi_panel_steel", "el2_roof_red": "esi_roof",
     "el2_soffit": "esi_soffit", "el2_lattice": "esi_lattice", "el2_lattice_solid": "esi_lattice_solid",
     "el2_cream": "esi_panel_black", "el2_cream_ridged": "esi_panel_steel", "el2_wired_glass": "esi_glass",
-    "el2_wired_glass_plain": "esi_glass_plain", "el2_lamp": "esi_led", "el2_steel": "esi_struct_steel",
+    "el2_wired_glass_plain": "esi_glass_plain", "el2_lamp": "esi_led", "el2_lamp_off": "esi_led_off",
+    "el2_steel": "esi_struct_steel",
     "el2_pan": "esi_pan", "el2_lace": "esi_lace", "el2_corrugated": "esi_corrugated",
     "el2_ceiling": "esi_ceiling", "el2_troffer": "esi_led", "el2_window_glass": "esi_art_glass",
     "platform_concrete_floor_top_c0_0": "esi_floor_tile",
@@ -340,6 +370,7 @@ def build_models():
         out[kind + "_stack_item"] = esi_model(f"esi_wall_{kind}_stack_item", K.wall_left_post() + K.wall_right_post()
                                               + stack_arm("#panel", "single"), t, near=True)
     out["lamp_head"] = esi_model("esi_lamp_head", lamp_head_l(), {"pole": "esi_pole_grey", "led": "esi_led"})
+    out["lamp_head_off"] = esi_model("esi_lamp_head_off", lamp_head_l(), {"pole": "esi_pole_grey", "led": "esi_led_off"})
     return out
 
 
@@ -351,8 +382,11 @@ def build_models():
 def specs(m):
     return [
         # platform
-        ("esi_roof", "el_roof", {}, {}, "ESI Canopy Roof"),
+        # the roofs are ESI geometry of their own (tools/gen_esi_roof.py): classic = None
+        ("esi_roof", None, {}, {}, "ESI Canopy Roof"),
+        ("esi_roof_flat", None, {}, {}, "ESI Canopy Roof (Flat)"),
         ("esi_post", "el_post", {}, {}, "ESI Canopy Post"),
+        ("esi_post_named", "el_post_named", {}, {}, "ESI Canopy Post (Station Name)"),
         ("esi_railing", "el_railing", {}, {}, "ESI Platform Railing"),
         ("esi_wall", "el_wall", {}, {}, "ESI Windscreen (Black Panel)"),
         ("esi_wall_glass", "el_wall_glass", {}, {"el_wall_glass_arm": m["glass_stack"],
@@ -365,7 +399,9 @@ def specs(m):
         ("esi_wall_doorway", "el_wall_doorway", {}, {}, "ESI Wall Doorway"),
         ("esi_wall_art_glass", "el_wall_window", {}, {}, "ESI Wall (Art Glass Windows)"),
         ("esi_platform_lamp", "el_platform_lamp", {"el2_green": "esi_pole_grey"}, {}, "ESI LED Lamp Pole"),
-        ("esi_platform_lamp_head", "el_platform_lamp_head", {}, {"el_lamp_head": m["lamp_head"]}, "ESI LED Lamp Head"),
+        ("esi_platform_lamp_head", "el_platform_lamp_head", {}, {"el_lamp_head": m["lamp_head"],
+                                                                 "el_lamp_head_off": m["lamp_head_off"]},
+         "ESI LED Lamp Head"),
         ("esi_roof_light", "el_roof_light", {"el2_black": "esi_steel"}, {}, "ESI Linear LED Light"),
         # stairs
         ("esi_stair_railing", "el_stair_railing", {}, {}, "ESI Stair Railing"),
@@ -549,6 +585,8 @@ def update_lang_tags(spec_list):
     for esi, _c, _r, _s, name in spec_list:
         lang[f"block.station_announcer.{esi}"] = name
     lang["itemGroup.station_announcer.modern"] = "Baker City: Modern Stations (ESI)"
+    lang["msg.station_announcer.lamp.night_only"] = "Lamps on at night only (%s switched). Sneak-click: every lamp nearby"
+    lang["msg.station_announcer.lamp.always_on"] = "Lamps always on (%s switched). Sneak-click: every lamp nearby"
     with open(LANG, "w") as fh:
         json.dump(lang, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
@@ -566,7 +604,11 @@ def build():
     build_textures()
     m = build_models()
     spec_list = specs(m)
+    import gen_esi_roof
+    roof_models = gen_esi_roof.build()
     for esi, classic, remap, subs, _name in spec_list:
+        if classic is None:
+            continue
         derive_blockstate(esi, classic, remap, subs)
         derive_item(esi, classic, remap, subs)
         K.write_json(os.path.join(K.DATA, "loot_tables/blocks", esi + ".json"), {
@@ -574,15 +616,22 @@ def build():
             "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{MOD}:{esi}"}],
                        "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
         # the classic piece + gray dye = its ESI counterpart (and the kit stays one family)
+        source = {"esi_roof": "el_roof", "esi_roof_flat": "el_roof"}.get(esi, classic)
+        ingredients = [{"item": f"{MOD}:{source}"}, {"item": "minecraft:gray_dye"}]
+        if esi == "esi_roof_flat":
+            ingredients = [{"item": f"{MOD}:esi_roof"}]
         K.write_json(os.path.join(K.DATA, "recipes", esi + ".json"), {
             "type": "minecraft:crafting_shapeless", "category": "building",
-            "ingredients": [{"item": f"{MOD}:{classic}"}, {"item": "minecraft:gray_dye"}],
-            "result": {"item": f"{MOD}:{esi}", "count": 1}})
+            "ingredients": ingredients, "result": {"item": f"{MOD}:{esi}", "count": 1}})
+    # and back: flat -> gable
+    K.write_json(os.path.join(K.DATA, "recipes", "esi_roof_from_flat.json"), {
+        "type": "minecraft:crafting_shapeless", "category": "building",
+        "ingredients": [{"item": f"{MOD}:esi_roof_flat"}], "result": {"item": f"{MOD}:esi_roof", "count": 1}})
     extend_stairs("subway_stairs")
     extend_stairs("subway_stairs_old")
     update_lang_tags(spec_list)
     verify(spec_list)
-    print(f"esi theme: {len(spec_list)} blocks, {len(COPIED)} copied models")
+    print(f"esi theme: {len(spec_list)} blocks, {len(COPIED)} copied models, {roof_models} roof models")
 
 
 def verify(spec_list):
@@ -611,6 +660,25 @@ def verify(spec_list):
                     t = v.split("/", 1)[1]
                     if not os.path.exists(os.path.join(K.TEXTURES, t + ".png")):
                         problems.append(f"{name}: missing texture {t}")
+    import gen_esi_roof
+    for b, props in (("esi_roof", gen_esi_roof.GABLE_PROPS), ("esi_roof_flat", gen_esi_roof.FLAT_PROPS)):
+        with open(os.path.join(K.BLOCKSTATES, b + ".json")) as fh:
+            for part in json.load(fh)["multipart"]:
+                for k, v in part.get("when", {}).items():
+                    if k not in props or any(alt not in props[k] for alt in v.split("|")):
+                        problems.append(f"{b}: when {k}={v} is not a block property value")
+    for name in K.WRITTEN:
+        if not name.startswith("esi/esi_roof"):
+            continue
+        with open(os.path.join(K.MODELS, name + ".json")) as fh:
+            mm = json.load(fh)
+        for el in mm["elements"]:
+            for c in el["from"] + el["to"]:
+                if c < -16 or c > 32:
+                    problems.append(f"{name}: coordinate {c} outside -16..32")
+            for f, face in el["faces"].items():
+                if any(v < 0 or v > 16 for v in face["uv"]):
+                    problems.append(f"{name}: face {f} uv {face['uv']} outside the sprite")
     if problems:
         for p in problems[:40]:
             print("ESI VERIFY:", p)

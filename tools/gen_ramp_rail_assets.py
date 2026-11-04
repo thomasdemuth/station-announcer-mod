@@ -38,10 +38,6 @@ RAILS = {
 
 LANG = {
     **{f"block.{MOD}.{k}": v for k, v in RAILS.items()},
-    "gui.station_announcer.ramp_rail_models": "Number of models: %s",
-    "gui.station_announcer.ramp_rail_mode": "Shape: %s (%s/%s)",
-    "gui.station_announcer.ramp_rail_hint": "Right-click in the air to change the shape",
-    "gui.station_announcer.ramp_rail_hint_follow": "Follows the ramp below or beside it; click the left or right half of a block for the side",
     "gui.station_announcer.ramp_rail_shape.flat": "Level",
     "gui.station_announcer.ramp_rail_shape.start": "Ramp start (bottom extension)",
     "gui.station_announcer.ramp_rail_shape.slope": "Ramp",
@@ -149,13 +145,12 @@ def icon(kind):
 
 
 def main():
+    # item icons + models follow the item's mode (Auto / Run / each shape)
+    import gen_rail_icons
+    gen_rail_icons.write_ramp()
     pngtool.write_png(os.path.join(ASSETS, "textures/block/ramp_rail_steel.png"), tex_steel())
     pngtool.write_png(os.path.join(ASSETS, "textures/block/ramp_rail_glass.png"), tex_glass())
     for block in RAILS:
-        kind = block.split("_")[-1]
-        pngtool.write_png(os.path.join(ASSETS, f"textures/item/{block}.png"), icon(kind))
-        shared.write_json(os.path.join(ASSETS, f"models/item/{block}.json"),
-                          {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/{block}"}})
         shared.write_json(os.path.join(DATA, MOD, f"loot_tables/blocks/{block}.json"), {
             "type": "minecraft:block",
             "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{MOD}:{block}"}],

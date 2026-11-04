@@ -31,6 +31,7 @@ import net.minecraft.util.math.Vec3d;
  * <pre>/rigplace &lt;player&gt; &lt;item&gt; &lt;x&gt; &lt;y&gt; &lt;z&gt; &lt;face&gt; &lt;hx&gt; &lt;hy&gt; &lt;hz&gt; &lt;yaw&gt; &lt;pitch&gt; &lt;sneak&gt;</pre>
  * (x y z) = the clicked block, (hx hy hz) = hit point inside it (0..1),
  * yaw/pitch = where the player looks (placement "look" fallbacks read it).
+ * Player "fake" = a Fabric fake player (no client needed).
  */
 public final class RigPlaceCommand {
     private RigPlaceCommand() {
@@ -70,8 +71,11 @@ public final class RigPlaceCommand {
 
     private static int run(CommandContext<ServerCommandSource> c) {
         ServerCommandSource src = c.getSource();
-        ServerPlayerEntity player = src.getServer().getPlayerManager()
-                .getPlayer(StringArgumentType.getString(c, "player"));
+        String who = StringArgumentType.getString(c, "player");
+        // "fake" = a Fabric fake player, so placement logic can be tested with no client connected
+        ServerPlayerEntity player = who.equals("fake")
+                ? net.fabricmc.fabric.api.entity.FakePlayer.get(src.getWorld())
+                : src.getServer().getPlayerManager().getPlayer(who);
         if (player == null) {
             src.sendError(Text.literal("no such player"));
             return 0;
@@ -113,6 +117,10 @@ public final class RigPlaceCommand {
                 src.sendError(Text.literal("bad nbt: " + e.getMessage()));
                 return 0;
             }
+        }
+        stack.setCount(64); // enough for a rail run
+        if (who.equals("fake")) {
+            player.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, yaw, pitch);
         }
         player.setStackInHand(Hand.MAIN_HAND, stack);
         ActionResult r = player.interactionManager.interactBlock(player, player.getServerWorld(), stack,

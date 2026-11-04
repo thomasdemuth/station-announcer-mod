@@ -83,6 +83,7 @@ public final class MtrPidsClient {
                 com.stationannouncer.mtr.MtrStationDecor.TURNSTILE,
                 com.stationannouncer.mtr.MtrStationDecor.TURNSTILE_EXIT,
                 com.stationannouncer.mtr.MtrStationDecor.TURNSTILE_HEET,
+                com.stationannouncer.mtr.MtrStationDecor.TURNSTILE_HEET_EXIT,
                 com.stationannouncer.mtr.MtrStationDecor.TURNSTILE_CAP);
         // The exit door's upper half is a wire-mesh window (alpha holes),
         // and the mesh employee door is wire mesh top and bottom.
@@ -177,6 +178,7 @@ public final class MtrPidsClient {
         WayfindingClient.register();
         // Structure Sweeper: template list/cells, wand save screen + selection outline.
         SweepClient.register();
+        ArchClient.register();
 
         // The brush's full PIDS settings screen (the bare-click mini toggle
         // stays on the shared GUI opener below).
@@ -190,6 +192,8 @@ public final class MtrPidsClient {
                     client.setScreen(new EarthworksScreen(hand, held, earthworks.kind));
                 } else if (held.getItem() instanceof com.stationannouncer.mtr.ItemStructureSweeper) {
                     client.setScreen(new SweepScreen(hand, held));
+                } else if (held.getItem() instanceof com.stationannouncer.mtr.ItemArchBridgeCreator) {
+                    client.setScreen(new ArchScreen(hand, held));
                 } else {
                     client.setScreen(new CreatorSettingsScreen(hand, held));
                 }

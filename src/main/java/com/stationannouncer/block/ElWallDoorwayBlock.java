@@ -28,6 +28,13 @@ public class ElWallDoorwayBlock extends ElWallBlock {
         setDefaultState(getDefaultState().with(HEADER, true));
     }
 
+    /** A doorway has no panel, so no inner-corner return either. */
+    @Override
+    protected boolean drawsInnerCorners() {
+        return false;
+    }
+
+
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
         super.appendProperties(builder);

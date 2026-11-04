@@ -114,6 +114,11 @@ public final class LineStyleEditor {
 
     private boolean colorEdited;
     private boolean touched;
+    // What the editor showed when it opened ({@link #hasEdits}).
+    private final LineStyles.Shape openShape;
+    private final LineStyles.TextColor openInk;
+    private final int openRgb;
+    private final String openLabel;
     private int inkX;
     private int inkW;
     private int hoveredSwatch = -1;
@@ -161,6 +166,10 @@ public final class LineStyleEditor {
         labelBox.load(text);
         labelBox.placeholder = autoLabel + " (auto)";
         labelBox.onChange(value -> touched = true);
+        this.openShape = shape;
+        this.openInk = ink;
+        this.openRgb = rgb;
+        this.openLabel = labelText();
         this.hexBox = new FlatUi.TextBox(font(), 7, false);
         hexBox.load(hex(rgb));
         hexBox.onChange(value -> {
@@ -578,6 +587,16 @@ public final class LineStyleEditor {
     /** Whether the user changed anything here (an untouched editor saves nothing). */
     public boolean changed() {
         return touched;
+    }
+
+    /**
+     * Whether Save would write something the player changed: touched AND a value now
+     * differs from what the editor opened with (clicking the shape already chosen is not
+     * an edit). The Esc prompt ({@link EscGuard}) asks only then.
+     */
+    public boolean hasEdits() {
+        return touched && (shape != openShape || ink != openInk || !labelText().equals(openLabel)
+                || (colorEdited && rgb != openRgb));
     }
 
     /**

@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "mount=ceiling": {
+      "model": "station_announcer:block/cctv_camera_mount_ceiling"
+    },
+    "mount=pole": {
+      "model": "station_announcer:block/cctv_camera_mount_pole"
+    },
+    "mount=wall,facing=north": {
+      "model": "station_announcer:block/cctv_camera_mount_wall"
+    },
+    "mount=wall,facing=east": {
+      "model": "station_announcer:block/cctv_camera_mount_wall",
+      "y": 90
+    },
+    "mount=wall,facing=south": {
+      "model": "station_announcer:block/cctv_camera_mount_wall",
+      "y": 180
+    },
+    "mount=wall,facing=west": {
+      "model": "station_announcer:block/cctv_camera_mount_wall",
+      "y": 270
+    }
+  }
+}

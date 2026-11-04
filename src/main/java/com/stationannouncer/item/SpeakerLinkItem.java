@@ -90,6 +90,17 @@ public class SpeakerLinkItem extends Item {
                 }
                 return ActionResult.success(world.isClient);
             }
+            // Displays / announcers that look linkable but are not: say so instead of doing nothing.
+            String id = net.minecraft.registry.Registries.BLOCK.getId(world.getBlockState(pos).getBlock()).toString();
+            if (id.startsWith("station_announcer:") && !id.contains("pole") && (id.contains("pids") || id.contains("departure")
+                    || id.endsWith(":announcer_block"))) {
+                if (!world.isClient) {
+                    player.sendMessage(net.minecraft.text.Text.translatable(id.endsWith(":announcer_block")
+                            ? "msg.station_announcer.speaker_link.announcer"
+                            : "msg.station_announcer.speaker_link.not_pa_display"), true);
+                }
+                return ActionResult.success(world.isClient);
+            }
             return ActionResult.PASS;
         }
         if (!world.isClient) {

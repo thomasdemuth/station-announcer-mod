@@ -4,7 +4,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -17,7 +16,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -31,7 +29,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -44,7 +41,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -58,7 +54,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -71,7 +66,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -85,7 +79,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -98,7 +91,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -112,7 +104,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -125,7 +116,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -139,7 +129,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -152,7 +141,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -166,7 +154,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -179,7 +166,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -193,7 +179,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -206,7 +191,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -220,7 +204,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -231,7 +214,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -245,7 +227,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -258,7 +239,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -272,7 +252,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -285,7 +264,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -299,7 +277,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -312,7 +289,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -326,7 +302,6 @@
    "when": {
     "facing": "north",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -339,7 +314,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -352,7 +326,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -366,7 +339,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -379,7 +351,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -393,7 +364,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -406,7 +376,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -420,7 +389,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -433,7 +401,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -447,7 +414,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -460,7 +426,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -474,7 +439,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -487,7 +451,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -501,7 +464,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -514,7 +476,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -528,7 +489,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -541,7 +501,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -555,7 +514,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -566,7 +524,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -580,7 +537,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -593,7 +549,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -607,7 +562,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -620,7 +574,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -634,7 +587,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -647,7 +599,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -661,7 +612,6 @@
    "when": {
     "facing": "north",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -674,7 +624,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -688,7 +637,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -703,7 +651,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -717,7 +664,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -732,7 +678,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -746,7 +691,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -761,7 +705,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -775,7 +718,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -790,7 +732,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -804,7 +745,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -819,7 +759,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -833,7 +772,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -848,7 +786,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -862,7 +799,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -877,7 +813,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -891,7 +826,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -906,7 +840,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -918,7 +851,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -933,7 +865,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -947,7 +878,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -962,7 +892,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -976,7 +905,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -991,7 +919,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -1005,7 +932,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -1020,7 +946,6 @@
    "when": {
     "facing": "east",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -1034,7 +959,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -1048,7 +972,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -1063,7 +986,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -1077,7 +999,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -1092,7 +1013,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -1106,7 +1026,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -1121,7 +1040,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -1135,7 +1053,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -1150,7 +1067,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -1164,7 +1080,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -1179,7 +1094,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -1193,7 +1107,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -1208,7 +1121,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -1222,7 +1134,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -1237,7 +1148,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -1251,7 +1161,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -1266,7 +1175,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -1278,7 +1186,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -1293,7 +1200,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -1307,7 +1213,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -1322,7 +1227,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -1336,7 +1240,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -1351,7 +1254,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -1365,7 +1267,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -1380,7 +1281,6 @@
    "when": {
     "facing": "east",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -1394,7 +1294,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -1408,7 +1307,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -1423,7 +1321,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -1437,7 +1334,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -1452,7 +1348,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -1466,7 +1361,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -1481,7 +1375,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -1495,7 +1388,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -1510,7 +1402,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -1524,7 +1415,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -1539,7 +1429,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -1553,7 +1442,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -1568,7 +1456,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -1582,7 +1469,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -1597,7 +1483,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -1611,7 +1496,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -1626,7 +1510,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -1638,7 +1521,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -1653,7 +1535,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -1667,7 +1548,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -1682,7 +1562,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -1696,7 +1575,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -1711,7 +1589,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -1725,7 +1602,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -1740,7 +1616,6 @@
    "when": {
     "facing": "south",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -1754,7 +1629,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -1768,7 +1642,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -1783,7 +1656,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -1797,7 +1669,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -1812,7 +1683,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -1826,7 +1696,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -1841,7 +1710,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -1855,7 +1723,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -1870,7 +1737,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -1884,7 +1750,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -1899,7 +1764,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -1913,7 +1777,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -1928,7 +1791,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -1942,7 +1804,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -1957,7 +1818,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -1971,7 +1831,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -1986,7 +1845,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -1998,7 +1856,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -2013,7 +1870,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -2027,7 +1883,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -2042,7 +1897,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -2056,7 +1910,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -2071,7 +1924,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -2085,7 +1937,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -2100,7 +1951,6 @@
    "when": {
     "facing": "south",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -2114,7 +1964,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -2128,7 +1977,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -2143,7 +1991,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -2157,7 +2004,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -2172,7 +2018,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -2186,7 +2031,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -2201,7 +2045,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -2215,7 +2058,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -2230,7 +2072,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -2244,7 +2085,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -2259,7 +2099,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -2273,7 +2112,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -2288,7 +2126,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -2302,7 +2139,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -2317,7 +2153,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -2331,7 +2166,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -2346,7 +2180,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -2358,7 +2191,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -2373,7 +2205,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -2387,7 +2218,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -2402,7 +2232,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -2416,7 +2245,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -2431,7 +2259,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -2445,7 +2272,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -2460,7 +2286,6 @@
    "when": {
     "facing": "west",
     "side": "left",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"
@@ -2474,7 +2299,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "true"
@@ -2488,7 +2312,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -2503,7 +2326,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "true",
     "end_down": "false"
@@ -2517,7 +2339,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "true",
@@ -2532,7 +2353,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "true"
@@ -2546,7 +2366,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -2561,7 +2380,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "true",
     "end_up": "false",
     "end_down": "false"
@@ -2575,7 +2393,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "true",
     "end_up": "false",
@@ -2590,7 +2407,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "true"
@@ -2604,7 +2420,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -2619,7 +2434,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "true",
     "end_down": "false"
@@ -2633,7 +2447,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "true",
@@ -2648,7 +2461,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "true"
@@ -2662,7 +2474,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -2677,7 +2488,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "false",
     "end_up": "false",
     "end_down": "false"
@@ -2691,7 +2501,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band|fill",
     "bottom": "true",
     "level": "false",
     "end_up": "false",
@@ -2706,7 +2515,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "level": "true"
    },
    "apply": {
@@ -2718,7 +2526,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "false",
@@ -2733,7 +2540,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "true",
     "end_down": "true"
@@ -2747,7 +2553,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "false",
@@ -2762,7 +2567,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "true",
     "top": "false",
     "end_down": "true"
@@ -2776,7 +2580,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "false",
@@ -2791,7 +2594,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "true",
     "end_down": "true"
@@ -2805,7 +2607,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "false",
@@ -2820,7 +2621,6 @@
    "when": {
     "facing": "west",
     "side": "right",
-    "mode": "band",
     "bottom": "false",
     "top": "false",
     "end_down": "true"

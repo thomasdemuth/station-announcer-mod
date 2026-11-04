@@ -161,6 +161,9 @@ public final class AddonClientInit {
         com.stationannouncer.client.mtraddon.cab.CabHud.register(); // cab HUD (hudStyle "cab"; the classic panel stays as a style)
         com.stationannouncer.client.mtraddon.cab.CabPassengers.register(); // cosmetic platform passengers
         com.stationannouncer.client.mtraddon.cab.CabSeat.register(); // cab seat + lean out (registers CabCamera too)
+        com.stationannouncer.client.mtraddon.crew.ConductorClient.register(); // conductor: window, reopen key, zebra pointing, door parts
+        com.stationannouncer.client.mtraddon.crew.ConductorPa.register(); // conductor PA mic (phrase list)
+        com.stationannouncer.client.mtraddon.cab.CabCctv.register(); // platform CCTV picture on the cab HUD (linked monitors near the crew spot)
         // Journey directions: the addon_navigate receiver, the 4 Hz progress
         // tracker, the journey card and the in-world waypoint marker.
         ClientNav.register();

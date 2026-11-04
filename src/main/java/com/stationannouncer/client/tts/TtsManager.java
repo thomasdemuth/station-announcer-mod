@@ -32,7 +32,11 @@ public final class TtsManager {
         }
         try {
             switch (ClientConfig.get().backend()) {
-                case "narrator" -> NARRATOR.say(text, volume);
+                case "narrator" -> {
+                    if (!NARRATOR.say(text, volume)) {
+                        reportFailure();
+                    }
+                }
                 case "system" -> SYSTEM.say(text, volume);
                 default -> { // auto: prefer the built-in narrator, fall back to the OS voice
                     if (!NARRATOR.say(text, volume)) {
@@ -43,6 +47,26 @@ public final class TtsManager {
         } catch (Throwable t) {
             StationAnnouncer.LOGGER.warn("Text-to-speech failed", t);
         }
+    }
+
+    private static volatile boolean failureShown;
+
+    /**
+     * Speech could not play: tell the player ONCE per game session (in chat),
+     * instead of leaving them with a chime followed by silence. Any thread.
+     */
+    static void reportFailure() {
+        if (failureShown) {
+            return;
+        }
+        failureShown = true;
+        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        client.execute(() -> {
+            if (client.player != null) {
+                client.player.sendMessage(net.minecraft.text.Text.translatable("msg.station_announcer.tts.unavailable")
+                        .formatted(net.minecraft.util.Formatting.GOLD), false);
+            }
+        });
     }
 
     /** Cancels any speech in progress (used on disconnect). */
