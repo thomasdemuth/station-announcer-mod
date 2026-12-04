@@ -34,6 +34,19 @@ own path). Ghosts also got real face shading + world light with a floor (`client
 Thomas's render mods: copy iris/axiom/xaero/particle-rain/fullbright/city-builder (+modmenu, YACL, cloth-config)
 into the scratch rig client's mods.
 
+### PLATFORM EDGE SLAB (2026-12-04) — whole-tree javac + offline render + scratch-server placements; RELEASE 3.4.35 BUILT (scratchpad clone of the whole tree, carries the uncommitted scheduling / .ai export work), in build/libs + releases/, DEPLOYED to both profiles 2026-12-04; not seen in a client, uncommitted
+
+Thomas: "add a slab variant of our platform block". NEW BLOCK ID `platform_edge_slab` (`mtr/PlatformEdgeSlabBlock extends
+PlatformEdgeBlock`, DECORATION tab after the full edge, plain BlockItem): the edge's properties + `half` bottom|top +
+`waterlogged` = 512 states; `platform_edge` itself is untouched. Vanilla slab click rules; a second slab in the cell makes
+a full `platform_edge` (no double state); MTR brush flips the half. Adopts floor pitch/clean + joints like the full edge;
+still a `PlatformHelper` (MTR's door test scans cells around the doorway, half height is irrelevant). CONCRETE ONLY — a
+material edge is a flat-cut curved edge and a half-height one would double that block's states; `PlatformEdgeItem.isEdge`
+excludes the slab. Assets: `tools/gen_floor_assets.py` (`platform_edge_slab_assets`, also writes lang + pickaxe tag;
+recipe 3 edges → 6 slabs). Preview `tools/previews/platform_edge_slab_front|back.png`. Scratch server (no client): click
+placement bottom/top (top face, underside, side halves), merge to full edge, /fill adoption + joints, waterlog, brush flip,
+loot. NOT seen: in-game look, doors opening beside it with a real train, outline/collision feel.
+
 ### SUBWAY SIGN WALL ARM (2026-11-03) — whole-tree javac + offline renders; RELEASE 3.4.34 DEPLOYED to both profiles 2026-11-03 (scratchpad clone of the whole tree); not seen in game, uncommitted
 
 Thomas: a sideways sign pole to anchor to a wall; he picked the L-BRACKET (arm from the wall over the sign, sign hangs

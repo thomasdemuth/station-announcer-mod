@@ -357,6 +357,7 @@
     "station_announcer:esi_post_named",
     "station_announcer:esi_windscreen_sign",
     "station_announcer:mta_sign_pole",
-    "station_announcer:mta_sign_arm"
+    "station_announcer:mta_sign_arm",
+    "station_announcer:platform_edge_slab"
   ]
 }

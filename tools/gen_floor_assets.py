@@ -731,8 +731,9 @@ def strip_texture(pal, seed):
     return rows
 
 
-def strip_model(name, texture):
+def strip_model(name, texture, y=16):
     """The proud strip on the NORTH edge; the blockstate turns it per facing.
+    `y` is the surface it sits on (16 = full block / top slab, 8 = bottom slab).
 
     Its end faces at x=0/16 are deliberately NOT cullfaced: between two edge
     blocks they sit back to back and never show, but at the end of a run the
@@ -744,7 +745,7 @@ def strip_model(name, texture):
     write_json(os.path.join(MODELS, name + ".json"), {
         "textures": {"strip": t, "particle": t},
         "elements": [{
-            "from": [0, 16, 0], "to": [16, 16.5, STRIP_W],
+            "from": [0, y, 0], "to": [16, y + 0.5, STRIP_W],
             "faces": {
                 "up": {"uv": [0, 0, 16, STRIP_W], "texture": "#strip"},
                 "north": {"uv": lip, "texture": "#strip"},
@@ -810,6 +811,120 @@ def platform_edge_assets():
                 "C": {"item": f"{MOD}:platform_concrete_floor_3"}},
         "pattern": ["YYY", "CCC"],
         "result": {"item": f"{MOD}:platform_edge", "count": 6},
+    })
+
+
+# =====================================================================
+# PLATFORM EDGE SLAB - the edge cut in half (bottom or top half of the cell)
+# =====================================================================
+#
+# `platform_edge_slab` (PlatformEdgeSlabBlock): the same weighted concrete
+# variants and the same strip, on a half-height body. The bottom slab is the
+# LOWER half of the full block's side art (so the grime band stays at the
+# floor), the top slab the upper half; faces on the cell boundary are culled,
+# the cut face (top of a bottom slab, underside of a top slab) never is.
+
+def slab_body_model(name, top, side, half):
+    y0, y1 = (0, 8) if half == "bottom" else (8, 16)
+    v = [0, 16 - y1, 16, 16 - y0]
+    faces = {d: {"uv": v, "texture": "#side", "cullface": d}
+             for d in ("north", "south", "east", "west")}
+    faces["up"] = {"uv": [0, 0, 16, 16], "texture": "#top"}
+    faces["down"] = {"uv": [0, 0, 16, 16], "texture": "#side"}
+    faces["up" if half == "top" else "down"]["cullface"] = "up" if half == "top" else "down"
+    write_json(os.path.join(MODELS, name + ".json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"top": f"{MOD}:block/{top}", "side": f"{MOD}:block/{side}",
+                     "particle": f"{MOD}:block/{side}"},
+        "elements": [{"from": [0, y0, 0], "to": [16, y1, 16], "faces": faces}],
+    })
+
+
+def platform_edge_slab_assets():
+    import atmo_common
+
+    strip_model("platform_edge_strip_low", "platform_edge_strip", y=8)
+    strip_model("platform_edge_strip_clean_low", "platform_edge_strip_clean", y=8)
+
+    parts = []
+    for clean, prefix, count, weights in (
+            (False, "platform_concrete_floor", CONCRETE_DIRTY_VARIANTS, CONCRETE_DIRTY_WEIGHTS),
+            (True, "platform_concrete_floor_clean", CONCRETE_CLEAN_VARIANTS, CONCRETE_CLEAN_WEIGHTS)):
+        slab_prefix = "platform_edge_slab_clean" if clean else "platform_edge_slab"
+        for half in ("bottom", "top"):
+            for combo in range(4):
+                north, west = bool(combo & 1), bool(combo & 2)
+                for g in range(count):
+                    slab_body_model(f"{slab_prefix}_{half}_c{combo}_{g}",
+                                    f"{prefix}_top_c{combo}_{g}", f"{prefix}_side", half)
+                parts.append({
+                    "when": {"clean": str(clean).lower(), "half": half,
+                             "joint_north": str(north).lower(), "joint_west": str(west).lower()},
+                    "apply": [{"model": f"{MOD}:block/{slab_prefix}_{half}_c{combo}_{g}",
+                               "weight": weights[g]} for g in range(count)],
+                })
+            strip = "platform_edge_strip_clean" if clean else "platform_edge_strip"
+            if half == "bottom":
+                strip += "_low"
+            for facing, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+                apply = {"model": f"{MOD}:block/{strip}"}
+                if y:
+                    apply["y"] = y
+                parts.append({"when": {"clean": str(clean).lower(), "half": half, "facing": facing},
+                              "apply": apply})
+    write_json(os.path.join(BLOCKSTATES, "platform_edge_slab.json"), {"multipart": parts})
+
+    # contract with PlatformEdgeSlabBlock's properties (one unknown key = purple block)
+    props = {"facing": {"north", "east", "south", "west"}, "slab": {"1", "2", "3", "4"},
+             "clean": {"true", "false"}, "joint_north": {"true", "false"},
+             "joint_west": {"true", "false"}, "half": {"bottom", "top"},
+             "waterlogged": {"true", "false"}}
+    for part in parts:
+        for key, value in part["when"].items():
+            assert key in props and value in props[key], (key, value)
+        for ap in part["apply"] if isinstance(part["apply"], list) else [part["apply"]]:
+            assert os.path.exists(os.path.join(MODELS, ap["model"].split("/")[-1] + ".json")), ap
+
+    # item: the dirty bottom slab with its strip, as one model
+    top = f"{MOD}:block/platform_concrete_floor_top_c3_0"
+    side = f"{MOD}:block/platform_concrete_floor_side"
+    strip = f"{MOD}:block/platform_edge_strip"
+    lip = [0, STRIP_W, 16, STRIP_W + 0.5]
+    half_side = {"uv": [0, 8, 16, 16], "texture": "#side"}
+    write_json(os.path.join(MODELS, "platform_edge_slab_item.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"top": top, "side": side, "strip": strip, "particle": side},
+        "elements": [
+            {"from": [0, 0, 0], "to": [16, 8, 16], "faces": {
+                "up": {"texture": "#top"}, "down": {"texture": "#side"},
+                "north": half_side, "south": half_side, "east": half_side, "west": half_side}},
+            {"from": [0, 8, 0], "to": [16, 8.5, STRIP_W], "faces": {
+                "up": {"uv": [0, 0, 16, STRIP_W], "texture": "#strip"},
+                "north": {"uv": lip, "texture": "#strip"},
+                "south": {"uv": lip, "texture": "#strip"},
+                "east": {"uv": [0, STRIP_W, STRIP_W, STRIP_W + 0.5], "texture": "#strip"},
+                "west": {"uv": [0, STRIP_W, STRIP_W, STRIP_W + 0.5], "texture": "#strip"}}},
+        ],
+    })
+    item_model("platform_edge_slab", "platform_edge_slab_item")
+    loot_table("platform_edge_slab")
+    write_json(os.path.join(DATA, "recipes", "platform_edge_slab.json"), {
+        "type": "minecraft:crafting_shaped",
+        "category": "building",
+        "key": {"E": {"item": f"{MOD}:platform_edge"}},
+        "pattern": ["EEE"],
+        "result": {"item": f"{MOD}:platform_edge_slab", "count": 6},
+    })
+    atmo_common.insert_into_tag("minecraft/tags/blocks/mineable/pickaxe.json",
+                                [f"{MOD}:platform_edge_slab"])
+    atmo_common.upsert_lang({
+        "block.station_announcer.platform_edge_slab": "Platform Edge Slab (Tactile Strip)",
+        "hint.station_announcer.platform_edge_slab":
+            "Half-height platform edge: place looking toward the track\n"
+            "Lower or upper half like any slab; a second one fills the block\n"
+            "Trains open their doors against it\n"
+            "Matches the concrete floor it touches\n"
+            "Brush: flip between the lower and upper half",
     })
 
 
@@ -900,6 +1015,7 @@ def build_assets(textures):
         loot_table(f"platform_concrete_floor_{n}_clean")
 
     platform_edge_assets()
+    platform_edge_slab_assets()
 
     # ---- recipes
     ring_recipe("platform_tile_floor", "minecraft:smooth_stone", "minecraft:gray_dye",

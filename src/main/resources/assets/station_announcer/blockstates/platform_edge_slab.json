@@ -1,0 +1,528 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "joint_north": "false",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c0_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c0_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c0_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c0_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "joint_north": "true",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c1_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c1_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c1_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c1_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "joint_north": "false",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c2_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c2_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c2_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c2_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "joint_north": "true",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c3_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c3_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c3_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_bottom_c3_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_low"
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_low",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_low",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "bottom",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_low",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "joint_north": "false",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c0_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c0_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c0_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c0_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "joint_north": "true",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c1_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c1_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c1_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c1_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "joint_north": "false",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c2_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c2_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c2_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c2_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "joint_north": "true",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c3_0",
+          "weight": 4
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c3_1",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c3_2",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_top_c3_3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip"
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "clean": "false",
+        "half": "top",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "joint_north": "false",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c0_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c0_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "joint_north": "true",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c1_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c1_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "joint_north": "false",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c2_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c2_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "joint_north": "true",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c3_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_bottom_c3_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean_low"
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean_low",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean_low",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "bottom",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean_low",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "joint_north": "false",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c0_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c0_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "joint_north": "true",
+        "joint_west": "false"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c1_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c1_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "joint_north": "false",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c2_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c2_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "joint_north": "true",
+        "joint_west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c3_0",
+          "weight": 1
+        },
+        {
+          "model": "station_announcer:block/platform_edge_slab_clean_top_c3_1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean"
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "clean": "true",
+        "half": "top",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "station_announcer:block/platform_edge_strip_clean",
+        "y": 270
+      }
+    }
+  ]
+}

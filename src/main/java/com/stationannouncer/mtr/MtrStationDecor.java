@@ -33,6 +33,7 @@ public final class MtrStationDecor {
 
     /** The door-opening platform edge (implements MTR's PlatformHelper). */
     public static final PlatformEdgeBlock PLATFORM_EDGE = new PlatformEdgeBlock(ModContent.floorSettings());
+    public static final PlatformEdgeSlabBlock PLATFORM_EDGE_SLAB = new PlatformEdgeSlabBlock(ModContent.floorSettings());
     public static final StationDecorBlock STATION_NAME_MOSAIC = new StationDecorBlock(settings(), MOSAIC_SHAPE);
 
     /** Plain and station-tinted columns: pure model blocks, no block entity. */
@@ -407,6 +408,7 @@ public final class MtrStationDecor {
         Wayfinding.register();
 
         registerBlock("platform_edge", PLATFORM_EDGE, ModContent.DECORATION_ENTRIES);
+        registerBlock("platform_edge_slab", PLATFORM_EDGE_SLAB, ModContent.DECORATION_ENTRIES);
         registerBlock("el_post", EL_POST, ModContent.DECORATION_ENTRIES);
         registerBlock("el_post_named", EL_POST_NAMED, ModContent.DECORATION_ENTRIES);
         registerEdgeRun("el_railing_sign", EL_RAILING_SIGN);

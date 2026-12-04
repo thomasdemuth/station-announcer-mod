@@ -68,7 +68,9 @@ public class PlatformEdgeItem extends BlockItem {
     }
 
     static boolean isEdge(BlockState state) {
-        return state.getBlock() instanceof PlatformEdgeBlock || state.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE);
+        // not the slab edge: it is concrete only (a material edge is a full-height curved edge)
+        return (state.getBlock() instanceof PlatformEdgeBlock && !(state.getBlock() instanceof PlatformEdgeSlabBlock))
+                || state.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE);
     }
 
     @Override

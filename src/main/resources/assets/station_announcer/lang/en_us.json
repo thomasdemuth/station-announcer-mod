@@ -1722,5 +1722,7 @@
   "block.station_announcer.mta_sign_pole": "Subway Sign Pole",
   "hint.station_announcer.mta_sign_pole": "Stack above a hanging Subway Sign up to the ceiling,\nor below a standing one down to the floor\nAlone: click left/right third for one rod",
   "block.station_announcer.mta_sign_arm": "Subway Sign Wall Arm",
-  "hint.station_announcer.mta_sign_arm": "Click a wall just above a hanging Subway Sign:\nthe arm sticks out of the wall, the sign hangs from it\nClick the arm's end to make it longer"
+  "hint.station_announcer.mta_sign_arm": "Click a wall just above a hanging Subway Sign:\nthe arm sticks out of the wall, the sign hangs from it\nClick the arm's end to make it longer",
+  "block.station_announcer.platform_edge_slab": "Platform Edge Slab (Tactile Strip)",
+  "hint.station_announcer.platform_edge_slab": "Half-height platform edge: place looking toward the track\nLower or upper half like any slab; a second one fills the block\nTrains open their doors against it\nMatches the concrete floor it touches\nBrush: flip between the lower and upper half"
 }
