@@ -65,6 +65,9 @@ public class StationAnnouncerClient implements ClientModInitializer {
         HintTooltips.register();
         // Ramps and stairs in any full block's texture: palette, models, picker.
         com.stationannouncer.client.material.MaterialClient.register();
+        // Benches etc. slide onto slabs and half walls: their model moved while the chunk is meshed (needs Indium).
+        com.stationannouncer.client.render.SnugModel.register();
+        com.stationannouncer.client.render.NudgeClient.register();
         // CCTV: live feeds, monitor/camera renderers, brush screens, link beams.
         com.stationannouncer.client.cctv.CctvClient.init();
         // Handrails / ramp rails: icon per mode, ghost of a two-click run.
@@ -187,6 +190,19 @@ public class StationAnnouncerClient implements ClientModInitializer {
                                     // Dev-only: the MTA sign editor / loader (#sign-editor x y z,
                                     // #sign-load x y z <json file>, #sign-close).
                                     com.stationannouncer.client.mtr.SignDevHooks.open(client, cmd);
+                                } else if (cmd.startsWith("#switch-screen ")) {
+                                    // Dev-only: the settings screen of the switch nearest x y z.
+                                    String[] a = cmd.split("\\s+");
+                                    com.stationannouncer.client.mtr.points.SwitchOrbs.devOpen(
+                                            Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));
+                                } else if (cmd.startsWith("#signal-screen ")) {
+                                    // Dev-only: the brush screen of the signal at x y z.
+                                    String[] a = cmd.split("\\s+");
+                                    if (client.world.getBlockEntity(new net.minecraft.util.math.BlockPos(Integer.parseInt(a[1]),
+                                            Integer.parseInt(a[2]), Integer.parseInt(a[3])))
+                                            instanceof com.stationannouncer.mtr.SignalBlockEntity signal) {
+                                        client.setScreen(new com.stationannouncer.client.mtr.SignalScreen(signal));
+                                    }
                                 } else if (cmd.equals("#bridge-editor")) {
                                     // Dev-only: the Bridge Creator screen for the held item.
                                     client.setScreen(new com.stationannouncer.client.mtr.BridgeCreatorScreen(

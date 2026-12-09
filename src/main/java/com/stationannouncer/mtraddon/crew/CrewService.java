@@ -310,6 +310,12 @@ public final class CrewService {
         return state != null && ((player.equals(state.driver) && state.driverAboard) || (player.equals(state.guard) && state.guardAboard));
     }
 
+    /** The vehicle this player is driving (crew driver, aboard), or null. Server thread. */
+    public static Long drivenVehicle(ServerPlayerEntity player) {
+        CrewState state = stateOf(player);
+        return state != null && player.getUuid().equals(state.driver) && state.driverAboard ? state.vehicleId : null;
+    }
+
     private static CrewState stateOf(ServerPlayerEntity player) {
         Long vehicleId = MEMBERS.get(player.getUuid());
         return vehicleId == null ? null : VEHICLES.get(vehicleId);

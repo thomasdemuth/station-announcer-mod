@@ -34,9 +34,9 @@ import net.minecraft.world.WorldAccess;
  * {@code PlatformHelper}, so the half height does not matter).
  *
  * <p>A second slab put into the same cell makes a plain full
- * {@code platform_edge} (no double state here). Concrete only - a material
- * edge is a flat-cut curved edge, and a half-height one would double that
- * block's states.
+ * {@code platform_edge} (no double state here). This block is the concrete
+ * one; with a texture picked the item places
+ * {@link PlatformEdgeMaterialSlabBlock} instead.
  */
 public class PlatformEdgeSlabBlock extends PlatformEdgeBlock implements Waterloggable {
     public static final EnumProperty<BlockHalf> HALF = Properties.BLOCK_HALF;
@@ -87,8 +87,8 @@ public class PlatformEdgeSlabBlock extends PlatformEdgeBlock implements Waterlog
     /** Vanilla slab rule: the same item clicked onto the open half fills the cell. */
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (!context.getStack().isOf(asItem())) {
-            return false;
+        if (!context.getStack().isOf(asItem()) || !PlatformEdgeItem.material(context.getStack()).isEmpty()) {
+            return false; // a slab carrying a material is another block
         }
         if (!context.canReplaceExisting()) {
             return true;

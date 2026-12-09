@@ -71,9 +71,12 @@ public final class AddonInit {
         // Per-line bullet shape (circle / diamond / square): store, packet, join sync.
         LineStyles.register();
         LineFolders.register(); // line folders (dashboard tree)
+        com.stationannouncer.mtraddon.dispatch.Streets.register(); // Street Namer + /streets (Map+ street names)
         // Custom track geometry + tilt: store, packets, sync, depot regeneration, orphan pruning.
         com.stationannouncer.mtr.track.TrackService.register();
         AnalyticsCommand.register();
+        com.stationannouncer.mtraddon.schedule.ScheduleExport.register(); // /scheduledump (simulator input)
+        com.stationannouncer.mtraddon.schedule.ServicePlans.register(); // service plans → MTR real-time lists
         com.stationannouncer.mtraddon.crew.CrewService.register(); // train crews: roles, buzzer, horn, vigilance
         com.stationannouncer.mtraddon.crew.CrewPa.register(); // conductor PA mic phrases
         // Journey directions: /nav and /navpair. Registered AFTER AnalyticsCommand on
@@ -84,6 +87,8 @@ public final class AddonInit {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             AddonServerConfig.get(); // load (and cache) the config before any simulator asks for it
             AddonStore.load(server);
+            // Map+ streets: hand-named streets (Street Namer); City Builder Tools roads are read live
+            com.stationannouncer.mtraddon.dispatch.StreetStore.load(server);
             // Journey directions: reads nav-tokens.json and captures the addon's single
             // MinecraftServer reference for the /dispatch/api/pair|navigate|navstatus
             // endpoints (Jetty workers have no other way to reach the server).
@@ -111,6 +116,7 @@ public final class AddonInit {
             DepotGroupEngine.startup(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            com.stationannouncer.mtraddon.dispatch.StreetStore.unload();
             AddonStore.flush();
             // Write the paired-browser tokens and drop the server reference the nav
             // endpoints hold, so a late Jetty request answers "server unavailable"
@@ -158,6 +164,9 @@ public final class AddonInit {
             // The basemap scanner works on its own thread; this only pumps its automatic
             // pass from one dimension to the next. A field read when nothing is queued.
             BasemapScanner.tick();
+            // Map+ streets and areas (City Builder Tools + Street Namer), every 10 s
+            com.stationannouncer.mtraddon.dispatch.StreetData.tick(server);
+            com.stationannouncer.mtraddon.dispatch.StreetStore.tick();
             // The once-per-launch automatic basemap scan: wait out the delay, then kick
             // the scanner's incremental pass (it runs on its own thread from there).
             if (autoScanStage < 2) {
@@ -213,6 +222,7 @@ public final class AddonInit {
             AddonNetworking.syncDoorObstructionsTo(sender, lastDoorObstructions);
             AddonNetworking.syncDwellOverridesTo(sender);
             AddonNetworking.syncAnnouncementTemplatesTo(sender);
+            AddonNetworking.syncRouteKindsTo(sender);
             AddonNetworking.syncAccessibilityTo(sender);
             AddonNetworking.syncLiftDoorsTo(sender);
             AddonNetworking.syncPlatformGroupsTo(sender);

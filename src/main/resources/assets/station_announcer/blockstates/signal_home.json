@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "mount=floor": {
+      "model": "station_announcer:block/signal_empty"
+    },
+    "mount=ceiling": {
+      "model": "station_announcer:block/signal_empty"
+    },
+    "mount=wall_left": {
+      "model": "station_announcer:block/signal_empty"
+    },
+    "mount=wall_right": {
+      "model": "station_announcer:block/signal_empty"
+    },
+    "mount=wall_back": {
+      "model": "station_announcer:block/signal_empty"
+    },
+    "mount=pole": {
+      "model": "station_announcer:block/stop_marker_pole"
+    }
+  }
+}

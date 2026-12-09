@@ -83,6 +83,10 @@ public final class DispatchMapData {
         root.add("stations", buildStations(simulator));
         root.add("throughRuns", buildThroughRuns(simulator));
         root.add("places", buildPlaces(simulator));
+        // streets [{id, name, kind, lanes, pts:[[x,z]…], src}] and named areas
+        // [{id, kind: district|city, name, type, polys:[[[x,z]…]…]}] (StreetData)
+        root.add("streets", StreetData.streets(simulator.dimension));
+        root.add("areas", StreetData.areas(simulator.dimension));
         return root;
     }
 
@@ -244,6 +248,10 @@ public final class DispatchMapData {
                 routeJson.addProperty("bulletText", bulletStyle.text().id);
             }
             routeJson.addProperty("mode", route.getTransportMode().toString().toLowerCase(Locale.ROOT));
+            // normal | light_rail | high_speed, or our own apm | bus (RouteKinds): the printed
+            // looks draw light rail and people movers as thin background lines, buses dotted
+            String kind = com.stationannouncer.mtraddon.AddonStore.routeKind(route.getId());
+            routeJson.addProperty("routeType", kind.isEmpty() ? route.getRouteType().toString().toLowerCase(Locale.ROOT) : kind);
             try {
                 fillRoute(simulator, route, routeJson, depotLegCache);
             } catch (Throwable throwable) {

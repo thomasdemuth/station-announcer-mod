@@ -88,7 +88,7 @@ public final class WayfindingApi {
     /** The place categories, in the order Station Announcer shows them. */
     public static List<String> categories() {
         return List.of("landmark", "attraction", "park", "shopping", "food", "culture", "sports", "civic",
-                "district", "other");
+                "district", "other", "water");
     }
 
     // ----------------------------------------------------------------- exits

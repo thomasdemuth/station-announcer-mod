@@ -34,6 +34,9 @@ public final class MtrStationDecor {
     /** The door-opening platform edge (implements MTR's PlatformHelper). */
     public static final PlatformEdgeBlock PLATFORM_EDGE = new PlatformEdgeBlock(ModContent.floorSettings());
     public static final PlatformEdgeSlabBlock PLATFORM_EDGE_SLAB = new PlatformEdgeSlabBlock(ModContent.floorSettings());
+    /** The slab edge wearing a material; placed by the slab item, no item of its own. */
+    public static final PlatformEdgeMaterialSlabBlock PLATFORM_EDGE_MATERIAL_SLAB =
+            new PlatformEdgeMaterialSlabBlock(ModContent.floorSettings());
     public static final StationDecorBlock STATION_NAME_MOSAIC = new StationDecorBlock(settings(), MOSAIC_SHAPE);
 
     /** Plain and station-tinted columns: pure model blocks, no block entity. */
@@ -360,6 +363,7 @@ public final class MtrStationDecor {
                         && world.getBlockEntity(pos) instanceof StationDecorBlockEntity decor) {
                     decor.setSign(faces);
                     decor.sync();
+                    MtaSignBlock.refreshPlates(world, pos); // model plate off under a resized panel
                 }
             });
         });
@@ -402,6 +406,9 @@ public final class MtrStationDecor {
         ZebraLabels.register();
         // Gap fillers register themselves (blocks, block entity, sounds, packet, store).
         GapFillers.register();
+        // Trackside signals + timers (blocks, block entity, packet, engine pump).
+        Signals.register();
+        Points.register();
         // Curved platform edges + the Curved Platform Creator.
         CurvedPlatforms.register();
         // Wayfinding: exit + place markers, /place, their store.
@@ -409,6 +416,7 @@ public final class MtrStationDecor {
 
         registerBlock("platform_edge", PLATFORM_EDGE, ModContent.DECORATION_ENTRIES);
         registerBlock("platform_edge_slab", PLATFORM_EDGE_SLAB, ModContent.DECORATION_ENTRIES);
+        Registry.register(Registries.BLOCK, StationAnnouncer.id("platform_edge_material_slab"), PLATFORM_EDGE_MATERIAL_SLAB);
         registerBlock("el_post", EL_POST, ModContent.DECORATION_ENTRIES);
         registerBlock("el_post_named", EL_POST_NAMED, ModContent.DECORATION_ENTRIES);
         registerEdgeRun("el_railing_sign", EL_RAILING_SIGN);
@@ -519,7 +527,7 @@ public final class MtrStationDecor {
     private static void registerBlock(String name, Block block,
                                       java.util.List<net.minecraft.item.ItemConvertible> tab) {
         Registry.register(Registries.BLOCK, StationAnnouncer.id(name), block);
-        BlockItem item = block == PLATFORM_EDGE ? new PlatformEdgeItem(block, new Item.Settings())
+        BlockItem item = block == PLATFORM_EDGE || block == PLATFORM_EDGE_SLAB ? new PlatformEdgeItem(block, new Item.Settings())
                 : new BlockItem(block, new Item.Settings());
         Registry.register(Registries.ITEM, StationAnnouncer.id(name), item);
         if (tab != null) {

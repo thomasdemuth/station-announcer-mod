@@ -1,5 +1,7 @@
 package com.stationannouncer.client.mtr;
 
+import com.stationannouncer.client.gui.FlatFormScreen;
+import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.mtr.MtrStationDecor;
 import com.stationannouncer.mtr.StopMarkerBlock;
 import com.stationannouncer.mtr.StopMarkerBlockEntity;
@@ -8,38 +10,34 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Plate editor for a stop marker (opened with the MTR brush): one row per
  * plate with its colour and legend, buttons to add or drop a plate, and — on
- * wall units — the flush/bracket choice.
+ * wall units — the flush/bracket/blade choice.
  */
 @Environment(EnvType.CLIENT)
-public class StopMarkerScreen extends Screen {
-    private static final int PANEL_WIDTH = 240;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 4;
-    private static final int COLOR_WIDTH = 78;
+public class StopMarkerScreen extends FlatFormScreen {
+    private static final int COLOR_WIDTH = 64;
+    private static final int H_COLOR = 1;
+    private static final int H_ADD = 2;
+    private static final int H_REMOVE = 3;
+    private static final int H_STYLE = 4;
 
     private final StopMarkerBlockEntity marker;
-    private final List<StopMarkerBlockEntity.Sign> signs = new ArrayList<>();
-    private final List<TextFieldWidget> textFields = new ArrayList<>();
+    private final List<StopMarkerBlockEntity.SignColor> colors = new ArrayList<>();
+    private final List<FlatUi.TextBox> legends = new ArrayList<>();
     private StopMarkerBlock.Style style;
 
     public StopMarkerScreen(StopMarkerBlockEntity marker) {
-        super(Text.translatable("gui.station_announcer.stop_marker.title"));
+        super(Text.translatable("gui.station_announcer.stop_marker.title"), 256);
         this.marker = marker;
-        this.signs.addAll(marker.getSigns());
         this.style = StopMarkerBlock.Style.of(marker.getCachedState());
     }
 
@@ -48,114 +46,104 @@ public class StopMarkerScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        // Keep whatever has been typed so far when rows are added or removed.
-        for (int i = 0; i < textFields.size() && i < signs.size(); i++) {
-            signs.set(i, new StopMarkerBlockEntity.Sign(signs.get(i).color(), textFields.get(i).getText()));
+    protected void setup() {
+        for (StopMarkerBlockEntity.Sign sign : marker.getSigns()) {
+            addPlate(sign.color(), sign.text());
         }
-        textFields.clear();
+    }
 
-        int left = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-        int y = height / 2 - 62;
+    private void addPlate(StopMarkerBlockEntity.SignColor color, String text) {
+        FlatUi.TextBox box = new FlatUi.TextBox(textRenderer, StopMarkerBlockEntity.MAX_TEXT_LENGTH, false);
+        box.placeholder = Text.translatable("gui.station_announcer.stop_marker.legend.hint").getString();
+        box.load(text);
+        colors.add(color);
+        legends.add(box);
+    }
 
-        for (int i = 0; i < signs.size(); i++) {
-            final int index = i;
-            addDrawableChild(CyclingButtonWidget.<StopMarkerBlockEntity.SignColor>builder(
-                            color -> Text.translatable("gui.station_announcer.stop_marker.color." + color.id))
-                    .values(StopMarkerBlockEntity.SignColor.values())
-                    .initially(signs.get(i).color())
-                    .omitKeyText()
-                    .build(left, y, COLOR_WIDTH, WIDGET_HEIGHT, Text.empty(),
-                            (button, value) -> signs.set(index,
-                                    new StopMarkerBlockEntity.Sign(value, signs.get(index).text()))));
-
-            TextFieldWidget field = new TextFieldWidget(textRenderer,
-                    left + COLOR_WIDTH + GAP, y, PANEL_WIDTH - COLOR_WIDTH - GAP, WIDGET_HEIGHT,
-                    Text.translatable("gui.station_announcer.stop_marker.legend"));
-            field.setMaxLength(StopMarkerBlockEntity.MAX_TEXT_LENGTH);
-            field.setText(signs.get(i).text());
-            field.setPlaceholder(Text.translatable("gui.station_announcer.stop_marker.legend.hint")
-                    .formatted(Formatting.DARK_GRAY));
-            textFields.add(field);
-            addDrawableChild(field);
-            y += WIDGET_HEIGHT + GAP;
+    @Override
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        for (int i = 0; i < legends.size(); i++) {
+            StopMarkerBlockEntity.SignColor color = colors.get(i);
+            button(c, mx, my, Text.translatable("gui.station_announcer.stop_marker.color." + color.id).getString(),
+                    x, y, COLOR_WIDTH, 16, FlatUi.ButtonStyle.FLAT, true, H_COLOR, i);
+            box(c, legends.get(i), x + COLOR_WIDTH + 4, y, w - COLOR_WIDTH - 4, 16, mx, my);
+            y += 19;
         }
-
-        y += GAP;
-        ButtonWidget add = ButtonWidget.builder(
-                        Text.translatable("gui.station_announcer.stop_marker.add"), button -> {
-                            captureText();
-                            signs.add(new StopMarkerBlockEntity.Sign(
-                                    StopMarkerBlockEntity.SignColor.BLACK, ""));
-                            clearAndInit();
-                        })
-                .dimensions(left, y, half, WIDGET_HEIGHT).build();
-        add.active = signs.size() < StopMarkerBlockEntity.MAX_SIGNS;
-        addDrawableChild(add);
-
-        ButtonWidget remove = ButtonWidget.builder(
-                        Text.translatable("gui.station_announcer.stop_marker.remove"), button -> {
-                            captureText();
-                            signs.remove(signs.size() - 1);
-                            clearAndInit();
-                        })
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build();
-        remove.active = signs.size() > 1;
-        addDrawableChild(remove);
-        y += WIDGET_HEIGHT + GAP;
+        y += 2;
+        int half = (w - 4) / 2;
+        button(c, mx, my, Text.translatable("gui.station_announcer.stop_marker.add").getString(), x, y, half, 16,
+                FlatUi.ButtonStyle.FLAT, legends.size() < StopMarkerBlockEntity.MAX_SIGNS, H_ADD, 0);
+        button(c, mx, my, Text.translatable("gui.station_announcer.stop_marker.remove").getString(), x + half + 4, y,
+                w - half - 4, 16, FlatUi.ButtonStyle.FLAT, legends.size() > 1, H_REMOVE, 0);
+        y += 20;
 
         if (isWall()) {
-            addDrawableChild(CyclingButtonWidget.<StopMarkerBlock.Style>builder(
-                            value -> Text.translatable(
-                                    "gui.station_announcer.stop_marker." + value.name().toLowerCase()))
-                    .values(StopMarkerBlock.Style.values())
-                    .initially(style)
-                    .tooltip(value -> net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable(
-                            "gui.station_announcer.stop_marker." + value.name().toLowerCase() + ".tip")))
-                    .build(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                            Text.translatable("gui.station_announcer.stop_marker.mounting"),
-                            (button, value) -> style = value));
-            y += WIDGET_HEIGHT + GAP;
+            y = caption(c, Text.translatable("gui.station_announcer.stop_marker.mounting").getString(), x, y);
+            StopMarkerBlock.Style[] values = StopMarkerBlock.Style.values();
+            String[] labels = new String[values.length];
+            for (int i = 0; i < values.length; i++) {
+                labels[i] = Text.translatable("gui.station_announcer.stop_marker." + key(values[i])).getString();
+            }
+            int hovered = segments(c, mx, my, labels, style.ordinal(), x, y, w, H_STYLE);
+            if (hovered >= 0) {
+                tip(Text.translatable("gui.station_announcer.stop_marker." + key(values[hovered]) + ".tip"));
+            }
+            y += ROW;
         }
-
-        y += GAP;
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
+        return y;
     }
 
-    /** Pulls the typed legends back into the sign list. */
-    private void captureText() {
-        for (int i = 0; i < textFields.size() && i < signs.size(); i++) {
-            signs.set(i, new StopMarkerBlockEntity.Sign(signs.get(i).color(), textFields.get(i).getText()));
+    private static String key(StopMarkerBlock.Style value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    protected void onPress(int id, int arg) {
+        switch (id) {
+            case H_COLOR -> {
+                StopMarkerBlockEntity.SignColor[] values = StopMarkerBlockEntity.SignColor.values();
+                colors.set(arg, values[(colors.get(arg).ordinal() + 1) % values.length]);
+            }
+            case H_ADD -> {
+                if (legends.size() < StopMarkerBlockEntity.MAX_SIGNS) {
+                    addPlate(StopMarkerBlockEntity.SignColor.BLACK, "");
+                }
+            }
+            case H_REMOVE -> {
+                if (legends.size() > 1) {
+                    FlatUi.TextBox gone = legends.remove(legends.size() - 1);
+                    colors.remove(colors.size() - 1);
+                    if (focused == gone) {
+                        focus(null);
+                    }
+                }
+            }
+            case H_STYLE -> style = StopMarkerBlock.Style.values()[arg];
+            default -> {
+            }
         }
     }
 
-    private void saveAndClose() {
-        captureText();
+    @Override
+    protected String state() {
+        StringBuilder out = new StringBuilder(style.name());
+        for (int i = 0; i < legends.size(); i++) {
+            out.append('\n').append(colors.get(i)).append(':').append(legends.get(i).getText());
+        }
+        return out.toString();
+    }
+
+    @Override
+    protected boolean save() {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(marker.getPos());
         buf.writeEnumConstant(style);
-        buf.writeVarInt(signs.size());
-        for (StopMarkerBlockEntity.Sign sign : signs) {
-            buf.writeEnumConstant(sign.color());
-            buf.writeString(sign.text(), StopMarkerBlockEntity.MAX_TEXT_LENGTH);
+        buf.writeVarInt(legends.size());
+        for (int i = 0; i < legends.size(); i++) {
+            buf.writeEnumConstant(colors.get(i));
+            buf.writeString(legends.get(i).getText(), StopMarkerBlockEntity.MAX_TEXT_LENGTH);
         }
         ClientPlayNetworking.send(MtrStationDecor.UPDATE_STOP_MARKER_C2S, buf);
-        close();
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 84, 0xFFFFFF);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        return true;
     }
 }

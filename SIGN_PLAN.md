@@ -373,3 +373,42 @@ auto connect to form larger signs".
   local -X after the 180° turn). `onBlockAdded` joins /setblock and pasted boards. Old placements
   default left/right=false and heal on the next neighbour update.
 - Dev hook: `#sign-view world|editor`.
+
+
+### 2026-12-07 — shrunk plates show only the custom plate; 19 more pictograms (javac only, not built)
+
+- **Plate property** (`MtaSignBlock.PLATE`, mta_sign + mta_sign_half, 48 -> 96 states each): the block
+  model draws the stock plate only while `plate=true`. `MtaSignBlock.refreshPlates(world, pos)` (server)
+  walks the merged run, finds the sign the run draws (first cell from the origin with a saved sign — the
+  renderer's rule) and switches the model plate OFF on every cell when a face's panel is resized or moved
+  (`customPanel`: width/height > 0 or dx/dy != 0). Called from the `update_sign` handler, from
+  `onBlockAdded` for a newly placed cell and from `onStateReplaced` for both neighbours when a cell goes.
+  The renderer passes `always = !PLATE` to `plateSlab`, so a cell without a model plate always gets one
+  from the renderer (a face left at stock size beside a resized one, a draft dragged back to stock).
+  Chosen over "no plate in any model": a renderer-only plate disappears beyond the block-entity render
+  distance (rods and posts would hang in the air) and every never-edited sign would cost BER quads; a
+  boolean costs 96 states in all and only signs with a custom panel pay for renderer geometry.
+  Old placements load as `plate=true` (look unchanged); an old sign with an already shrunk panel heals
+  on its next save or when a cell of its run is placed/removed. The unsaved draft cannot flip a block
+  state: while SHRINKING a plate in the editor the stock plate stays visible in the world view until Save.
+  Rods / posts stay in the model and keep their stock position (a shrunk half sign's rods end in the air).
+  Generator: the three plate parts carry `plate: true`; `verify_sign` checks every when-key against
+  MtaSignBlock's properties.
+- NOT done: the legacy families (el_sign, el_wall_sign, el_railing_sign, el_entrance_sign,
+  esi_windscreen_sign, entrance_railing_sign). Their "plate" is part of a larger model (cap, band, box,
+  frame) from other generators, two of them are EdgeRunBlocks where another property doubles thousands
+  of states, and the railing sign's slab fills the gap in the railing. Shrinking those still shows the
+  stock board behind the custom one.
+- **Pictograms** (`SignSymbols`, appended at index 9..27, keys for `{s:KEY}`): airplane, ferry, restrooms,
+  men, women, police, help (blue tile, "?"), taxi, parking (blue tile, P), bicycle, phone, tickets (fare
+  card), exit (running figure on green), nosmoking (red ring + slash), baggage, escalatorup,
+  escalatordown (the old escalator plus a direction arrow), tram, railroad (side-on commuter car).
+  The editor's symbol grid and the pictogram insert row are driven by the arrays (they wrap, the
+  inspector scrolls), so nothing else changed there.
+- **Contact sheet**: `tools/sign_symbols_test/SignSymbolSheet.java` runs the real `SignSymbols.draw` on a
+  Java2D Surface (no anti-aliasing, layers in order, warns about concave polygons) and writes
+  `tools/previews/sign_symbols.png`: every symbol at 64 px and 16 px on the black and the white panel.
+  0 concave polygons. Weakest at 16 px: bicycle, police star, the escalator arrows.
+- Verified: whole-tree javac, generator run (only the two blockstates changed), contact sheet looked at.
+  NOT verified in game: the plate flip on save / across a run / on break, a hanging sign with front
+  custom + back stock, the new symbols in the world and in the editor grids at 427x240.

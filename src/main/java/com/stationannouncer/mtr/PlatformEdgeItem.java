@@ -68,9 +68,21 @@ public class PlatformEdgeItem extends BlockItem {
     }
 
     static boolean isEdge(BlockState state) {
-        // not the slab edge: it is concrete only (a material edge is a full-height curved edge)
-        return (state.getBlock() instanceof PlatformEdgeBlock && !(state.getBlock() instanceof PlatformEdgeSlabBlock))
-                || state.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE);
+        return state.getBlock() instanceof PlatformEdgeBlock || state.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE)
+                || state.isOf(MtrStationDecor.PLATFORM_EDGE_MATERIAL_SLAB);
+    }
+
+    /** What an edge's floor is: its material, or "" for concrete. */
+    static String floorOf(BlockState state, boolean client) {
+        if (state.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE)) {
+            return CurvedPlatformEdgeBlock.materialOf(state, client);
+        }
+        return state.isOf(MtrStationDecor.PLATFORM_EDGE_MATERIAL_SLAB)
+                ? PlatformEdgeMaterialSlabBlock.materialOf(state, client) : "";
+    }
+
+    private boolean isSlab() {
+        return getBlock() instanceof PlatformEdgeSlabBlock;
     }
 
     @Override
@@ -84,8 +96,7 @@ public class PlatformEdgeItem extends BlockItem {
         BlockState clicked = world.getBlockState(pos);
         if (isEdge(clicked)) {
             if (world.isClient) {
-                String current = clicked.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE)
-                        ? CurvedPlatformEdgeBlock.materialOf(clicked, true) : "";
+                String current = floorOf(clicked, true);
                 BLOCK_PICKER_OPENER.accept(pos.toImmutable(), current.isEmpty() ? material(context.getStack()) : current);
             }
             return ActionResult.success(world.isClient);
@@ -127,6 +138,10 @@ public class PlatformEdgeItem extends BlockItem {
         if (material.isEmpty()) {
             return super.getPlacementState(context);
         }
+        if (isSlab()) {
+            BlockState slab = PlatformEdgeMaterialSlabBlock.placement(context, material);
+            return slab != null && canPlace(context, slab) ? slab : null;
+        }
         BlockState state = CurvedCut.withIndex(CurvedPlatforms.CURVED_PLATFORM_EDGE.getDefaultState()
                 .with(CurvedPlatformEdgeBlock.TRACK_SIDE, context.getHorizontalPlayerFacing()), CurvedCut.FLAT);
         state = CurvedPlatformEdgeBlock.withSurface(state, context.getWorld(), context.getBlockPos(), material, true,
@@ -138,6 +153,18 @@ public class PlatformEdgeItem extends BlockItem {
     static BlockState retextured(BlockState state, World world, BlockPos pos, String material, PlayerEntity player) {
         BlockState curved;
         boolean strip = true;
+        if (state.getBlock() instanceof PlatformEdgeSlabBlock || state.isOf(MtrStationDecor.PLATFORM_EDGE_MATERIAL_SLAB)) {
+            // a slab stays a slab: the material slab block, half / facing / water kept
+            int index = MaterialPalette.curvedIndexFor(material, world.isClient);
+            if (index < 0) {
+                return state;
+            }
+            return MtrStationDecor.PLATFORM_EDGE_MATERIAL_SLAB.getDefaultState()
+                    .with(PlatformEdgeMaterialSlabBlock.TRACK_SIDE, state.get(PlatformEdgeBlock.TRACK_SIDE))
+                    .with(PlatformEdgeMaterialSlabBlock.HALF, state.get(PlatformEdgeSlabBlock.HALF))
+                    .with(PlatformEdgeMaterialSlabBlock.WATERLOGGED, state.get(PlatformEdgeSlabBlock.WATERLOGGED))
+                    .with(PlatformEdgeMaterialSlabBlock.MATERIAL, index);
+        }
         if (state.getBlock() instanceof PlatformEdgeBlock) {
             curved = CurvedCut.withIndex(CurvedPlatforms.CURVED_PLATFORM_EDGE.getDefaultState()
                     .with(CurvedPlatformEdgeBlock.TRACK_SIDE, state.get(PlatformEdgeBlock.TRACK_SIDE)), CurvedCut.FLAT);
@@ -154,6 +181,7 @@ public class PlatformEdgeItem extends BlockItem {
         if (material.isEmpty()) {
             return super.getName(stack);
         }
-        return Text.translatable("item.station_announcer.platform_edge.material", MaterialPalette.displayName(material));
+        return Text.translatable(isSlab() ? "item.station_announcer.platform_edge_slab.material"
+                : "item.station_announcer.platform_edge.material", MaterialPalette.displayName(material));
     }
 }

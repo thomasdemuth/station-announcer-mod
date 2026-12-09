@@ -1,13 +1,22 @@
 package com.stationannouncer.atmosphere;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.LichenGrower;
 import net.minecraft.block.MultifaceGrowthBlock;
 import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.EnumProperty;
+import net.minecraft.util.BlockMirror;
+import net.minecraft.util.BlockRotation;
+import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
 
 import java.util.Collection;
 
@@ -148,6 +157,195 @@ public abstract class GrimeDecalBlock extends MultifaceGrowthBlock {
         @Override
         protected MapCodec<FloorOnly> getCodec() {
             return CODEC;
+        }
+    }
+
+    /**
+     * Whether the same grime carries on into the horizontal neighbour on that side: {@code on} = it
+     * does (the decal runs to the cell edge to meet it), {@code end} = the patch or band ends here
+     * (the decal tapers out before the edge). Only {@link Tapered} kinds (dust, soot) have these.
+     */
+    public enum Run implements StringIdentifiable {
+        /** default: also what saves from before the taper see (unknown property = default) */
+        ON("on"),
+        END("end");
+
+        private final String name;
+
+        Run(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String asString() {
+            return name;
+        }
+    }
+
+    public static final EnumProperty<Run> RUN_NORTH = EnumProperty.of("run_north", Run.class);
+    public static final EnumProperty<Run> RUN_EAST = EnumProperty.of("run_east", Run.class);
+    public static final EnumProperty<Run> RUN_SOUTH = EnumProperty.of("run_south", Run.class);
+    public static final EnumProperty<Run> RUN_WEST = EnumProperty.of("run_west", Run.class);
+
+    /** The run property for a horizontal direction. */
+    public static EnumProperty<Run> runProperty(Direction d) {
+        return switch (d) {
+            case NORTH -> RUN_NORTH;
+            case EAST -> RUN_EAST;
+            case SOUTH -> RUN_SOUTH;
+            case WEST -> RUN_WEST;
+            default -> throw new IllegalArgumentException("no run property for " + d);
+        };
+    }
+
+    /**
+     * Floor/wall/ceiling grime that TAPERS where a patch or band ends (dust, soot). Like
+     * {@link AnySurface} plus four {@code run_<side>} properties ({@link Run}): a blockstate cannot see
+     * neighbours and Sodium without Indium never calls the Fabric renderer API, so "does the same grime
+     * continue next door" has to live in the state; the generated multipart picks textures that run to
+     * the cell edge on {@code on} sides and fade out toward {@code end} sides.
+     *
+     * <p><b>When two cells join</b> ({@link #joins}): same block, and the same set of faces among those
+     * that touch the shared edge (floor, ceiling and the two walls perpendicular to it), at least one on.
+     * Equal face sets mean both cells draw the SAME profile along the shared edge, so the seam vanishes.
+     * Any mismatch counts as an end, on purpose: then both sides fade (a soft dip), never a hard cut.
+     *
+     * <p><b>Kept up to date</b> by {@link #getPlacementState} (item), {@link #getStateForNeighborUpdate}
+     * (normal block updates), and {@link #onBlockAdded}/{@link #onStateReplaced} for writes that skip
+     * shape updates (the Weathering Tool sets with FORCE_STATE, /fill pastes): the cell fixes its own
+     * runs and refreshes the same-block horizontal neighbours. Old saves load with every run {@code on}
+     * (the missing property's default), i.e. exactly as they looked before, until something updates them.
+     */
+    public static final class Tapered extends GrimeDecalBlock {
+        public static final MapCodec<Tapered> CODEC = createCodec(Tapered::new);
+
+        public Tapered(Settings settings) {
+            super(settings);
+        }
+
+        @Override
+        public Surfaces surfaces() {
+            return Surfaces.ANY;
+        }
+
+        @Override
+        protected MapCodec<Tapered> getCodec() {
+            return CODEC;
+        }
+
+        @Override
+        protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+            super.appendProperties(builder);
+            builder.add(RUN_NORTH, RUN_EAST, RUN_SOUTH, RUN_WEST);
+        }
+
+        /** True if {@code other} (the neighbour on side {@code d}) continues this cell's grime. */
+        public boolean joins(BlockState self, BlockState other, Direction d) {
+            if (!other.isOf(this) || !self.isOf(this)) {
+                return false;
+            }
+            boolean any = false;
+            for (Direction f : DIRECTIONS) {
+                if (f.getAxis() == d.getAxis()) {
+                    continue;
+                }
+                BooleanProperty p = getProperty(f);
+                boolean a = self.get(p);
+                if (a != other.get(p)) {
+                    return false;
+                }
+                any |= a;
+            }
+            return any;
+        }
+
+        /** {@code state} with its four runs recomputed from the world. */
+        public BlockState withRuns(BlockView world, BlockPos pos, BlockState state) {
+            if (!state.isOf(this)) {
+                return state;
+            }
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                boolean on = joins(state, world.getBlockState(pos.offset(d)), d);
+                state = state.with(runProperty(d), on ? Run.ON : Run.END);
+            }
+            return state;
+        }
+
+        @Override
+        public BlockState getPlacementState(ItemPlacementContext ctx) {
+            BlockState s = super.getPlacementState(ctx);
+            return s == null ? null : withRuns(ctx.getWorld(), ctx.getBlockPos(), s);
+        }
+
+        @Override
+        public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
+                                                    WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+            BlockState s = super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
+            return withRuns(world, pos, s);
+        }
+
+        @Override
+        public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+            super.onBlockAdded(state, world, pos, oldState, notify);
+            if (world.isClient) {
+                return;
+            }
+            BlockState fixed = withRuns(world, pos, state);
+            if (fixed != state) {
+                // re-enters here with oldState = state (same faces), which then does nothing
+                world.setBlockState(pos, fixed, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            }
+            if (!oldState.isOf(this) || !sameFaces(oldState, state)) {
+                refreshNeighbours(world, pos);
+            }
+        }
+
+        @Override
+        public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+            super.onStateReplaced(state, world, pos, newState, moved);
+            if (!world.isClient && !newState.isOf(this)) {
+                refreshNeighbours(world, pos);
+            }
+        }
+
+        private void refreshNeighbours(World world, BlockPos pos) {
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                BlockPos n = pos.offset(d);
+                BlockState ns = world.getBlockState(n);
+                if (ns.isOf(this)) {
+                    BlockState fixed = withRuns(world, n, ns);
+                    if (fixed != ns) {
+                        world.setBlockState(n, fixed, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+                    }
+                }
+            }
+        }
+
+        private static boolean sameFaces(BlockState a, BlockState b) {
+            for (Direction f : DIRECTIONS) {
+                if (a.get(getProperty(f)) != b.get(getProperty(f))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public BlockState rotate(BlockState state, BlockRotation rotation) {
+            BlockState s = super.rotate(state, rotation);
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                s = s.with(runProperty(rotation.rotate(d)), state.get(runProperty(d)));
+            }
+            return s;
+        }
+
+        @Override
+        public BlockState mirror(BlockState state, BlockMirror mirror) {
+            BlockState s = super.mirror(state, mirror);
+            for (Direction d : Direction.Type.HORIZONTAL) {
+                s = s.with(runProperty(mirror.apply(d)), state.get(runProperty(d)));
+            }
+            return s;
         }
     }
 

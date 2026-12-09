@@ -1,6 +1,7 @@
 package com.stationannouncer.client.mtr;
 
-import com.stationannouncer.client.gui.IntSlider;
+import com.stationannouncer.client.gui.FlatFormScreen;
+import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.mtr.CreatorSettings;
 import com.stationannouncer.mtr.ItemElStructureCreator;
 import com.stationannouncer.mtr.ItemPillarCreator;
@@ -12,12 +13,8 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 
@@ -31,11 +28,11 @@ import java.util.List;
  * values to the server, which writes them into the held item's NBT.
  */
 @Environment(EnvType.CLIENT)
-public class CreatorSettingsScreen extends Screen {
-    private static final int LEFT_WIDTH = 170;
-    private static final int PREVIEW = 190;
-    private static final int GAP = 6;
-    private static final int ROW = 24;
+public class CreatorSettingsScreen extends FlatFormScreen {
+    private static final int H_COLUMNS = 1;
+    private static final int H_GIRDER = 2;
+    private static final int S_WIDTH = 1;
+    private static final int S_SPACING = 2;
 
     private final Hand hand;
     private final boolean structure;
@@ -50,9 +47,11 @@ public class CreatorSettingsScreen extends Screen {
     private boolean dragging;
     private int previewX;
     private int previewY;
+    private int previewSize;
+    private long lastFrame;
 
     public CreatorSettingsScreen(Hand hand, ItemStack stack) {
-        super(Text.translatable("gui.station_announcer.creator.title"));
+        super(Text.translatable("gui.station_announcer.creator.title"), 340);
         this.hand = hand;
         this.structure = stack.getItem() instanceof ItemElStructureCreator;
         int defaultWidth = ItemElStructureCreator.DEFAULT_WIDTH;
@@ -81,57 +80,73 @@ public class CreatorSettingsScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int total = LEFT_WIDTH + GAP + PREVIEW;
-        int left = (this.width - total) / 2;
-        int top = 40;
-        previewX = left + LEFT_WIDTH + GAP;
-        previewY = top;
-        int y = top;
-        addDrawableChild(new IntSlider(left, y, LEFT_WIDTH, 20, 0, (CreatorSettings.MAX_WIDTH - 1) / 2, (deckWidth - 1) / 2,
-                v -> Text.translatable("gui.station_announcer.creator.width", 2 * v + 1),
-                v -> {
-                    deckWidth = 2 * v + 1;
-                    rebuild();
-                }));
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        // Controls on the left, one span of the result on the right (as big as a short window allows).
+        int size = Math.max(60, Math.min(190, Math.min(w / 2, height - 8 - 45 - 14)));
+        int left = w - size - 8;
+        int top = y;
+        sliderRow(c, mx, my, S_WIDTH, Text.translatable("gui.station_announcer.creator.width", deckWidth), 48,
+                (deckWidth - 1) / 2, 0, (CreatorSettings.MAX_WIDTH - 1) / 2, x, y, left);
         y += ROW;
-        addDrawableChild(new IntSlider(left, y, LEFT_WIDTH, 20, CreatorSettings.MIN_SPACING, CreatorSettings.MAX_SPACING, spacing,
-                v -> Text.translatable("gui.station_announcer.creator.spacing", v),
-                v -> {
-                    spacing = v;
-                    rebuild();
-                }));
+        sliderRow(c, mx, my, S_SPACING, Text.translatable("gui.station_announcer.creator.spacing", spacing), 48,
+                spacing, CreatorSettings.MIN_SPACING, CreatorSettings.MAX_SPACING, x, y, left);
         y += ROW;
         if (structure) {
-            addDrawableChild(CyclingButtonWidget.onOffBuilder(
-                            Text.translatable("gui.station_announcer.creator.lattice"),
-                            Text.translatable("gui.station_announcer.creator.box"))
-                    .initially(lattice)
-                    .build(left, y, LEFT_WIDTH, 20, Text.translatable("gui.station_announcer.creator.columns"),
-                            (button, value) -> {
-                                lattice = value;
-                                rebuild();
-                            }));
+            cycle(c, mx, my, Text.translatable("gui.station_announcer.creator.columns").getString(),
+                    Text.translatable(lattice ? "gui.station_announcer.creator.lattice"
+                            : "gui.station_announcer.creator.box").getString(), x, y, left, true, H_COLUMNS, 0);
             y += ROW;
-            addDrawableChild(CyclingButtonWidget.onOffBuilder(ScreenTexts.ON, ScreenTexts.OFF)
-                    .initially(girder)
-                    .build(left, y, LEFT_WIDTH, 20, Text.translatable("gui.station_announcer.creator.girder"),
-                            (button, value) -> {
-                                girder = value;
-                                rebuild();
-                            }));
+            toggle(c, mx, my, Text.translatable("gui.station_announcer.creator.girder").getString(), girder,
+                    x, y, left, H_GIRDER, 0);
             y += ROW;
         }
-        int buttonsY = Math.max(y + ROW, top + PREVIEW + GAP);
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, b -> {
-            send();
-            close();
-        }).dimensions(left, buttonsY, LEFT_WIDTH / 2 - 2, 20).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, b -> close())
-                .dimensions(left + LEFT_WIDTH / 2 + 2, buttonsY, LEFT_WIDTH / 2 - 2, 20).build());
+
+        int px = x + w - size;
+        FlatUi.rect(c, px, top, size, size, 0xFF1C1C22);
+        FlatUi.outline(c, px, top, size, size, FlatUi.BORDER_STRONG);
+        if (!measuring()) {
+            previewX = px;
+            previewY = top;
+            previewSize = size;
+            long now = System.currentTimeMillis();
+            if (!dragging && lastFrame != 0) {
+                yaw += Math.min(100, now - lastFrame) * 0.008f; // 0.4° a tick
+            }
+            lastFrame = now;
+            CreatorPreview.render(c, px + 4, top + 4, size - 8, size - 8, scene, yaw);
+        }
+        c.drawText(textRenderer, Text.translatable("gui.station_announcer.creator.preview_hint"), px, top + size + 3,
+                FlatUi.TEXT_FAINT, false);
+        return Math.max(y, top + size + 13);
     }
 
-    private void send() {
+    @Override
+    protected void onPress(int id, int arg) {
+        if (id == H_COLUMNS) {
+            lattice = !lattice;
+        } else if (id == H_GIRDER) {
+            girder = !girder;
+        }
+        rebuild();
+    }
+
+    @Override
+    protected void onSlider(int key, int value) {
+        if (key == S_WIDTH) {
+            deckWidth = 2 * value + 1;
+        } else if (key == S_SPACING) {
+            spacing = value;
+        }
+        rebuild();
+    }
+
+    @Override
+    protected String state() {
+        return deckWidth + " " + spacing + " " + lattice + " " + girder;
+    }
+
+    @Override
+    protected boolean save() {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBoolean(hand == Hand.OFF_HAND);
         buf.writeInt(deckWidth);
@@ -139,27 +154,13 @@ public class CreatorSettingsScreen extends Screen {
         buf.writeBoolean(lattice);
         buf.writeBoolean(girder);
         ClientPlayNetworking.send(MtrPillars.UPDATE_CREATOR_C2S, buf);
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, this.width / 2, 16, 0xFFFFFF);
-        context.fill(previewX, previewY, previewX + PREVIEW, previewY + PREVIEW, 0xFF1C1C22);
-        context.drawBorder(previewX, previewY, PREVIEW, PREVIEW, 0xFF5A5A66);
-        if (!dragging) {
-            yaw += delta * 0.4f;
-        }
-        CreatorPreview.render(context, previewX + 4, previewY + 4, PREVIEW - 8, PREVIEW - 8, scene, yaw);
-        context.drawTextWithShadow(textRenderer, Text.translatable("gui.station_announcer.creator.preview_hint"),
-                previewX, previewY + PREVIEW + 4, 0xFF9A9AA5);
-        super.render(context, mouseX, mouseY, delta);
+        return true;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0 && mouseX >= previewX && mouseX < previewX + PREVIEW
-                && mouseY >= previewY && mouseY < previewY + PREVIEW) {
+        if (button == 0 && FlatUi.inside(mouseX, mouseY, previewX, previewY, previewSize, previewSize)
+                && inBody(mouseX, mouseY)) {
             dragging = true;
             return true;
         }
@@ -179,10 +180,5 @@ public class CreatorSettingsScreen extends Screen {
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         dragging = false;
         return super.mouseReleased(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 }

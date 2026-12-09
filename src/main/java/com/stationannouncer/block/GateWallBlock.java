@@ -32,8 +32,9 @@ import net.minecraft.world.WorldAccess;
  * kick rail. Panels in the middle of a run draw neither, so a tall wall reads
  * as one continuous screen rather than a stack of framed panels.</p>
  *
- * <p>Any gate wall connects to any other, whichever pattern — that is what
- * lets a scrollwork section run into a grille section without a seam.</p>
+ * <p>Any gate wall connects to any other, whichever pattern and whichever way
+ * it faces — that is what lets a scrollwork section run into a grille section
+ * without a seam.</p>
  */
 public class GateWallBlock extends Block implements GateSection {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
@@ -60,21 +61,33 @@ public class GateWallBlock extends Block implements GateSection {
     /**
      * Where the run TURNS (fence logic, 2026-08-18). A cell with a
      * perpendicular gate section against its front or back stops being a flat
-     * panel and becomes half-arms meeting at a square centre post — the way a
-     * fence corners — so an L of dividing walls shows a real corner instead of
+     * panel and becomes half-arms meeting at a square centre post - the way a
+     * fence corners - so an L of dividing walls shows a real corner instead of
      * two closing posts standing half a block apart.
      *
-     * <p>FRONT is toward {@link #FACING}, BACK away from it. A cell with
-     * perpendicular neighbours on both sides keeps only the front arm (the
-     * enum cannot say both; a full four-way cross is the one shape this does
-     * not model). Straight cells are {@code NONE} and render exactly as they
-     * always have, which is also why old saved walls load untouched — every
-     * pre-corner property still exists and BEND defaults to NONE.</p>
+     * <p>FRONT is toward {@link #FACING}, BACK away from it, BOTH is the
+     * four-way cross (perpendicular sections on both sides). Straight cells
+     * are {@code NONE} and render exactly as they always have; values saved
+     * before BOTH existed stay valid.</p>
+     *
+     * <p>In a corner cell {@link #LEFT}/{@link #RIGHT} say which run arms
+     * exist and no boundary post is drawn. In a straight cell the model reads
+     * {@link #POST} (draw the post on the left edge) and {@link #RIGHT}
+     * (false = draw the post on the right edge); see {@link GateSection} for
+     * who owns a shared post.</p>
      */
     public static final EnumProperty<Bend> BEND = EnumProperty.of("bend", Bend.class);
 
     public enum Bend implements StringIdentifiable {
-        NONE, FRONT, BACK;
+        NONE, FRONT, BACK, BOTH;
+
+        public boolean front() {
+            return this == FRONT || this == BOTH;
+        }
+
+        public boolean back() {
+            return this == BACK || this == BOTH;
+        }
 
         @Override
         public String asString() {
@@ -105,18 +118,26 @@ public class GateWallBlock extends Block implements GateSection {
             outlines[facing.ordinal()] = run;
             bendOutlines[facing.ordinal()][Bend.NONE.ordinal()] = run;
             if (facing.getAxis().isHorizontal()) {
-                for (Bend bend : new Bend[]{Bend.FRONT, Bend.BACK}) {
-                    Direction arm = bend == Bend.FRONT ? facing : facing.getOpposite();
-                    // the perpendicular half-arm: centre out to the arm's edge
-                    double x0 = arm == Direction.WEST ? 0 : 8 - HALF_THICKNESS;
-                    double x1 = arm == Direction.EAST ? 16 : 8 + HALF_THICKNESS;
-                    double z0 = arm == Direction.NORTH ? 0 : 8 - HALF_THICKNESS;
-                    double z1 = arm == Direction.SOUTH ? 16 : 8 + HALF_THICKNESS;
-                    bendOutlines[facing.ordinal()][bend.ordinal()] = VoxelShapes.union(
-                            run, createCuboidShape(x0, 0, z0, x1, 16, z1)).simplify();
+                VoxelShape front = arm(facing);
+                VoxelShape back = arm(facing.getOpposite());
+                bendOutlines[facing.ordinal()][Bend.FRONT.ordinal()] = VoxelShapes.union(run, front).simplify();
+                bendOutlines[facing.ordinal()][Bend.BACK.ordinal()] = VoxelShapes.union(run, back).simplify();
+                bendOutlines[facing.ordinal()][Bend.BOTH.ordinal()] = VoxelShapes.union(run, front, back).simplify();
+            } else {
+                for (Bend bend : Bend.values()) {
+                    bendOutlines[facing.ordinal()][bend.ordinal()] = run;
                 }
             }
         }
+    }
+
+    /** The perpendicular half-arm: centre out to the block edge in {@code arm}. */
+    private static VoxelShape arm(Direction arm) {
+        double x0 = arm == Direction.WEST ? 0 : 8 - HALF_THICKNESS;
+        double x1 = arm == Direction.EAST ? 16 : 8 + HALF_THICKNESS;
+        double z0 = arm == Direction.NORTH ? 0 : 8 - HALF_THICKNESS;
+        double z1 = arm == Direction.SOUTH ? 16 : 8 + HALF_THICKNESS;
+        return createCuboidShape(x0, 0, z0, x1, 16, z1);
     }
 
     @Override
@@ -125,15 +146,16 @@ public class GateWallBlock extends Block implements GateSection {
     }
 
     /**
-     * Any section joins any other of the same facing - bars to grille to door -
-     * so a run can change pattern or take a doorway without breaking.
+     * Any section joins any other on the same axis - bars to grille to door,
+     * whichever way each faces - so a run can change pattern or take a doorway
+     * without breaking.
      */
     private BlockState withNeighbours(BlockState state, WorldAccess world, BlockPos pos) {
         Direction facing = state.get(FACING);
         Direction right = facing.rotateYClockwise();
+        Direction left = right.getOpposite();
         // How far along the run this cell sits, so uprights land on a regular
         // spacing rather than wherever a block happens to have been placed.
-        Direction left = right.getOpposite();
         int distance = 0;
         BlockPos scan = pos;
         while (distance < 48 && GateSection.joins(world.getBlockState(scan.offset(left)), facing)) {
@@ -142,44 +164,75 @@ public class GateWallBlock extends Block implements GateSection {
         }
         // Fence corners: a perpendicular gate section against the front or
         // back turns this cell into arms about a centre post.
-        Bend bend = Bend.NONE;
-        if (perpendicular(world.getBlockState(pos.offset(facing)), facing)) {
-            bend = Bend.FRONT;
-        } else if (perpendicular(world.getBlockState(pos.offset(facing.getOpposite())), facing)) {
-            bend = Bend.BACK;
-        }
+        boolean front = perpendicular(world.getBlockState(pos.offset(facing)), facing);
+        boolean back = perpendicular(world.getBlockState(pos.offset(facing.getOpposite())), facing);
+        Bend bend = front ? (back ? Bend.BOTH : Bend.FRONT) : back ? Bend.BACK : Bend.NONE;
+
+        BlockState leftState = world.getBlockState(pos.offset(left));
+        BlockState rightState = world.getBlockState(pos.offset(right));
+        boolean drawLeft = drawsPost(facing, left, leftState, distance % postEvery == 0);
+        boolean drawRight = drawsPost(facing, right, rightState, (distance + 1) % postEvery == 0);
+        // A corner cell's RIGHT is "the run arm exists"; a straight cell's is
+        // "no post on my right edge" (the two agree for every run laid before
+        // sections of opposite facing could join).
+        boolean rightFlag = bend == Bend.NONE ? !drawRight : runContinues(rightState, facing, right);
         return state.with(UP, GateSection.joins(world.getBlockState(pos.up()), facing))
                 .with(DOWN, GateSection.joins(world.getBlockState(pos.down()), facing))
-                .with(LEFT, runContinues(world.getBlockState(pos.offset(left)), facing, left))
-                .with(RIGHT, runContinues(world.getBlockState(pos.offset(right)), facing, right))
-                .with(POST, distance % postEvery == 0)
+                .with(LEFT, runContinues(leftState, facing, left))
+                .with(RIGHT, rightFlag)
+                .with(POST, drawLeft)
                 .with(BEND, bend);
     }
 
-    /** A gate section whose panel runs across ours — what makes a corner. */
+    /**
+     * Whether a straight cell draws the post on its edge toward {@code toward}.
+     * {@code spaced} is whether the post spacing puts an upright there.
+     */
+    private boolean drawsPost(Direction facing, Direction toward, BlockState neighbour, boolean spaced) {
+        if (cornerArmReaches(neighbour, facing, toward)
+                || (GateSection.joins(neighbour, facing) && neighbour.getBlock() instanceof GateWallBlock
+                        && neighbour.get(BEND) != Bend.NONE)) {
+            // Against a corner cell (which draws no boundary posts itself):
+            // the bar fence keeps its upright rhythm, the grille lets the mesh
+            // run on into the corner post. Same on every side of the corner.
+            return postEvery == 1;
+        }
+        if (!GateSection.joins(neighbour, facing)) {
+            return true; // the end of the run is always closed
+        }
+        if (!GateSection.ownsPost(false, facing, toward, neighbour)) {
+            return false;
+        }
+        // The free end of a track gate's leaf always gets its latch post.
+        return neighbour.getBlock() instanceof TrackWarningGateBlock || spaced;
+    }
+
+    /** A gate section whose panel runs across ours - what makes a corner. */
     private static boolean perpendicular(BlockState neighbour, Direction facing) {
         return neighbour.getBlock() instanceof GateSection
                 && neighbour.contains(FACING)
                 && neighbour.get(FACING).getAxis() != facing.getAxis();
     }
 
-    /**
-     * Whether the run carries on through the neighbour in {@code toward}:
-     * either a straight continuation (same facing, today's rule) or a corner
-     * cell whose bend arm reaches back at us.
-     */
-    private static boolean runContinues(BlockState neighbour, Direction facing, Direction toward) {
-        if (GateSection.joins(neighbour, facing)) {
-            return true;
-        }
-        if (neighbour.getBlock() instanceof GateWallBlock && neighbour.contains(BEND)
+    /** A perpendicular corner cell in {@code toward} whose bend arm reaches back at us. */
+    private static boolean cornerArmReaches(BlockState neighbour, Direction facing, Direction toward) {
+        if (neighbour.getBlock() instanceof GateWallBlock
                 && neighbour.get(FACING).getAxis() != facing.getAxis()) {
             Bend bend = neighbour.get(BEND);
-            Direction arm = bend == Bend.FRONT ? neighbour.get(FACING)
-                    : bend == Bend.BACK ? neighbour.get(FACING).getOpposite() : null;
-            return arm == toward.getOpposite();
+            Direction front = neighbour.get(FACING);
+            return (bend.front() && front == toward.getOpposite())
+                    || (bend.back() && front == toward);
         }
         return false;
+    }
+
+    /**
+     * Whether the run carries on through the neighbour in {@code toward}:
+     * either a straight continuation (same axis) or a corner cell whose bend
+     * arm reaches back at us.
+     */
+    private static boolean runContinues(BlockState neighbour, Direction facing, Direction toward) {
+        return GateSection.joins(neighbour, facing) || cornerArmReaches(neighbour, facing, toward);
     }
 
     @Override
@@ -214,5 +267,16 @@ public class GateWallBlock extends Block implements GateSection {
     public void onBlockAdded(BlockState state, net.minecraft.world.World world, BlockPos pos, BlockState oldState, boolean notify) {
         super.onBlockAdded(state, world, pos, oldState, notify);
         com.stationannouncer.block.SelfSettle.settle(state, world, pos, Direction.DOWN);
+        if (!oldState.isOf(this)) {
+            GateSection.respace(world, pos);
+        }
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, net.minecraft.world.World world, BlockPos pos, BlockState newState, boolean moved) {
+        super.onStateReplaced(state, world, pos, newState, moved);
+        if (!newState.isOf(this)) {
+            GateSection.respace(world, pos);
+        }
     }
 }

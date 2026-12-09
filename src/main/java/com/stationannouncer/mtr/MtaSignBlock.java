@@ -60,6 +60,15 @@ public class MtaSignBlock extends FacingDecorBlock implements BlockEntityProvide
     public static final EnumProperty<Mount> MOUNT = EnumProperty.of("mount", Mount.class);
     public static final BooleanProperty LEFT = BooleanProperty.of("left");
     public static final BooleanProperty RIGHT = BooleanProperty.of("right");
+    /**
+     * Whether the block MODEL draws the stock plate. False while the run's sign has a
+     * resized or moved panel on any face: the renderer then draws the plate itself
+     * (as it does for column boards), so nothing of the stock plate shows around a
+     * smaller one. Set by {@link #refreshPlates} for every cell of the run; old
+     * placements load as true and look as they did.
+     */
+    public static final BooleanProperty PLATE = BooleanProperty.of("plate");
+    private static final int MAX_RUN = 8;
 
     /** Full block height, or the half-height (8 px) panel. */
     public final boolean full;
@@ -71,7 +80,7 @@ public class MtaSignBlock extends FacingDecorBlock implements BlockEntityProvide
     public MtaSignBlock(Settings settings, boolean full) {
         super(settings, createCuboidShape(0, full ? 0 : 4, 7, 16, full ? 16 : 12, 9));
         this.full = full;
-        setDefaultState(getDefaultState().with(MOUNT, Mount.WALL).with(LEFT, false).with(RIGHT, false));
+        setDefaultState(getDefaultState().with(MOUNT, Mount.WALL).with(LEFT, false).with(RIGHT, false).with(PLATE, true));
         wall = rotations(createCuboidShape(0, full ? 0 : 4, 15, 16, full ? 16 : 12, 16));
         hanging = rotations(full
                 ? createCuboidShape(0, 0, 7, 16, 16, 9)
@@ -84,7 +93,7 @@ public class MtaSignBlock extends FacingDecorBlock implements BlockEntityProvide
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
         super.appendProperties(builder);
-        builder.add(MOUNT, LEFT, RIGHT);
+        builder.add(MOUNT, LEFT, RIGHT, PLATE);
     }
 
     // ------------------------------------------------------------- plate
@@ -162,6 +171,77 @@ public class MtaSignBlock extends FacingDecorBlock implements BlockEntityProvide
         BlockState wanted = withJoins(state, world, pos);
         if (wanted != state) {
             world.setBlockState(pos, wanted, Block.NOTIFY_LISTENERS);
+        }
+        if (!oldState.isOf(this)) {
+            refreshPlates(world, pos); // a new cell takes on (or ends) its run's custom plate
+        }
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+        super.onStateReplaced(state, world, pos, newState, moved);
+        if (!world.isClient && !newState.isOf(this)) {
+            // the run split: what is left on either side may no longer hold the custom sign
+            Direction facing = state.get(FACING);
+            refreshPlates(world, pos.offset(facing.rotateYClockwise()));
+            refreshPlates(world, pos.offset(facing.rotateYCounterclockwise()));
+        }
+    }
+
+    // ------------------------------------------------------------- plate
+
+    /** True when a face of this sign paints a panel that is not the block's own plate. */
+    public static boolean customPanel(@Nullable com.stationannouncer.mtr.sign.SignFaces faces) {
+        if (faces == null || faces.isEmpty()) {
+            return false;
+        }
+        return customPanel(faces.frontSpec()) || customPanel(faces.backSpec());
+    }
+
+    private static boolean customPanel(@Nullable com.stationannouncer.mtr.sign.SignSpec spec) {
+        if (spec == null) {
+            return false;
+        }
+        com.stationannouncer.mtr.sign.SignSpec.Panel panel = spec.panel();
+        return panel.width() > 0 || panel.height() > 0 || panel.dx() != 0 || panel.dy() != 0;
+    }
+
+    /**
+     * Sets {@link #PLATE} on every cell of the merged run through {@code pos}: off when the
+     * sign the run draws (the first cell from its origin with a saved sign, the renderer's
+     * rule) has a custom panel. Server side; called after a sign is saved and when a run
+     * gains or loses a cell. Only the client's listeners are notified, never neighbours.
+     */
+    public static void refreshPlates(World world, BlockPos pos) {
+        BlockState self = world.getBlockState(pos);
+        if (world.isClient || !(self.getBlock() instanceof MtaSignBlock block)) {
+            return;
+        }
+        Direction facing = self.get(FACING);
+        Direction negDir = facing.rotateYCounterclockwise();
+        Direction posDir = facing.rotateYClockwise();
+        BlockPos origin = pos;
+        for (int i = 0; i < MAX_RUN && block.joins(world, origin.offset(negDir), self); i++) {
+            origin = origin.offset(negDir);
+        }
+        int count = 1;
+        while (count < MAX_RUN && block.joins(world, origin.offset(posDir, count), self)) {
+            count++;
+        }
+        boolean custom = false;
+        for (int i = 0; i < count; i++) {
+            if (world.getBlockEntity(origin.offset(posDir, i)) instanceof StationDecorBlockEntity decor
+                    && decor.getSign() != null && !decor.getSign().isEmpty()) {
+                custom = customPanel(decor.getSign());
+                break;
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            BlockPos cell = origin.offset(posDir, i);
+            BlockState state = world.getBlockState(cell);
+            if (state.get(PLATE) == custom) {
+                world.setBlockState(cell, state.with(PLATE, !custom), Block.NOTIFY_LISTENERS);
+            }
         }
     }
 

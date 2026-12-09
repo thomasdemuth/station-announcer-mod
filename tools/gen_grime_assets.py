@@ -203,25 +203,197 @@ def finish(col, alpha):
     return rgba
 
 
-def band_profile(n, rng, reach, border_reach, strength=1.0, lumps=True):
+def band_profile(n, rng, reach, border_reach, strength=1.0, lumps=True, taper_w=False, taper_e=False):
     """Dense along row 0, decaying into the cell. Along x the profile is FIXED
     at both borders (exp(-y / border_reach), the same for every texture of a
     family, so a row of them is one continuous band) and wanders toward
-    `reach` in the middle. Returns density 0..1."""
+    `reach` in the middle. taper_w / taper_e: the band ENDS at that side - it
+    thins (reach shrinks) and fades to nothing before the border, over most of
+    the cell, along a ragged front. Returns density 0..1."""
     X, Y = grid(n)
     lat = smooth(np.minimum(X, n - X) / (n * 0.3))           # 0 at the borders
     wander = vnoise(n, 3, 1, rng) * 0.55 + vnoise(n, 7, 1, rng) * 0.3
     lam = border_reach + (reach * (1 + wander) - border_reach) * lat
-    dens = np.exp(-(Y / np.maximum(lam, 0.8)) ** 1.5) * strength
+    tap = np.ones((n, n))
+    for flag, dist in ((taper_w, X), (taper_e, n - X)):
+        if flag:
+            rag = 1 + 0.35 * vnoise(n, 1, 4, rng) + 0.25 * fbm(n, rng, ((4, 4, 0.5), (8, 8, 0.8)))
+            tap = tap * smooth(dist * rag / TAPER_BAND)
+    lam = lam * (0.2 + 0.8 * tap)
+    dens = np.exp(-(Y / np.maximum(lam, 0.8)) ** 1.5) * strength * tap ** 0.8
     if lumps:   # little dust bunnies sitting against the wall, mid-cell only
-        for _ in range(rng.randint(1, 3)):
-            m, _ = blob(n, rng, rng.uniform(n * 0.3, n * 0.7), rng.uniform(reach * 0.6, reach * 1.3),
-                        rng.uniform(2.0, 4.0), soft=2.5, rag=0.6)
-            dens = np.maximum(dens, m * 0.7 * strength)
+        # 0-2 of them anywhere along the middle, so a run of cells shows no
+        # one-per-block rhythm
+        for _ in range(rng.choice([0, 1, 1, 2])):
+            m, _ = blob(n, rng, rng.uniform(n * 0.18, n * 0.82), rng.uniform(reach * 0.5, reach * 1.2),
+                        rng.uniform(1.8, 3.6), soft=2.5, rag=0.6)
+            dens = np.maximum(dens, m * rng.uniform(0.35, 0.6) * strength * tap)
     grain = 1 + 0.18 * fbm(n, rng, ((4, 4, 0.4), (8, 8, 0.7), (16, 16, 0.6))) * lat
     dens = dens * grain
     dens = dens * smooth((n - Y) / 4.0)                      # gone before the far edge
     return np.clip(dens, 0, 1)
+
+
+# =====================================================================
+# TAPER (dust + soot; GrimeDecalBlock.Tapered, run_<side> = on | end)
+# =====================================================================
+#
+# A face texture is drawn for (bands, ends) in TEXTURE space (row 0 = north
+# on floors/ceilings, = top on walls; col 0 = west / the viewer's left):
+#   bands: sides with a band along them (dust against a wall of the same
+#          cell, the soot line under the ceiling, the dust at a wall base)
+#   ends:  sides where the grime ENDS (run_<side> = end): everything fades
+#          to 0 before that border, along a ragged front.
+# Every other side is JOINED: the texture reaches that border with a FIXED
+# profile shared by every texture of the family, so it meets whatever the
+# neighbour picked without a seam:
+#   field  D0 + a palindromic border wiggle (the same on every side, so any
+#          turn/mirror still matches), interior noise only away from borders
+#   bands  band_profile's fixed border profile
+#   fades of the OTHER ends depend only on the distance to that side near the
+#          shared border (their wobble is pinned to 0 at the cell corners), so
+#          two joined cells that both end on the same side fade identically.
+# Joined cells always have the same faces along the shared edge (the Java
+# join rule), so they draw the same bands there.
+#
+# Known limit: an INNER corner of a patch (three cells of an L, the fourth
+# missing) shows a short soft seam - the diagonal neighbour is not in the
+# state (that would be 16x more states again).
+
+TAPER_FIELD = 20.0     # texels (of 32) a field fades over toward an end
+TAPER_BAND = 27.0      # texels a band thins out over toward its end
+CALM = 6.0             # texels next to a joined border where colour noise dies out
+KB = 4.0               # texels over which a joined border's fixed profile blends into the noise
+CORNER = 0.6           # fixed share of the field level at every cell corner of a joined border
+DIP = 7.0              # texels from a corner along a joined border back up to the full level
+TURNS = {"north": 0, "east": 1, "south": 2, "west": 3}
+TAPER = {}             # family -> {(frozenset bands, frozenset ends): [texture names]}
+
+
+def side_coords(n):
+    X, Y = grid(n)
+    dist = {"north": Y, "south": n - Y, "west": X, "east": n - X}
+    along = {"north": X, "south": X, "west": Y, "east": Y}
+    return dist, along
+
+
+def calm_window(n):
+    dist, _ = side_coords(n)
+    return smooth((np.minimum.reduce(list(dist.values())) - 0.5) / CALM)
+
+
+def noise1d(n, rng, cells):
+    g = np.random.default_rng(rng.randrange(1 << 32)).uniform(-1, 1, size=cells + 1)
+    t = (np.arange(n) + 0.5) / n * cells
+    i = np.clip(np.floor(t).astype(int), 0, cells - 1)
+    f = smooth(t - i)
+    return g[i] * (1 - f) + g[i + 1] * f
+
+
+def at(arr1d, t):
+    return arr1d[np.clip(np.floor(t).astype(int), 0, len(arr1d) - 1)]
+
+
+def border_wiggle(n, seed):
+    """Palindromic edge profile ~[-1, 1], identical for a whole family."""
+    rng = random.Random(seed)
+    g = noise1d(n, rng, 5) * 0.65 + noise1d(n, rng, 11) * 0.35
+    return (g + g[::-1]) / 2 * 1.5
+
+
+def taper_field(n, rng, joined, ends, d0, amp_border, amp_inner, seed,
+                octs=((3, 3, 0.4), (6, 6, 0.9), (12, 12, 0.6), (24, 24, 0.3)),
+                length=TAPER_FIELD, always_end=(), always_len=14.0):
+    """Coverage density of a field texture.
+
+    JOINED border rows are exactly the family profile P(t): the level d0 with
+    a palindromic wiggle, dipping to CORNER * that level for the last few
+    texels at each corner. The corner value has to be the same whatever the
+    four cells around a corner are (no cell knows its diagonal neighbour), so
+    it is fixed; low, so a patch edge that steps (one cell joined, its
+    neighbour ending) meets with only a faint mismatch. Inside, noise.
+    END sides fade to 0, except on joined border rows (those must stay P):
+    where a joined border meets an end, the profile's low corner value runs
+    out to the end border over KB texels. always_end: sides every texture of
+    the family fades toward (a wall soot run fades at top and bottom); their
+    fade is the same function of position on every joined border, so it
+    needs no protection."""
+    dist, along = side_coords(n)
+    b = border_wiggle(n, seed)
+
+    def profile(t):
+        m = np.minimum(t, n - t)
+        dip = CORNER + (1 - CORNER) * smooth((m - 2.0) / (DIP - 2.0))
+        return (d0 + amp_border * at(b, t)) * dip
+
+    inner = d0 + amp_inner * fbm(n, rng, octs)
+    ks = {s: 1 - smooth((dist[s] - 0.5) / KB) for s in joined}
+    k_sum = sum(ks.values()) if ks else np.zeros((n, n))
+    free = np.clip(1 - k_sum, 0, None)
+    val = (inner * free + sum(ks[s] * profile(along[s]) for s in ks)) / np.maximum(free + k_sum, 1e-9)
+    q = np.ones((n, n))
+    for s in ks:
+        q = q * (1 - ks[s])
+    val = val * (1 - (1 - taper_fade(n, rng, ends, length)) * q)
+    if always_end:
+        val = val * taper_fade(n, rng, always_end, always_len)
+    return np.clip(val, 0, 1)
+
+
+def taper_fade(n, rng, ends, length=TAPER_FIELD):
+    """Product of fades toward each END side: 0 on that border, 1 from
+    `length` texels in; the front is ragged (wobble along the side, pinned to
+    0 at the corners, plus 2D noise that dies out at every border)."""
+    dist, along = side_coords(n)
+    w = calm_window(n)
+    out = np.ones((n, n))
+    for s in ends:
+        t = along[s]
+        pin = smooth(np.minimum(t, n - t) / 8.0)
+        wob = at(noise1d(n, rng, 3), t) * 0.45 + at(noise1d(n, rng, 7), t) * 0.2
+        d = dist[s] * (1 + wob * pin) + 4.0 * fbm(n, rng, ((4, 4, 0.6), (8, 8, 0.8), (16, 16, 0.4))) * w
+        out = out * smooth(d / length)
+    return out
+
+
+def band_on(n, rng, side, ends, **kw):
+    """band_profile turned so the band lies along `side`, tapering toward the
+    perpendicular sides that are in `ends`."""
+    k = TURNS[side]
+    tw = turn_set({"west"}, k) <= set(ends)
+    te = turn_set({"east"}, k) <= set(ends)
+    return rot_tex(band_profile(n, rng, taper_w=tw, taper_e=te, **kw), k)
+
+
+def orbit_key(bands, ends):
+    keys = []
+    for m in (False, True):
+        for r in range(4):
+            b = turn_set(mirror_set(bands) if m else bands, r)
+            e = turn_set(mirror_set(ends) if m else ends, r)
+            keys.append((tuple(sorted(b, key=HORIZ.index)), tuple(sorted(e, key=HORIZ.index))))
+    k = min(keys)
+    return frozenset(k[0]), frozenset(k[1])
+
+
+def code(sides):
+    return "".join(s[0] for s in HORIZ if s in sides) or "x"
+
+
+def floor_combos():
+    """Every (bands, ends) a floor/ceiling can ask for: bands = the cell's wall
+    faces, ends = any subset of the other sides."""
+    out = []
+    for mask in range(16):
+        bands = frozenset(HORIZ[i] for i in range(4) if mask >> i & 1)
+        open_ = [h for h in HORIZ if h not in bands]
+        for emask in range(1 << len(open_)):
+            out.append((bands, frozenset(open_[i] for i in range(len(open_)) if emask >> i & 1)))
+    return out
+
+
+def register(family, bands, ends, name):
+    TAPER.setdefault(family, {}).setdefault((frozenset(bands), frozenset(ends)), []).append(name)
 
 
 def rot_tex(a, k):
@@ -288,28 +460,49 @@ def dust_textures(seed=11):
         d = d * (1 + 0.3 * fbm(N, rng))
         out[f"dust_blotch_{i}"] = paint(np.clip(d, 0, 1) * window(N, 3))
 
-    def edge():
-        return band_profile(N, rng, rng.uniform(5.5, 10.0), 7.0)
+    # ---- tapered floor: bands along the cell's dusty walls + a thin film that
+    # runs to every JOINED side and fades out toward every END side
+    w_calm = calm_window(N)
 
-    for i in range(4):
-        out[f"dust_edge_{i}"] = paint(edge(), band=True)
-    for i in range(3):          # corner: north + west bands + a heap in the corner
-        d = np.maximum(edge(), rot_tex(edge(), 3))
-        m, _ = blob(N, rng, rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(9, 13), soft=5, rag=1.5)
-        d = np.clip(np.maximum(d, m), 0, 1)
-        out[f"dust_corner_{i}"] = paint(d, band=True)
-    for i in range(2):          # corridor: north + south
-        out[f"dust_opposite_{i}"] = paint(np.maximum(edge(), rot_tex(edge(), 2)), band=True)
-    for i in range(2):          # U: north + west + south (open to the east)
-        out[f"dust_three_{i}"] = paint(np.maximum.reduce([edge(), rot_tex(edge(), 3), rot_tex(edge(), 2)]), band=True)
-    for i in range(2):
-        out[f"dust_ring_{i}"] = paint(np.maximum.reduce([rot_tex(edge(), k) for k in range(4)]), band=True)
+    def paint_t(dens, max_a):
+        tone = fbm(N, rng) * 0.22 * w_calm
+        col = lerp_col(light, dark, dens * 0.95 + tone)
+        speck = fbm(N, rng, ((8, 8, 0.4), (16, 16, 0.8))) * 0.14 * w_calm
+        return finish(col, np.clip(dens * max_a * (1 + speck), 0, 1))
+
+    def floor_tex(bands, ends):
+        joined = set(HORIZ) - set(bands) - set(ends)
+        d = taper_field(N, rng, joined, ends, 0.30, 0.05, 0.16, seed=1101)
+        for side in bands:
+            d = np.maximum(d, band_on(N, rng, side, ends, reach=rng.uniform(5.5, 10.0), border_reach=7.0))
+        for a in HORIZ:                     # a heap where two dusty walls meet
+            if a in bands and CW[a] in bands:
+                m, _ = blob(N, rng, rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(9, 13), soft=5, rag=1.5)
+                k = next(k for k in range(4) if turn_set({"north", "west"}, k) == {a, CW[a]})
+                d = np.maximum(d, rot_tex(m, k))
+        return paint_t(np.clip(d, 0, 1), 0.74)
+
+    done = set()
+    for bands, ends in floor_combos():
+        key = orbit_key(bands, ends)
+        if key in done or (not key[0] and key[1] == frozenset(HORIZ)):
+            continue            # the lone open-floor cell keeps the blotches above
+        done.add(key)
+        for i in range(3):
+            name = f"dust_fl_{code(key[0])}_{code(key[1])}_{i}"
+            out[name] = floor_tex(*key)
+            register("dust_floor", key[0], key[1], name)
+
+    # ---- wall base band (texture bottom row) + faint wisps above; ends taper
     X, Y = grid(N)
-    for i in range(4):          # wall base band (the band at the BOTTOM row) + faint wisps above
-        d = np.flipud(band_profile(N, rng, rng.uniform(4.0, 8.0), 5.5, lumps=False))
-        wisp = np.clip(0.5 + 0.5 * vnoise(N, 9, 2, rng), 0, 1) ** 2 * np.clip((Y - 12) / 20, 0, 1) * 0.25
-        d = np.maximum(d, wisp * seamless)
-        out[f"dust_wallbase_{i}"] = paint(np.clip(d, 0, 1), 0.55, band=True)
+    for ends in (frozenset(), frozenset({"east"}), frozenset({"west", "east"})):
+        for i in range(3):
+            d = band_on(N, rng, "south", ends, reach=rng.uniform(4.0, 8.0), border_reach=5.5, lumps=False)
+            wisp = np.clip(0.5 + 0.5 * vnoise(N, 9, 2, rng), 0, 1) ** 2 * np.clip((Y - 12) / 20, 0, 1) * 0.25
+            d = np.maximum(d, wisp * w_calm * taper_fade(N, rng, ends))
+            name = f"dust_wb_{code(ends)}_{i}"
+            out[name] = paint_t(np.clip(d, 0, 1), 0.69)
+            register("dust_wallbase", (), ends, name)
 
     def smudge():
         # dirt on a wall: soft, faint, running down a little (hands, splash, rain of dust)
@@ -339,37 +532,55 @@ def cloud(rng, coverage, octs, margin=2.0, shape_r=(15, 21)):
 
 
 def soot_textures(seed=23):
+    """Soot is a FIELD (a continuous grey-black film across a patch) that
+    tapers out toward every end side, plus the soot line under a sooty
+    ceiling. Floor = brake-dust smears streaky along one axis."""
     rng = random.Random(seed)
     out = {}
     lo, hi = (40, 37, 34), (14, 13, 13)
     X, Y = grid(N)
+    w_calm = calm_window(N)
 
     def paint(dens, max_a=0.7):
-        col = lerp_col(lo, hi, dens * 0.9 + fbm(N, rng) * 0.15)
+        col = lerp_col(lo, hi, dens * 0.9 + fbm(N, rng) * 0.15 * w_calm)
         return finish(col, np.clip(dens * max_a, 0, 1))
 
     def streaky(cells_x, cells_y):
         return np.clip(0.5 + 0.5 * (vnoise(N, cells_x, cells_y, rng) * 0.6
                                     + vnoise(N, cells_x * 2, cells_y * 2, rng) * 0.4), 0, 1)
 
-    iso = ((2, 2, 0.35), (4, 4, 0.9), (8, 8, 0.45), (16, 16, 0.15))
-    for i in range(4):          # floor: brake-dust smears, streaky along one axis
-        along_x = i % 2 == 0
-        octs = ((2, 3, 0.5), (3, 7, 0.8), (6, 14, 0.3)) if along_x else ((3, 2, 0.5), (7, 3, 0.8), (14, 6, 0.3))
-        d = cloud(rng, rng.uniform(-0.15, 0.15), octs)
-        out[f"soot_floor_{i}"] = paint(d, 0.55)
-    for i in range(4):          # wall: vertical soot runs, heavier toward the top
-        d = cloud(rng, rng.uniform(-0.2, 0.05), ((2, 2, 0.4), (5, 2, 0.8), (10, 4, 0.3), (16, 8, 0.15)))
-        d = d * np.clip(1.15 - Y / 40, 0.35, 1)
-        out[f"soot_wall_{i}"] = paint(d, 0.52)
-    for i in range(3):          # soot line under a sooty ceiling: band at row 0
-        d = band_profile(N, rng, rng.uniform(5, 9), 6.5, lumps=False)
-        d = d * (1 + (streaky(8, 2) - 0.5) * 0.5 * window(N, N * 0.3))
-        out[f"soot_topband_{i}"] = paint(np.clip(d, 0, 1), 0.62)
-    for i in range(5):          # ceiling: mottled soot, a faint grain along one axis
-        d = cloud(rng, rng.uniform(-0.05, 0.3), iso)
-        d = d * (0.85 + 0.25 * (streaky(10, 2) if i % 2 else streaky(2, 10)))
-        out[f"soot_ceiling_{i}"] = paint(np.clip(d, 0, 1), 0.68)
+    end_sets = sorted({orbit_key(frozenset(), e)[1] for _, e in floor_combos()},
+                      key=lambda e: (len(e), code(e)))
+    for ends in end_sets:
+        for i in range(3):          # ceiling: mottled, a faint grain along one axis
+            grain = streaky(10, 2) if i % 2 else streaky(2, 10)
+            joined = set(HORIZ) - set(ends)
+            d = taper_field(N, rng, joined, ends, 0.56, 0.12, 0.26, seed=2301) * (1 + (grain - 0.5) * 0.35 * w_calm)
+            d = np.clip(d, 0, 1)
+            name = f"soot_ce_{code(ends)}_{i}"
+            out[name] = paint(d, 0.7)
+            register("soot_ceiling", (), ends, name)
+        for i in range(3):          # floor: brake-dust smears, streaky along one axis
+            octs = ((2, 3, 0.5), (3, 7, 0.8), (6, 14, 0.3)) if i % 2 == 0 else ((3, 2, 0.5), (7, 3, 0.8), (14, 6, 0.3))
+            d = taper_field(N, rng, set(HORIZ) - set(ends), ends, 0.48, 0.12, 0.34, seed=2302, octs=octs)
+            name = f"soot_fl_{code(ends)}_{i}"
+            out[name] = paint(d, 0.58)
+            register("soot_floor", (), ends, name)
+    for ends in (frozenset(), frozenset({"east"}), frozenset({"west", "east"})):
+        for i in range(3):          # soot line under a sooty ceiling: band at row 0
+            d = band_on(N, rng, "north", ends, reach=rng.uniform(5, 9), border_reach=6.5, lumps=False)
+            d = d * (1 + (streaky(8, 2) - 0.5) * 0.5 * w_calm)
+            name = f"soot_tb_{code(ends)}_{i}"
+            out[name] = paint(np.clip(d, 0, 1), 0.66)
+            register("soot_topband", (), ends, name)
+        for i in range(3):          # wall: soot runs, heavier toward the top, faded top and bottom
+            d = taper_field(N, rng, {"west", "east"} - set(ends), ends, 0.46, 0.12, 0.28, seed=2303,
+                            octs=((2, 2, 0.4), (5, 2, 0.8), (10, 4, 0.3), (16, 8, 0.15)),
+                            always_end=("north", "south"))
+            d = d * np.clip(1.15 - Y / 40, 0.35, 1)
+            name = f"soot_wa_{code(ends)}_{i}"
+            out[name] = paint(d, 0.55)
+            register("soot_wall", (), ends, name)
     return out
 
 
@@ -986,6 +1197,100 @@ def floor_aware(groups, face_key, kind, generic_rot=(0, 1, 2, 3)):
     return parts
 
 
+RUN = {h: "run_" + h for h in HORIZ}
+TAPERED = {"grime_dust", "grime_soot"}     # blocks with run_* (GrimeDecalBlock.Tapered)
+
+
+def taper_entries(family, kind, bands, ends, field_only=False):
+    """Entries (texture variant x mirror x y turn) of `family` whose canonical
+    (bands, ends) land on exactly (bands, ends). field_only: the textures do
+    not depend on bands (only the ends are matched)."""
+    out = []
+    for (cb, ce), texs in TAPER[family].items():
+        for t in texs:
+            for m in (False, True):
+                for r in range(4):
+                    e = turn_set(mirror_set(ce) if m else ce, r)
+                    b = turn_set(mirror_set(cb) if m else cb, r)
+                    if e == set(ends) and (field_only or b == set(bands)):
+                        ent = {"model": model(t, kind, m), "weight": 1}
+                        if r:
+                            ent["y"] = r * 90
+                        out.append(ent)
+    if not out:
+        raise SystemExit(f"no {family} texture for bands={sorted(bands)} ends={sorted(ends)}")
+    return out
+
+
+def tapered_floor(family, face_key, kind, blotches=None, field_only=False):
+    """81 selectors for a floor ('down') or ceiling ('up'): which walls of the
+    cell carry the same grime (bands, never tapered: the wall is there) x which
+    of the other sides end. blotches: the lone open cell (no walls, every side
+    ends) uses these instead."""
+    parts = []
+    for s, wh in wall_subsets():
+        open_ = [h for h in HORIZ if h not in s]
+        for emask in range(1 << len(open_)):
+            ends = {open_[i] for i in range(len(open_)) if emask >> i & 1}
+            when = {face_key: "true", **wh}
+            for h in open_:
+                when[RUN[h]] = "end" if h in ends else "on"
+            if blotches and not s and len(ends) == 4:
+                lst = entries(blotches, kind, (0, 1, 2, 3), (False, True))
+            else:
+                lst = taper_entries(family, kind, s, ends, field_only)
+            parts.append(part(when, lst, face_key))
+    return parts
+
+
+def tapered_walls(flag, family, others=None, others_family=None):
+    """Wall selectors: with `flag` (down = dust over a dusty floor, up = soot
+    under a sooty ceiling) the `family` band, else `others` (fixed textures,
+    no taper) or the `others_family` tapered textures. A side of the wall
+    tapers only if it ends AND the cell has no decal on the wall there (a
+    corner carries straight on into the other wall's band)."""
+    def side_options(f):
+        left, right = CCW[f], CW[f]          # texture col 0 = viewer's left
+        for ls in ("face", "on", "end"):
+            for rs in ("face", "on", "end"):
+                when, ends = {}, set()
+                for side, st, tex_side in ((left, ls, "west"), (right, rs, "east")):
+                    if st == "face":
+                        when[side] = "true"
+                    else:
+                        when[side] = "false"
+                        when[RUN[side]] = st
+                        if st == "end":
+                            ends.add(tex_side)
+                yield when, ends
+
+    def lists(f):
+        out = []
+        for when, ends in side_options(f):
+            out.append(({flag: "true", **when}, wall_taper_entries(family, ends)))
+        if others:
+            out.append(({flag: "false"}, entries(others, "wall", (0,), (False, True))))
+        else:
+            for when, ends in side_options(f):
+                out.append(({flag: "false", **when}, wall_taper_entries(others_family, ends)))
+        return out
+    return wall_parts(lists)
+
+
+def wall_taper_entries(family, ends):
+    """Wall textures are canonical in texture space (ends within west/east);
+    the _m model mirrors u, i.e. swaps them."""
+    out = []
+    for (_, ce), texs in TAPER[family].items():
+        for t in texs:
+            for m in (False, True):
+                if (mirror_set(ce) if m else set(ce)) == set(ends):
+                    out.append({"model": model(t, "wall", m), "weight": 1})
+    if not out:
+        raise SystemExit(f"no {family} wall texture for ends={sorted(ends)}")
+    return out
+
+
 def blockstate(block, parts):
     return {"multipart": parts}
 
@@ -998,20 +1303,18 @@ def build_blockstates(T):
     rot4, mir = (0, 1, 2, 3), (False, True)
     bs = {}
 
-    # ---- dust: floor follows the cell's dusty walls; walls band over a dusty floor
-    dust_groups = {"none": g("dust_blotch"), "edge": g("dust_edge"), "corner": g("dust_corner"),
-                   "opposite": g("dust_opposite"), "three": g("dust_three"), "ring": g("dust_ring")}
-    parts = floor_aware(dust_groups, "down", "floor")
-    parts += wall_parts(lambda f: [({"down": "true"}, entries(g("dust_wallbase"), "wall", (0,), mir)),
-                                   ({"down": "false"}, entries(g("dust_smudge"), "wall", (0,), mir))])
+    # ---- dust: floor follows the cell's dusty walls; walls band over a dusty
+    # floor; both taper toward run_<side> = end (see TAPER above)
+    parts = tapered_floor("dust_floor", "down", "floor", blotches=g("dust_blotch"))
+    parts += tapered_walls("down", "dust_wallbase", others=g("dust_smudge"))
     parts.append(part({"up": "true"}, entries(g("dust_blotch"), "ceiling", rot4, mir), "up"))
     bs["grime_dust"] = parts
 
-    # ---- soot
-    parts = [part({"down": "true"}, entries(g("soot_floor"), "floor", rot4, mir), "down")]
-    parts += wall_parts(lambda f: [({"up": "true"}, entries(g("soot_topband"), "wall", (0,), mir)),
-                                   ({"up": "false"}, entries(g("soot_wall"), "wall", (0,), mir))])
-    parts.append(part({"up": "true"}, entries(g("soot_ceiling"), "ceiling", rot4, mir), "up"))
+    # ---- soot: one field across a patch on floors/ceilings/walls; the soot
+    # line under a sooty ceiling; all taper toward run_<side> = end
+    parts = tapered_floor("soot_floor", "down", "floor", field_only=True)
+    parts += tapered_walls("up", "soot_topband", others_family="soot_wall")
+    parts += tapered_floor("soot_ceiling", "up", "ceiling", field_only=True)
     bs["grime_soot"] = parts
 
     # ---- water stain
@@ -1082,7 +1385,7 @@ def fix_sheet_models(bs):
 # =====================================================================
 
 ICON_TEX = {
-    "grime_dust": ("dust_corner_0", "floor"), "grime_soot": ("soot_ceiling_1", "floor"),
+    "grime_dust": ("dust_fl_es_nw_0", "floor"), "grime_soot": ("soot_ce_nesw_0", "floor"),
     "grime_water_stain": ("water_ceiling_0", "floor"), "grime_rust_streak": ("rust_wall_0", "wall"),
     "grime_efflorescence": ("efflo_wall_3", "wall"), "grime_puddle": ("puddle_0", "floor"),
     "grime_gum": ("gum_1", "floor"), "grime_oil": ("oil_0", "floor"),
@@ -1167,6 +1470,12 @@ def verify():
             continue
         for p in bs["multipart"]:
             for k, v in p["when"].items():
+                if k in RUN.values():
+                    if block not in TAPERED:
+                        errors.append(f"{block}: when-key {k} but the block has no run properties")
+                    if any(x not in ("on", "end") for x in v.split("|")):
+                        errors.append(f"{block}: when {k}={v}")
+                    continue
                 if k not in faces:
                     errors.append(f"{block}: when-key {k} is not a property of this block")
                 if v not in ("true", "false"):
@@ -1192,6 +1501,15 @@ def verify():
         with open(os.path.join(AC.DATA, f"minecraft/tags/blocks/mineable/{tool}.json")) as fh:
             if f"{MOD}:{block}" not in json.load(fh)["values"]:
                 errors.append(f"{block}: missing {tool} tag")
+    # the Java side must agree on which blocks carry run_* (GrimeBlocks: new GrimeDecalBlock.Tapered)
+    java = os.path.join(AC.ROOT, "src/main/java/com/stationannouncer/atmosphere/GrimeBlocks.java")
+    with open(os.path.normpath(java)) as fh:
+        src = fh.read()
+    for block, const in (("grime_dust", "DUST"), ("grime_soot", "SOOT"), ("grime_water_stain", "WATER_STAIN"),
+                         ("cobweb_corner", "COBWEB_CORNER")):
+        tapered_java = f"{const} = new GrimeDecalBlock.Tapered(" in src
+        if tapered_java != (block in TAPERED):
+            errors.append(f"{block}: run_* in blockstate = {block in TAPERED}, Java Tapered = {tapered_java}")
     for fn in os.listdir(MODEL_DIR):
         with open(os.path.join(MODEL_DIR, fn)) as fh:
             m = json.load(fh)

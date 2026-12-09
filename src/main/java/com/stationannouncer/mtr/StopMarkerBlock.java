@@ -37,14 +37,16 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *   <li>CEILING — a drop pole down the whole block with the plates at its
  *       bottom end, so stacking {@code stop_marker_pole} above lowers it;</li>
- *   <li>FLOOR — the same pole standing up with the plates on top;</li>
+ *   <li>FLOOR — the same pole standing up with the plates on top (also what
+ *       clicking the side of an upright pole gives: the marker takes that
+ *       pole segment, so markers and signals share one pole);</li>
  *   <li>WALL — plates against the wall face: flush, held out on a short
  *       bracket arm ({@link #STANDOFF}), or turned 90° into a blade sign
  *       standing just off the wall ({@link #BLADE}), which is what you read
  *       from a train coming along the platform rather than from in front.</li>
  * </ul>
  */
-public class StopMarkerBlock extends Block implements BlockEntityProvider {
+public class StopMarkerBlock extends Block implements BlockEntityProvider, com.stationannouncer.block.PoleMountable {
     public enum Mount implements StringIdentifiable {
         CEILING("ceiling"),
         WALL("wall"),
@@ -205,6 +207,12 @@ public class StopMarkerBlock extends Block implements BlockEntityProvider {
     @Override
     public BlockState getPlacementState(ItemPlacementContext context) {
         Direction side = context.getSide();
+        if (com.stationannouncer.block.PoleBlock.isUprightPole(context.getWorld().getBlockState(context.getBlockPos()))) {
+            // Clicked the side of an upright pole (PoleBlock.canReplace): take that segment. A floor
+            // marker's pole runs the whole cell, so the pole carries on and the plates face the player.
+            return getDefaultState().with(MOUNT, Mount.FLOOR)
+                    .with(FACING, context.getHorizontalPlayerFacing().getOpposite());
+        }
         if (side.getAxis().isVertical()) {
             // Clicked a ceiling or a floor: the plates read toward the player.
             return getDefaultState()

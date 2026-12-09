@@ -75,6 +75,54 @@ public class AddonServerConfig {
     /** Interline tooling — depot delays, depot groups, interline sections and headway suggestions (kept under the old "depotGroups" key so existing config files carry over). */
     public DepotGroups depotGroups = new DepotGroups();
 
+    /** Trackside signals (NYC automatic / home / dwarf) and their grade and station timers. */
+    public Signals signals = new Signals();
+
+    public static class Signals {
+        /** Master switch; when false signals show nothing and the vehicle hook returns on one field read. */
+        public boolean enabled = true;
+        /** Automatic trains are held to a timer's posted speed over its timed stretch (and brake for it). */
+        public boolean enforceTimers = true;
+        /** Automatic trains stop at a red block signal (another train in the block ahead); station timers excepted. */
+        public boolean enforceBlocks = true;
+        /** A manual driver who passes a red signal (timer or block) gets the emergency brake until stopped. */
+        public boolean tripManual = true;
+        /** A timer clears this many seconds before a train running at the posted speed reaches it. */
+        public double clearLeadSeconds = 2.0;
+    }
+
+    /** Points (switches): throw time and locking. */
+    public Points points = new Points();
+
+    public static class Points {
+        /** Master switch; when false every switch is instant and never holds a train (MTR's own behaviour). */
+        public boolean enabled = true;
+        /** Seconds a switch takes to move; a point machine block can override it per switch. 0 = instant. */
+        public double throwSeconds = 3.0;
+    }
+
+    /** Speed limits through curves and switches, worked out from the track's own radius (and cant). */
+    public Curves curves = new Curves();
+
+    public static class Curves {
+        /** Master switch; when false trains run at the rail's own speed limit everywhere (MTR's own behaviour). */
+        public boolean enabled = true;
+        /**
+         * Sideways acceleration a passenger may feel in a curve, m/s². The limit is sqrt(this × radius) (+ cant):
+         * 1.0 gives about 25 km/h at a 50 m radius, 36 km/h at 100 m, 51 km/h at 200 m, 80 km/h at 500 m.
+         * Real metros run 0.6–1.0; raise it for faster, more game-like running.
+         */
+        public double lateralAccel = 1.0;
+        /** No curve is limited below this (km/h), so depot loops don't crawl. */
+        public int minKmh = 15;
+        /** The reduced speed is held until the whole train has left the curve or switch, not just its front. */
+        public boolean holdUntilClear = true;
+        /** Extra cap on the diverging tracks of a switch, km/h (0 = their curve radius alone decides). */
+        public int divergingKmh = 0;
+        /** Manual drivers are held to the same limits: above it by more than a few km/h the train brakes itself. */
+        public boolean limitManual = true;
+    }
+
     /** Train crews for manual driving: driver / guard roles, buzzer interlocks, vigilance, horns. */
     public Crew crew = new Crew();
 

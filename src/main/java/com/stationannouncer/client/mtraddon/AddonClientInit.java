@@ -119,6 +119,7 @@ public final class AddonClientInit {
             ClientDwellOverrides.clear();
             ClientPlatformSchedule.clear();
             ClientAnnouncementTemplates.clear();
+            ClientRouteKinds.clear();
             ClientAccessibility.clear();
             ClientLiftDoors.clear();
             ClientPlatformGroups.clear();
@@ -142,10 +143,14 @@ public final class AddonClientInit {
         ClientPlatformSchedule.register();
         registerPlatformScreen();
         registerAnnouncementTemplateSync();
+        registerRouteKindSync();
+        StreetsClient.register(); // Street Namer screen + point preview
         registerRouteScreen();
+        registerDepotScreen();
         com.stationannouncer.client.gui.RouteTrainScreen.registerClient();
         ClientLineStyles.register();
         ClientLineFolders.register();
+        ClientServicePlans.register();
         // Custom track geometry: profile sync, client-thread marker, culling-box refresh.
         com.stationannouncer.client.track.ClientTrackNetworking.register();
         registerAccessibilitySync();
@@ -347,6 +352,23 @@ public final class AddonClientInit {
 
     // ---------------------------------------- per-route announcement templates
 
+    /** Server → client route kind sync (join + after each edit). */
+    private static void registerRouteKindSync() {
+        ClientPlayNetworking.registerGlobalReceiver(AddonNetworking.ROUTE_KINDS_S2C,
+                (client, handler, buf, responseSender) -> {
+                    int count = buf.readVarInt();
+                    if (count < 0 || count > 10_000) {
+                        return;
+                    }
+                    Map<Long, String> kinds = new HashMap<>(Math.max(1, count));
+                    for (int i = 0; i < count; i++) {
+                        long routeId = buf.readLong();
+                        kinds.put(routeId, buf.readString(com.stationannouncer.mtraddon.RouteKinds.MAX_LENGTH));
+                    }
+                    client.execute(() -> ClientRouteKinds.replace(kinds));
+                });
+    }
+
     /** Server → client template sync (join + after each edit). */
     private static void registerAnnouncementTemplateSync() {
         ClientPlayNetworking.registerGlobalReceiver(AddonNetworking.ANNOUNCEMENT_TEMPLATES_S2C,
@@ -398,6 +420,56 @@ public final class AddonClientInit {
                     .dimensions(screen.width - 124, screen.height - 24, 120, 20)
                     .build());
         });
+    }
+
+    /**
+     * MTR's depot screen: one button to the depot's line's service plan (Lines & folders →
+     * Service). MTR's own real-time departure list on this screen stays the editable truth
+     * of what a plan wrote; the plan reports "edited in MTR" when the two differ.
+     */
+    private static void registerDepotScreen() {
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (!(screen instanceof org.mtr.mod.screen.EditDepotScreen) || !MinecraftClientData.hasPermission()) {
+                return;
+            }
+            String line = depotLine(screen);
+            if (line == null) {
+                return;
+            }
+            boolean applied = ClientServicePlans.applied(line);
+            Screens.getButtons(screen).add(ButtonWidget.builder(
+                            Text.literal((applied ? "✔ Service plan: " : "Service plan: ") + line),
+                            button -> LineFolderScreen.openService(client, line, screen))
+                    .dimensions(screen.width - 164, screen.height - 24, 160, 20)
+                    .build());
+        });
+    }
+
+    /** The line of the depot an EditDepotScreen shows (its first route's line), or null. */
+    private static String depotLine(Screen screen) {
+        try {
+            if (editScreenDataField == null) {
+                editScreenDataField = org.mtr.mod.screen.EditNameColorScreenBase.class.getDeclaredField("data");
+                editScreenDataField.setAccessible(true);
+            }
+            if (!(editScreenDataField.get(screen) instanceof org.mtr.core.data.Depot depot)) {
+                return null;
+            }
+            org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList ids = depot.getRouteIds();
+            for (int i = 0; i < ids.size(); i++) {
+                for (org.mtr.core.data.Route route : MinecraftClientData.getDashboardInstance().routes) {
+                    if (route.getId() == ids.getLong(i)) {
+                        String line = com.stationannouncer.mtraddon.LineStyles.lineKey(route.getName());
+                        if (!line.isEmpty()) {
+                            return line;
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            StationAnnouncer.LOGGER.warn("Could not read the depot from EditDepotScreen", e);
+        }
+        return null;
     }
 
     private static Field editScreenDataField;

@@ -48,12 +48,19 @@ public final class MaterialBlocks {
             new MaterialWallBlock(AbstractBlock.Settings.copy(Blocks.SMOOTH_STONE).solid());
     public static final MaterialFenceBlock MATERIAL_FENCE =
             new MaterialFenceBlock(AbstractBlock.Settings.copy(Blocks.SMOOTH_STONE).solid());
+    /** Thin (2 px) panels: on the cell's centre line (pane behaviour), and flush against one side with corners. */
+    public static final MaterialPanelBlock MATERIAL_PANEL =
+            new MaterialPanelBlock(AbstractBlock.Settings.copy(Blocks.SMOOTH_STONE));
+    public static final MaterialPanelEdgeBlock MATERIAL_PANEL_EDGE =
+            new MaterialPanelEdgeBlock(AbstractBlock.Settings.copy(Blocks.SMOOTH_STONE));
     public static final Item MATERIAL_RAMP_ITEM = new MaterialBlockItem(MATERIAL_RAMP, new Item.Settings());
     public static final Item MATERIAL_STAIRS_ITEM = new MaterialBlockItem(MATERIAL_STAIRS, new Item.Settings());
     public static final Item MATERIAL_SLAB_ITEM = new MaterialBlockItem(MATERIAL_SLAB, new Item.Settings());
     public static final Item MATERIAL_VERTICAL_SLAB_ITEM = new MaterialBlockItem(MATERIAL_VERTICAL_SLAB, new Item.Settings());
     public static final Item MATERIAL_WALL_ITEM = new MaterialBlockItem(MATERIAL_WALL, new Item.Settings());
     public static final Item MATERIAL_FENCE_ITEM = new MaterialBlockItem(MATERIAL_FENCE, new Item.Settings());
+    public static final Item MATERIAL_PANEL_ITEM = new MaterialBlockItem(MATERIAL_PANEL, new Item.Settings());
+    public static final Item MATERIAL_PANEL_EDGE_ITEM = new MaterialBlockItem(MATERIAL_PANEL_EDGE, new Item.Settings());
 
     /** C2S: the picker set the held item's material (hand ordinal, material). */
     public static final Identifier SET_ITEM_MATERIAL_C2S = StationAnnouncer.id("set_item_material");
@@ -100,6 +107,8 @@ public final class MaterialBlocks {
         Registry.register(Registries.BLOCK, StationAnnouncer.id("material_mixed_slab"), MATERIAL_MIXED_SLAB);
         register("material_wall", MATERIAL_WALL, MATERIAL_WALL_ITEM);
         register("material_fence", MATERIAL_FENCE, MATERIAL_FENCE_ITEM);
+        register("material_panel", MATERIAL_PANEL, MATERIAL_PANEL_ITEM);
+        register("material_panel_edge", MATERIAL_PANEL_EDGE, MATERIAL_PANEL_EDGE_ITEM);
         RampRails.register();
 
         ServerLifecycleEvents.SERVER_STARTED.register(MaterialPalette::load);

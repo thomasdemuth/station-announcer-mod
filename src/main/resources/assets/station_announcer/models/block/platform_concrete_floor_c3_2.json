@@ -3,6 +3,6 @@
   "textures": {
     "top": "station_announcer:block/platform_concrete_floor_top_c3_2",
     "side": "station_announcer:block/platform_concrete_floor_side",
-    "bottom": "station_announcer:block/platform_concrete_floor_side"
+    "bottom": "station_announcer:block/platform_concrete_floor_bottom"
   }
 }

@@ -53,6 +53,24 @@ public class PoleBlock extends Block {
         return getDefaultState().with(AXIS, context.getSide().getAxis());
     }
 
+    /**
+     * An upright pole gives way to a {@link PoleMountable} item clicked on its
+     * side, so a signal or marker clamps onto the pole instead of landing in
+     * the cell beside it.
+     */
+    @Override
+    public boolean canReplace(BlockState state, ItemPlacementContext context) {
+        return state.get(AXIS) == Direction.Axis.Y
+                && context.getSide().getAxis().isHorizontal()
+                && context.getStack().getItem() instanceof net.minecraft.item.BlockItem item
+                && item.getBlock() instanceof PoleMountable;
+    }
+
+    /** True for an upright pole. */
+    public static boolean isUprightPole(BlockState state) {
+        return state.getBlock() instanceof PoleBlock && state.get(AXIS) == Direction.Axis.Y;
+    }
+
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return shapes[state.get(AXIS).ordinal()];

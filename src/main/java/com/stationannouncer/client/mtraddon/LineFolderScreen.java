@@ -75,8 +75,9 @@ public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int HIT_BULK_INK = 23;
     private static final int HIT_OVERVIEW_ROUTE = 24;
     private static final int HIT_SUBFOLDER = 25;
+    private static final int HIT_SERVICE = 26;
 
-    private static final String[] TABS = {"Contents", "Style", "Overview", "Diagram"};
+    private static final String[] TABS = {"Contents", "Style", "Overview", "Diagram", "Service"};
     private static final String[] BULK_SHAPES = {"Keep", "Circle", "Diamond", "Square", "Hexagon"};
     private static final String[] BULK_INKS = {"Keep", "Auto", "White", "Black"};
     private static final int AMBER = 0xFFE5A23A;
@@ -108,6 +109,8 @@ public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
     private LineStyles.Shape bulkShape;
     private LineStyles.TextColor bulkInk;
     private final Map<String, LineStyleEditor> lineEditors = new HashMap<>();
+    /** Service tab: one panel (and its draft) per line, kept while the screen is open. */
+    private final Map<String, ServicePlanPanel> servicePanels = new HashMap<>();
 
     // Schedules for Overview / Diagram.
     private final List<Long> pendingPlatforms = new ArrayList<>();
@@ -467,6 +470,7 @@ public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
                 case 1 -> drawStyle(c, mx, my, node, x, y, w);
                 case 2 -> drawOverview(c, mx, my, node, x, y, w);
                 case 3 -> drawDiagram(c, mx, my, node, x, y, w);
+                case 4 -> drawService(c, mx, my, node, x, y, w);
                 default -> drawContents(c, mx, my, node, x, y, w);
             };
         }
@@ -663,6 +667,47 @@ public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
     private boolean hidden(Route route) {
         Boolean value = newHidden.get(route.getId());
         return value != null ? value : route.getHidden();
+    }
+
+    // ------------------------------------------------------------ Service
+
+    /** The line's service plan (SCHEDULING_PLAN.md): all its depots timed together, written into MTR's own lists. */
+    private int drawService(DrawContext c, int mx, int my, ClientLineFolders.Node node, int x, int y, int w) {
+        if (node.line.isEmpty()) {
+            return para(c, "A service plan belongs to a line: open a line's folder (every route named \"Line||…\").",
+                    x, y, w, FlatUi.TEXT_FAINT);
+        }
+        return servicePanel(node.line).draw(c, mx, my, x, y, w);
+    }
+
+    private ServicePlanPanel servicePanel(String line) {
+        return servicePanels.computeIfAbsent(line, key -> new ServicePlanPanel(new ServicePlanPanel.Host() {
+            @Override
+            public net.minecraft.client.font.TextRenderer font() {
+                return MinecraftClient.getInstance().textRenderer;
+            }
+
+            @Override
+            public void hit(int hx, int hy, int hw, int hh, int code) {
+                LineFolderScreen.this.hit(hx, hy, hw, hh, HIT_SERVICE, code);
+            }
+
+            @Override
+            public boolean button(DrawContext dc, int bmx, int bmy, String label, int bx, int by, int bw, int bh,
+                                  FlatUi.ButtonStyle style, boolean enabled, int code) {
+                return LineFolderScreen.this.button(dc, bmx, bmy, label, bx, by, bw, bh, style, enabled, HIT_SERVICE, code);
+            }
+
+            @Override
+            public void box(DrawContext dc, FlatUi.TextBox box, int bx, int by, int bw, int bh, int bmx, int bmy) {
+                LineFolderScreen.this.box(dc, box, bx, by, bw, bh, bmx, bmy);
+            }
+
+            @Override
+            public int para(DrawContext dc, String text, int px, int py, int pw, int color) {
+                return LineFolderScreen.this.para(dc, text, px, py, pw, color);
+            }
+        }, line));
     }
 
     // ------------------------------------------------------------ Style
@@ -1057,6 +1102,11 @@ public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
                 moving = null;
             }
             case HIT_MODAL_BACKDROP -> moving = null;
+            case HIT_SERVICE -> {
+                if (!node.line.isEmpty()) {
+                    servicePanel(node.line).click(arg);
+                }
+            }
             default -> {
             }
         }
@@ -1219,6 +1269,30 @@ public class LineFolderScreen extends FlatPaScreen implements EscGuard.Guarded {
      * part>}, {@code tab N}, {@code new}, {@code route <name part>}, {@code move <folder name part>}
      * (moves the selected route), {@code save}.
      */
+    /** Opens Lines & folders on a line's Service tab (from MTR's depot screen, the platform screen…). */
+    public static void openService(MinecraftClient client, String line, Screen parent) {
+        LineFolderScreen screen = new LineFolderScreen(0, parent);
+        ClientLineFolders.Node node = screen.findLine(screen.root, line);
+        if (node != null) {
+            screen.selectedFolder = node.id;
+            screen.tab = 4;
+        }
+        client.setScreen(screen);
+    }
+
+    private ClientLineFolders.Node findLine(ClientLineFolders.Node node, String line) {
+        if (node.line.equalsIgnoreCase(line)) {
+            return node;
+        }
+        for (ClientLineFolders.Node child : node.folders) {
+            ClientLineFolders.Node found = findLine(child, line);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
     public static void devHook(MinecraftClient client, String cmd) {
         String[] a = cmd.trim().split("\\s+", 3);
         if (a.length >= 2 && a[1].equals("open")) {

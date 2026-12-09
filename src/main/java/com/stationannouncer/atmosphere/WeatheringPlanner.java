@@ -67,6 +67,13 @@ final class WeatheringPlanner {
     }
 
     private static final Set<Direction> ALL = EnumSet.allOf(Direction.class);
+
+    /**
+     * Dust and soot (GrimeDecalBlock.Tapered) take EVERY supporting face of their cell, not a random
+     * share: two neighbouring cells only join (draw one continuous stain, no taper between them) when
+     * their face sets match, so random extra faces would break every band into tapered stubs.
+     */
+    private static final double TAPERED_EXTRA = 1.0;
     private static final Set<Direction> FLOOR = EnumSet.of(Direction.DOWN);
     private static final Set<Direction> WALLS_AND_CEILING = EnumSet.of(Direction.UP, Direction.NORTH, Direction.SOUTH,
             Direction.EAST, Direction.WEST);
@@ -258,7 +265,7 @@ final class WeatheringPlanner {
             return decal(c, Kind.RUST, Direction.UP, 0.3);
         }
         if (roll(c, 4, spec.get(WeatherSpec.Layer.SOOT) / 100.0 * 0.35 * cl)) {
-            return decal(c, Kind.SOOT, Direction.UP, 0.25);
+            return decal(c, Kind.SOOT, Direction.UP, TAPERED_EXTRA); // + the top of every wall: a soot line
         }
         return null;
     }
@@ -324,7 +331,7 @@ final class WeatheringPlanner {
             cornerWeight += 1.0;
         }
         if (roll(c, 23, spec.get(WeatherSpec.Layer.DUST) / 100.0 * 0.55 * cornerWeight * cl)) {
-            return decal(c, Kind.DUST, Direction.DOWN, 0.75); // floor + the wall bases beside it
+            return decal(c, Kind.DUST, Direction.DOWN, TAPERED_EXTRA); // floor + the wall bases beside it
         }
         // tile / masonry wall bases can bloom white even without dust
         return wallDecals(c, walls);
@@ -367,7 +374,7 @@ final class WeatheringPlanner {
             return decal(c, Kind.STAIN, d, 0.2);
         }
         if (top && roll(c, 34, spec.get(WeatherSpec.Layer.SOOT) / 100.0 * 0.12 * cluster(c, 0))) {
-            return decal(c, Kind.SOOT, d, 0.2);
+            return decal(c, Kind.SOOT, d, TAPERED_EXTRA);
         }
         return null;
     }

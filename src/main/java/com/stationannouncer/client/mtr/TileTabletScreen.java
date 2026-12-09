@@ -1,6 +1,7 @@
 package com.stationannouncer.client.mtr;
 
-import com.stationannouncer.client.gui.IntSlider;
+import com.stationannouncer.client.gui.FlatFormScreen;
+import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.mtr.SubwayWalls;
 import com.stationannouncer.mtr.TileTabletBlock;
 import com.stationannouncer.mtr.TileTabletBlockEntity;
@@ -9,13 +10,8 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 /**
  * Name-tablet settings (opened with the MTR brush): the text, and which of the
@@ -24,77 +20,61 @@ import net.minecraft.util.Formatting;
  * knee height on a wall you have already built.
  */
 @Environment(EnvType.CLIENT)
-public class TileTabletScreen extends Screen {
-    private static final int PANEL_WIDTH = 220;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 6;
-    private static final int TEXT_FAINT = 0xFF6E6E78;
+public class TileTabletScreen extends FlatFormScreen {
+    private static final int S_ROW = 1;
 
     private final TileTabletBlockEntity tablet;
-    private String text;
+    private FlatUi.TextBox text;
     private int row;
 
-    private int hintY;
-
     public TileTabletScreen(TileTabletBlockEntity tablet) {
-        super(Text.translatable("gui.station_announcer.tile_tablet.title"));
+        super(Text.translatable("gui.station_announcer.tile_tablet.title"), 236);
         this.tablet = tablet;
-        this.text = tablet.getText();
         this.row = tablet.getCachedState().get(TileTabletBlock.ROW);
     }
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-        int y = height / 2 - 34;
+    protected void setup() {
+        text = new FlatUi.TextBox(textRenderer, TileTabletBlockEntity.MAX_TEXT_LENGTH, false);
+        text.placeholder = Text.translatable("gui.station_announcer.tile_tablet.text.hint").getString();
+        text.load(tablet.getText());
+    }
 
-        TextFieldWidget field = new TextFieldWidget(textRenderer, left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                Text.translatable("gui.station_announcer.tile_tablet.text"));
-        field.setMaxLength(TileTabletBlockEntity.MAX_TEXT_LENGTH);
-        field.setPlaceholder(Text.translatable("gui.station_announcer.tile_tablet.text.hint")
-                .formatted(Formatting.DARK_GRAY));
-        field.setText(text);
-        field.setChangedListener(value -> text = value);
-        addDrawableChild(field);
-        y += WIDGET_HEIGHT + GAP;
-
+    @Override
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        y = caption(c, Text.translatable("gui.station_announcer.tile_tablet.text").getString(), x, y);
+        y = field(c, mx, my, text, x, y, w);
         // Rows are counted from the top in the blockstate; the slider counts
         // from 1 because "row 1" reads better than "row 0" on a wall.
-        addDrawableChild(new IntSlider(left, y, PANEL_WIDTH, WIDGET_HEIGHT, 1, TileTabletBlock.ROWS, row + 1,
-                value -> Text.translatable("gui.station_announcer.tile_tablet.row", value),
-                value -> row = value - 1));
-        y += WIDGET_HEIGHT + GAP;
-        hintY = y;
-        y += 11 + GAP;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
+        sliderRow(c, mx, my, S_ROW, Text.translatable("gui.station_announcer.tile_tablet.row", row + 1), 60,
+                row + 1, 1, TileTabletBlock.ROWS, x, y, w);
+        y += ROW;
+        return note(c, Text.translatable("gui.station_announcer.tile_tablet.hint"), x, y, w, FlatUi.TEXT_FAINT);
     }
 
-    private void saveAndClose() {
+    @Override
+    protected void onPress(int id, int arg) {
+    }
+
+    @Override
+    protected void onSlider(int key, int value) {
+        if (key == S_ROW) {
+            row = value - 1;
+        }
+    }
+
+    @Override
+    protected String state() {
+        return text.getText() + '\n' + row;
+    }
+
+    @Override
+    protected boolean save() {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(tablet.getPos());
-        buf.writeString(text.trim(), TileTabletBlockEntity.MAX_TEXT_LENGTH);
+        buf.writeString(text.getText().trim(), TileTabletBlockEntity.MAX_TEXT_LENGTH);
         buf.writeVarInt(row);
         ClientPlayNetworking.send(SubwayWalls.UPDATE_TILE_TABLET_C2S, buf);
-        close();
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 58, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.tile_tablet.hint"),
-                width / 2, hintY, TEXT_FAINT);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        return true;
     }
 }

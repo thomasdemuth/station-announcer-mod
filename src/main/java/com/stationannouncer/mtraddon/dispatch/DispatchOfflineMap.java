@@ -150,8 +150,20 @@ public final class DispatchOfflineMap {
 
         // "</" inside a <script> would end it early; "<\/" means the same thing to JavaScript
         String snapshot = offline.toString().replace("</", "<\\/");
+        // the "Save for Illustrator" module is a second script: inlined too, so the copy can save .ai files
+        String aiExport = DispatchStaticServlet.resourceText("aiexport.js");
+        // ...and the schematic layout (the Hertz look) it and the settings card use
+        String schematic = DispatchStaticServlet.resourceText("schematic.js");
+        // ...and the 2026 MTA look's straight-line layout and stop bullets
+        String mtaMap = DispatchStaticServlet.resourceText("mtamap.js");
         String page = html
                 .replace("<link rel=\"stylesheet\" href=\"map.css\">", "<style>\n" + css + "\n</style>")
+                .replace("<script src=\"aiexport.js\"></script>", aiExport == null ? ""
+                        : "<script>\n" + aiExport.replace("</script", "<\\/script") + "\n</script>")
+                .replace("<script src=\"schematic.js\"></script>", schematic == null ? ""
+                        : "<script>\n" + schematic.replace("</script", "<\\/script") + "\n</script>")
+                .replace("<script src=\"mtamap.js\"></script>", mtaMap == null ? ""
+                        : "<script>\n" + mtaMap.replace("</script", "<\\/script") + "\n</script>")
                 .replace("<script src=\"map.js\"></script>",
                         "<script>window.MAPPLUS_OFFLINE = " + snapshot + ";</script>\n<script>\n"
                                 + js.replace("</script", "<\\/script") + "\n</script>");

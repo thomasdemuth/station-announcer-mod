@@ -112,6 +112,19 @@ def build_models():
     K.model("mta_sign_half_item", plate(4, 12, 7, 9, False) + rod(1.5, 12, 16) + rod(13.5, 12, 16), tex)
 
 
+SIGN_PROPS = {"facing": ["north", "east", "south", "west"], "mount": ["wall", "hanging", "standing"],
+              "left": ["true", "false"], "right": ["true", "false"], "plate": ["true", "false"]}
+
+
+def verify_sign(parts):
+    """Every when-key/value must exist on MtaSignBlock, and every model must exist."""
+    for part in parts:
+        for key, val in part["when"].items():
+            assert key in SIGN_PROPS and val in SIGN_PROPS[key], (key, val)
+        name = part["apply"]["model"].split("/")[-1]
+        assert os.path.exists(os.path.join(K.ASSETS, "models/block", name + ".json")), name
+
+
 def build_blockstates():
     for size, block in BLOCK_ID.items():
         parts = []
@@ -122,7 +135,8 @@ def build_blockstates():
                     a["y"] = rot
                 return a
             for mount in ("wall", "hanging", "standing"):
-                parts.append({"when": {"facing": facing, "mount": mount},
+                # plate=false: the saved sign has a resized / moved panel, the renderer draws the plate
+                parts.append({"when": {"facing": facing, "mount": mount, "plate": "true"},
                               "apply": ap(f"mta_sign_{size}_{mount}")})
             if size == "half":
                 parts.append({"when": {"facing": facing, "mount": "hanging", "left": "false"},
@@ -133,6 +147,7 @@ def build_blockstates():
                               "apply": ap("mta_sign_half_standing_post_neg")})
                 parts.append({"when": {"facing": facing, "mount": "standing", "right": "false"},
                               "apply": ap("mta_sign_half_standing_post_pos")})
+        verify_sign(parts)
         K.write_json(os.path.join(K.BLOCKSTATES, f"{block}.json"), {"multipart": parts})
         K.write_json(os.path.join(K.ITEM_MODELS, f"{block}.json"), {
             "parent": "minecraft:item/generated",

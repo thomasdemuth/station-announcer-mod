@@ -2,6 +2,7 @@ package com.stationannouncer.client.mtr;
 
 import com.stationannouncer.client.mtraddon.ClientHoldRules;
 import com.stationannouncer.client.mtraddon.ClientHoldState;
+import com.stationannouncer.client.mtraddon.FlatUi;
 import com.stationannouncer.mtr.MtrStationDecor;
 import com.stationannouncer.mtr.StationDecorBlockEntity;
 import com.stationannouncer.mtr.StationDecorBlockEntity.HoldIndicator;
@@ -10,14 +11,11 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Holding-light settings (opened with the MTR brush).
@@ -37,13 +35,11 @@ import java.util.List;
  * <p>Everything is saved through the shared decor channel.</p>
  */
 @Environment(EnvType.CLIENT)
-public class HoldingLightScreen extends Screen {
-    private static final int PANEL_WIDTH = 240;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 4;
-    private static final int TEXT_DIM = 0xFF9A9AA5;
-    private static final int TEXT_FAINT = 0xFF6E6E78;
+public class HoldingLightScreen extends PickerFormScreen {
     private static final int TEXT_HELD = 0xFFFFC03C;
+    private static final int H_HOLD = 1;
+    private static final int S_ON = 1;
+    private static final int S_OFF = 2;
 
     /** Slider position that means "leave it on the light's own default". */
     private static final int AUTO = StationDecorBlockEntity.UNSET_SECONDS;
@@ -52,17 +48,10 @@ public class HoldingLightScreen extends Screen {
     private static final int AUTO_PLATFORM_RADIUS = 8;
 
     private final StationDecorBlockEntity decor;
-    private final PlatformPicker picker;
     private final boolean green;
     private int onSeconds;
     private int offSeconds;
     private HoldIndicator holdIndicator;
-
-    private int titleY;
-    private int listLeft;
-    private int platformCaptionY;
-    private int platformHintY;
-    private int holdHintY;
 
     public HoldingLightScreen(StationDecorBlockEntity decor) {
         super(Text.translatable("gui.station_announcer.holding_light.title"));
@@ -76,7 +65,7 @@ public class HoldingLightScreen extends Screen {
         // The platform id is stored in the shared custom-name field as a string.
         long stored = storedPlatform(decor);
         this.picker = new PlatformPicker(decor.getPos(),
-                stored == 0 ? List.of() : List.of(stored), 1, PANEL_WIDTH);
+                stored == 0 ? List.of() : List.of(stored), 1, PICKER_WIDTH);
     }
 
     private static long storedPlatform(StationDecorBlockEntity decor) {
@@ -110,78 +99,76 @@ public class HoldingLightScreen extends Screen {
     // ------------------------------------------------------------------ layout
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-        boolean yellow = !green;
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        y = caption(c, Text.translatable("gui.station_announcer.holding_light.platform").getString(), x, y);
+        y = pickerRows(c, mx, my, x, y, green ? 140 : 180);
 
-        int fixed = 14                                              // platform caption
-                + 3 + 11                                            // selection hint
-                + 2 * (WIDGET_HEIGHT + GAP)                         // both timing sliders
-                + (yellow ? WIDGET_HEIGHT + GAP + 11 : 0)           // hold button + its hint
-                + 8 + WIDGET_HEIGHT;                                // Done / Cancel
-        picker.fitTo(height - fixed - 44);
-        int content = fixed + picker.getHeight();
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 16;
-
-        listLeft = left;
-        platformCaptionY = y + 2;
-        y += 14;
-        picker.setPosition(left, y);
-        y += picker.getHeight() + 3;
-        platformHintY = y;
-        y += 11;
+        long chosen = picker.getSingleSelected();
+        String label = chosen == 0 ? "" : picker.labelFor(chosen);
+        c.drawText(textRenderer, trim((chosen == 0 || label.isEmpty()
+                        ? Text.translatable("gui.station_announcer.holding_light.hint_auto")
+                        : Text.translatable("gui.station_announcer.holding_light.hint_platform", label)).getString(), w),
+                x, y, FlatUi.TEXT_FAINT, false);
+        y += 12;
 
         // -1 is the far-left "Auto" notch on both sliders.
-        addDrawableChild(new com.stationannouncer.client.gui.IntSlider(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                AUTO, StationDecorBlockEntity.MAX_LIGHT_SECONDS, onSeconds,
-                value -> timingCaption("on_delay", value), value -> onSeconds = value));
-        y += WIDGET_HEIGHT + GAP;
-        addDrawableChild(new com.stationannouncer.client.gui.IntSlider(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                AUTO, StationDecorBlockEntity.MAX_LIGHT_SECONDS, offSeconds,
-                value -> timingCaption("off_delay", value), value -> offSeconds = value));
-        y += WIDGET_HEIGHT + GAP;
+        y = caption(c, timingCaption("on_delay", onSeconds).getString(), x, y);
+        slider(c, mx, my, S_ON, "", 0, onSeconds, AUTO, StationDecorBlockEntity.MAX_LIGHT_SECONDS,
+                onSeconds == AUTO ? "Auto" : onSeconds + " s", x, y, w);
+        y += 15;
+        y = caption(c, timingCaption("off_delay", offSeconds).getString(), x, y);
+        slider(c, mx, my, S_OFF, "", 0, offSeconds, AUTO, StationDecorBlockEntity.MAX_LIGHT_SECONDS,
+                offSeconds == AUTO ? "Auto" : offSeconds + " s", x, y, w);
+        y += 15;
 
-        if (yellow) {
-            addDrawableChild(CyclingButtonWidget.<HoldIndicator>builder(HoldingLightScreen::holdLabel)
-                    .values(HoldIndicator.values())
-                    .initially(holdIndicator)
-                    .tooltip(value -> Tooltip.of(Text.translatable(
-                            "gui.station_announcer.holding_light.hold." + value.name().toLowerCase() + ".tip")))
-                    .build(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                            Text.translatable("gui.station_announcer.holding_light.hold"),
-                            (button, value) -> holdIndicator = value));
-            y += WIDGET_HEIGHT + GAP;
-            holdHintY = y;
-            y += 11;
+        if (!green) {
+            y += 2;
+            y = caption(c, Text.translatable("gui.station_announcer.holding_light.hold").getString(), x, y);
+            HoldIndicator[] values = HoldIndicator.values();
+            String[] labels = new String[values.length];
+            for (int i = 0; i < values.length; i++) {
+                labels[i] = holdLabel(values[i]).getString();
+            }
+            int hovered = segments(c, mx, my, labels, holdIndicator.ordinal(), x, y, w, H_HOLD);
+            if (hovered >= 0) {
+                tip(Text.translatable("gui.station_announcer.holding_light.hold."
+                        + values[hovered].name().toLowerCase(Locale.ROOT) + ".tip"));
+            }
+            y += ROW;
+            y = drawHoldHint(c, x, y, w);
         }
-        y += 8;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
+        return y;
     }
 
     private static Text holdLabel(HoldIndicator value) {
-        return Text.translatable("gui.station_announcer.holding_light.hold." + value.name().toLowerCase());
+        return Text.translatable("gui.station_announcer.holding_light.hold." + value.name().toLowerCase(Locale.ROOT));
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return picker.mouseClicked(mouseX, mouseY) || super.mouseClicked(mouseX, mouseY, button);
+    protected void onPress(int id, int arg) {
+        if (id == H_HOLD) {
+            holdIndicator = HoldIndicator.values()[arg];
+        }
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        return picker.mouseScrolled(mouseX, mouseY, verticalAmount)
-                || super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    protected void onSlider(int key, int value) {
+        if (key == S_ON) {
+            onSeconds = value;
+        } else if (key == S_OFF) {
+            offSeconds = value;
+        }
     }
 
     // --------------------------------------------------------------- lifecycle
 
-    private void saveAndClose() {
+    @Override
+    protected String state() {
+        return picker.getSingleSelected() + "|" + onSeconds + "|" + offSeconds + "|" + holdIndicator;
+    }
+
+    @Override
+    protected boolean save() {
         long chosen = picker.getSingleSelected();
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(decor.getPos());
@@ -190,7 +177,7 @@ public class HoldingLightScreen extends Screen {
         buf.writeInt(offSeconds);
         buf.writeByte(holdIndicator.ordinal());
         ClientPlayNetworking.send(MtrStationDecor.UPDATE_DECOR_C2S, buf);
-        close();
+        return true;
     }
 
     // ---------------------------------------------------------------- drawing
@@ -201,59 +188,24 @@ public class HoldingLightScreen extends Screen {
         return chosen != 0 ? chosen : MtrDataCache.closestPlatform(decor.getPos(), AUTO_PLATFORM_RADIUS);
     }
 
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.holding_light.platform"),
-                listLeft, platformCaptionY, TEXT_DIM);
-        picker.render(context, textRenderer, mouseX, mouseY);
-
-        long chosen = picker.getSingleSelected();
-        String label = chosen == 0 ? "" : picker.labelFor(chosen);
-        context.drawTextWithShadow(textRenderer, chosen == 0 || label.isEmpty()
-                        ? Text.translatable("gui.station_announcer.holding_light.hint_auto")
-                        : Text.translatable("gui.station_announcer.holding_light.hint_platform", label),
-                listLeft, platformHintY, TEXT_FAINT);
-
-        if (!green) {
-            drawHoldHint(context);
-        }
-    }
-
     /**
      * What the hold setting will actually do here: whether the watched platform
      * has a rule at all (a light set to follow holds on a platform nobody holds
      * at would simply never light), and whether one is in force right now — which
      * doubles as the in-game check that the wiring works.
      */
-    private void drawHoldHint(DrawContext context) {
+    private int drawHoldHint(DrawContext c, int x, int y, int w) {
         if (holdIndicator == HoldIndicator.OFF) {
-            context.drawTextWithShadow(textRenderer,
-                    Text.translatable("gui.station_announcer.holding_light.hold.hint_off"),
-                    listLeft, holdHintY, TEXT_FAINT);
-            return;
+            return note(c, Text.translatable("gui.station_announcer.holding_light.hold.hint_off"), x, y, w, FlatUi.TEXT_FAINT);
         }
         long platformId = effectivePlatform();
         if (platformId != 0 && ClientHoldState.isHeld(platformId)) {
-            context.drawTextWithShadow(textRenderer,
-                    Text.translatable("gui.station_announcer.holding_light.hold.hint_held"),
-                    listLeft, holdHintY, TEXT_HELD);
-            return;
+            return note(c, Text.translatable("gui.station_announcer.holding_light.hold.hint_held"), x, y, w, TEXT_HELD);
         }
         ClientHoldRules.Rule rule = platformId == 0 ? null : ClientHoldRules.get(platformId);
-        context.drawTextWithShadow(textRenderer, rule == null
-                        ? Text.translatable("gui.station_announcer.holding_light.hold.hint_no_rule")
-                        : Text.translatable("gui.station_announcer.holding_light.hold.hint_rule",
-                                rule.watched().size()),
-                listLeft, holdHintY, TEXT_FAINT);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        return note(c, rule == null
+                ? Text.translatable("gui.station_announcer.holding_light.hold.hint_no_rule")
+                : Text.translatable("gui.station_announcer.holding_light.hold.hint_rule", rule.watched().size()),
+                x, y, w, FlatUi.TEXT_FAINT);
     }
 }

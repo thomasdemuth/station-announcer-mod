@@ -147,6 +147,13 @@ public class TurnstileHeetBlock extends Block implements BlockEntityProvider, Fa
         return part.lower() ? p : p.down();
     }
 
+    /** All four cells of the group {@code state} at {@code pos} belongs to (for {@code block/Cells}). */
+    public static java.util.List<BlockPos> cells(BlockState state, BlockPos pos) {
+        BlockPos lane = lanePos(state, pos);
+        return java.util.List.of(lane, cellPos(state, lane, Part.LANE_UPPER), cellPos(state, lane, Part.COMB_LOWER),
+                cellPos(state, lane, Part.COMB_UPPER));
+    }
+
     private static BlockPos cellPos(BlockState state, BlockPos lane, Part part) {
         BlockPos p = part.lane() ? lane : lane.offset(toComb(state));
         return part.lower() ? p : p.up();

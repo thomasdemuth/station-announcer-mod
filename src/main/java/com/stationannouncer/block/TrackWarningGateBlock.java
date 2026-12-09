@@ -153,4 +153,21 @@ public class TrackWarningGateBlock extends Block implements GateSection {
                 ? VoxelShapes.empty()
                 : closedShapes[state.get(FACING).ordinal()];
     }
+
+    /** Adding or removing a section re-spaces the uprights of its run (GateSection.respace). */
+    @Override
+    public void onBlockAdded(BlockState state, net.minecraft.world.World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!oldState.isOf(this)) {
+            com.stationannouncer.block.GateSection.respace(world, pos);
+        }
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, net.minecraft.world.World world, BlockPos pos, BlockState newState, boolean moved) {
+        super.onStateReplaced(state, world, pos, newState, moved);
+        if (!newState.isOf(this)) {
+            com.stationannouncer.block.GateSection.respace(world, pos);
+        }
+    }
 }

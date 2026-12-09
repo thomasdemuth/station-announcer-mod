@@ -86,7 +86,8 @@ public class BenchBlock extends FacingDecorBlock {
         // Calibrated against minecart seating: the passenger rides 0.6 below
         // the seat entity and their visual seat point is ~0.475 below their
         // position — this puts the butt exactly on the seat slab (y + 9/16).
-        seat.setPosition(pos.getX() + 0.5, pos.getY() + 0.6875, pos.getZ() + 0.5);
+        net.minecraft.util.math.Vec3d snug = Placement.offset(world, pos, state);
+        seat.setPosition(pos.getX() + 0.5 + snug.x, pos.getY() + 0.6875 + snug.y, pos.getZ() + 0.5 + snug.z);
         world.spawnEntity(seat);
         player.startRiding(seat);
         return ActionResult.CONSUME;

@@ -6,7 +6,7 @@
     "s": "station_announcer:block/platform_concrete_floor_side",
     "w": "station_announcer:block/platform_concrete_floor_side",
     "up": "station_announcer:block/wear/concrete_cracked_c2_2",
-    "down": "station_announcer:block/platform_concrete_floor_side",
+    "down": "station_announcer:block/platform_concrete_floor_bottom",
     "particle": "station_announcer:block/platform_concrete_floor_side"
   },
   "elements": [

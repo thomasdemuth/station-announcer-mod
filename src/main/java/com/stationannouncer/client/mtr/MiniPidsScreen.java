@@ -1,6 +1,6 @@
 package com.stationannouncer.client.mtr;
 
-import com.stationannouncer.client.gui.IntSlider;
+import com.stationannouncer.client.gui.FlatFormScreen;
 import com.stationannouncer.mtr.MtrPids;
 import com.stationannouncer.mtr.PidsBlockEntity;
 import net.fabricmc.api.EnvType;
@@ -8,13 +8,9 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,15 +29,13 @@ import java.util.Map;
  * side of a mezzanine wall, the top of a stair).</p>
  */
 @Environment(EnvType.CLIENT)
-public class MiniPidsScreen extends Screen {
-    private static final int PANEL_WIDTH = 240;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 6;
-    private static final int ROW = WIDGET_HEIGHT + 4;
-    private static final int TEXT_DIM = 0xFF9A9AA5;
-
-    /** How many tracks the arrow list shows; more would push Done off small windows. */
-    private static final int MAX_ARROW_ROWS = 5;
+public class MiniPidsScreen extends FlatFormScreen {
+    private static final int[] ARROWS = {PidsBlockEntity.ARROW_AUTO, PidsBlockEntity.ARROW_LEFT,
+            PidsBlockEntity.ARROW_RIGHT, PidsBlockEntity.ARROW_DOWN};
+    private static final int H_NEXT = 1;
+    private static final int H_ARROW = 2;
+    private static final int S_ON = 1;
+    private static final int S_OFF = 2;
 
     /** The auto-detection radius the renderer itself uses when no platforms are picked. */
     private static final int AUTO_PLATFORM_RADIUS = 5;
@@ -55,11 +49,8 @@ public class MiniPidsScreen extends Screen {
     private final Map<Long, Integer> arrows = new LinkedHashMap<>();
     private final List<Long> platforms = new ArrayList<>();
 
-    private int titleY;
-    private int arrowsCaptionY = Integer.MIN_VALUE;
-
     public MiniPidsScreen(PidsBlockEntity pids) {
-        super(Text.translatable("gui.station_announcer.mini.title"));
+        super(Text.translatable("gui.station_announcer.mini.title"), 256);
         this.pids = pids;
         this.nextTrainMode = pids.isNextTrainMode();
         this.onSeconds = pids.getNextTrainOnSeconds();
@@ -98,55 +89,30 @@ public class MiniPidsScreen extends Screen {
     // ------------------------------------------------------------------ layout
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-        int arrowRows = Math.min(platforms.size(), MAX_ARROW_ROWS);
-        int content = ROW * 3 + (arrowRows > 0 ? 16 + arrowRows * ROW : 0) + 8 + WIDGET_HEIGHT;
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 18;
-
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(nextTrainMode)
-                .build(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.next_train"),
-                        (button, value) -> nextTrainMode = value));
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        toggle(c, mx, my, Text.translatable("gui.station_announcer.next_train").getString(), nextTrainMode, x, y, w, H_NEXT, 0);
+        y += ROW;
+        sliderRow(c, mx, my, S_ON, Text.translatable("gui.station_announcer.next_train.on", onSeconds), 50,
+                onSeconds, PidsBlockEntity.MIN_ON_SECONDS, PidsBlockEntity.MAX_ON_SECONDS, x, y, w);
+        y += ROW;
+        sliderRow(c, mx, my, S_OFF, Text.translatable("gui.station_announcer.next_train.off", offSeconds), 50,
+                offSeconds, 0, PidsBlockEntity.MAX_OFF_SECONDS, x, y, w);
         y += ROW;
 
-        addDrawableChild(new IntSlider(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                PidsBlockEntity.MIN_ON_SECONDS, PidsBlockEntity.MAX_ON_SECONDS, onSeconds,
-                value -> Text.translatable("gui.station_announcer.next_train.on", value),
-                value -> onSeconds = value));
-        y += ROW;
-        addDrawableChild(new IntSlider(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                0, PidsBlockEntity.MAX_OFF_SECONDS, offSeconds,
-                value -> Text.translatable("gui.station_announcer.next_train.off", value),
-                value -> offSeconds = value));
-        y += ROW;
-
-        if (arrowRows > 0) {
-            arrowsCaptionY = y + 2;
-            y += 16;
-            for (int i = 0; i < arrowRows; i++) {
+        if (!platforms.isEmpty()) {
+            y += 3;
+            y = caption(c, Text.translatable("gui.station_announcer.next_train.arrows").getString(), x, y);
+            for (int i = 0; i < platforms.size(); i++) {
                 long platformId = platforms.get(i);
-                addDrawableChild(CyclingButtonWidget.<Integer>builder(MiniPidsScreen::arrowLabel)
-                        .values(PidsBlockEntity.ARROW_AUTO, PidsBlockEntity.ARROW_LEFT,
-                                PidsBlockEntity.ARROW_RIGHT, PidsBlockEntity.ARROW_DOWN)
-                        .initially(arrows.getOrDefault(platformId, PidsBlockEntity.ARROW_AUTO))
-                        .tooltip(value -> Tooltip.of(
-                                Text.translatable("gui.station_announcer.next_train.arrow.tip")))
-                        .build(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                                Text.translatable("gui.station_announcer.next_train.arrow",
-                                        platformLabel(platformId)),
-                                (button, value) -> arrows.put(platformId, value)));
+                if (cycle(c, mx, my, platformLabel(platformId),
+                        arrowLabel(arrows.getOrDefault(platformId, PidsBlockEntity.ARROW_AUTO)).getString(),
+                        x, y, w, true, H_ARROW, i)) {
+                    tip(Text.translatable("gui.station_announcer.next_train.arrow.tip"));
+                }
                 y += ROW;
             }
         }
-        y += 8;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
+        return y;
     }
 
     private static Text arrowLabel(int value) {
@@ -175,9 +141,47 @@ public class MiniPidsScreen extends Screen {
         return "#" + platformId;
     }
 
+    @Override
+    protected void onPress(int id, int arg) {
+        if (id == H_NEXT) {
+            nextTrainMode = !nextTrainMode;
+        } else if (id == H_ARROW && arg < platforms.size()) {
+            long platformId = platforms.get(arg);
+            int current = arrows.getOrDefault(platformId, PidsBlockEntity.ARROW_AUTO);
+            int index = 0;
+            for (int i = 0; i < ARROWS.length; i++) {
+                if (ARROWS[i] == current) {
+                    index = i;
+                }
+            }
+            arrows.put(platformId, ARROWS[(index + 1) % ARROWS.length]);
+        }
+    }
+
+    @Override
+    protected void onSlider(int key, int value) {
+        if (key == S_ON) {
+            onSeconds = value;
+        } else if (key == S_OFF) {
+            offSeconds = value;
+        }
+    }
+
     // --------------------------------------------------------------- lifecycle
 
-    private void saveAndClose() {
+    @Override
+    protected String state() {
+        StringBuilder out = new StringBuilder().append(nextTrainMode).append('|').append(onSeconds).append('|').append(offSeconds);
+        arrows.forEach((id, dir) -> {
+            if (dir != PidsBlockEntity.ARROW_AUTO) {
+                out.append('|').append(id).append('=').append(dir);
+            }
+        });
+        return out.toString();
+    }
+
+    @Override
+    protected boolean save() {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(pids.getPos());
         buf.writeBoolean(nextTrainMode);
@@ -195,25 +199,6 @@ public class MiniPidsScreen extends Screen {
             buf.writeByte(entry.getValue());
         }
         ClientPlayNetworking.send(MtrPids.UPDATE_MINI_C2S, buf);
-        close();
-    }
-
-    // ---------------------------------------------------------------- drawing
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-        if (arrowsCaptionY != Integer.MIN_VALUE) {
-            context.drawTextWithShadow(textRenderer,
-                    Text.translatable("gui.station_announcer.next_train.arrows"),
-                    (width - PANEL_WIDTH) / 2, arrowsCaptionY, TEXT_DIM);
-        }
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        return true;
     }
 }

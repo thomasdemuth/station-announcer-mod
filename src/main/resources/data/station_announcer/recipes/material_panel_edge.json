@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "P": {
+      "item": "station_announcer:material_panel"
+    }
+  },
+  "pattern": [
+    "P"
+  ],
+  "result": {
+    "item": "station_announcer:material_panel_edge",
+    "count": 1
+  }
+}

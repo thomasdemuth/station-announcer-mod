@@ -131,6 +131,8 @@ public final class BasemapScanner {
     public static final byte CLASS_SAND = 4;
     public static final byte CLASS_GRASS = 5;
     public static final byte CLASS_LAND = 6;
+    /** Road surface (asphalt-like blocks: grey/black concrete, modded asphalt/road blocks). */
+    public static final byte CLASS_PAVED = 7;
 
     private static final short NO_HEIGHT = Short.MIN_VALUE;
 
@@ -758,7 +760,7 @@ public final class BasemapScanner {
                 columns.height[local] = (short) y;
                 columns.color[local] = (byte) color.id;
                 columns.waterDepth[local] = depth;
-                columns.clazz[local] = classOf(color, depth > 0);
+                columns.clazz[local] = depth == 0 && paved(state) ? CLASS_PAVED : classOf(color, depth > 0);
             }
         }
         return columns;
@@ -796,6 +798,27 @@ public final class BasemapScanner {
         } catch (Throwable t) {
             return MapColor.CLEAR;
         }
+    }
+
+    /** Paved-road blocks seen from above, cached per block (registry lookups are not free per sample). */
+    private static final java.util.concurrent.ConcurrentHashMap<net.minecraft.block.Block, Boolean> PAVED =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * True for a road surface: City Builder Tools paves with grey concrete, most hand-built
+     * roads use grey/black concrete (or its powder), and road mods name their blocks
+     * "asphalt" / "road". Smooth stone, andesite and light grey concrete are left out: they
+     * are as often roofs, platforms and plazas as roads.
+     */
+    private static boolean paved(BlockState state) {
+        return PAVED.computeIfAbsent(state.getBlock(), block -> {
+            String path = net.minecraft.registry.Registries.BLOCK.getId(block).getPath();
+            if (path.contains("asphalt") || path.contains("road")) {
+                return !path.contains("railroad") && !path.contains("sign");
+            }
+            return path.equals("gray_concrete") || path.equals("black_concrete")
+                    || path.equals("gray_concrete_powder") || path.equals("black_concrete_powder");
+        });
     }
 
     /** The mask class of a sample: what the schematic basemap will style it as. */

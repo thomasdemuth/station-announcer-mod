@@ -113,7 +113,9 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
     private static final int TAG_LEGACY = 0xFF4A4A58;
 
     private static final String[] TABS = {"Route", "Style", "Announce", "Train PA"};
-    private static final String[] TYPE_LABELS = {"Normal", "Light rail", "High speed"};
+    // MTR's three route types, then our own kinds (RouteKinds: shown specially on Map+)
+    private static final String[] TYPE_LABELS = {"Normal", "Light rail", "High speed", "APM", "Bus"};
+    private static final String[] TYPE_KINDS = {"", "", "", com.stationannouncer.mtraddon.RouteKinds.APM, com.stationannouncer.mtraddon.RouteKinds.BUS};
     private static final String[] CIRCULAR_LABELS = {"Not circular", "Clockwise", "Anticlockwise"};
     private static final String[] SCOPE_LABELS = {"Whole line", "This route"};
     private static final String[] OV_SHAPES = {"Line", "Circle", "Diamond", "Square", "Hexagon"};
@@ -159,6 +161,8 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
     private int routeRgb;
     private boolean routeColorEdited;
     private RouteType routeType;
+    private String routeKind;
+    private String openKind;
     private boolean hidden;
     private Route.CircularState circular;
     private final boolean originalAnnouncementsOff;
@@ -272,6 +276,8 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
         this.hidden = route.getHidden();
         this.circular = route.getCircularState();
         this.openType = routeType;
+        this.routeKind = ClientRouteKinds.get(route.getId());
+        this.openKind = routeKind;
         this.openHidden = hidden;
         this.openCircular = circular;
         boolean off;
@@ -674,7 +680,7 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
 
         FlatUi.heading(c, textRenderer, "Type", x, y);
         y += 11;
-        FlatUi.segmented(c, textRenderer, TYPE_LABELS, routeType.ordinal(), x, y, w, 15, mx, my);
+        FlatUi.segmented(c, textRenderer, TYPE_LABELS, typeIndex(), x, y, w, 15, mx, my);
         segment(HIT_TYPE, x, w);
         hit(x, y, w, 15, HIT_TYPE, 0);
         y += 20;
@@ -1071,7 +1077,11 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
                 selectedStop = -1;
                 paneScroll = 0;
             }
-            case HIT_TYPE -> routeType = RouteType.values()[segmentIndex(HIT_TYPE, mx, RouteType.values().length)];
+            case HIT_TYPE -> {
+                int index = segmentIndex(HIT_TYPE, mx, TYPE_LABELS.length);
+                routeKind = TYPE_KINDS[index];
+                routeType = index < RouteType.values().length ? RouteType.values()[index] : RouteType.NORMAL;
+            }
             case HIT_HIDDEN -> hidden = !hidden;
             case HIT_CIRCULAR -> circular = Route.CircularState.values()[segmentIndex(HIT_CIRCULAR, mx, 3)];
             case HIT_SWATCH -> {
@@ -1264,6 +1274,16 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
 
     // ================================================================ save
 
+    /** The Type row's selected segment: one of our kinds, else MTR's route type. */
+    private int typeIndex() {
+        for (int i = RouteType.values().length; i < TYPE_KINDS.length; i++) {
+            if (TYPE_KINDS[i].equals(routeKind)) {
+                return i;
+            }
+        }
+        return routeType.ordinal();
+    }
+
     @Override
     public boolean hasUnsavedChanges() {
         if (lineEditor.hasEdits()) {
@@ -1274,7 +1294,7 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
             return true;
         }
         if ((routeColorEdited && routeRgb != openRgb) || (!numberBox.getText().equals(openNumber) && !numberBox.getText().trim().equals(initialNumber))
-                || routeType != openType || hidden != openHidden || circular != openCircular
+                || routeType != openType || !routeKind.equals(openKind) || hidden != openHidden || circular != openCircular
                 || announcementsOff != originalAnnouncementsOff) {
             return true;
         }
@@ -1343,6 +1363,12 @@ public class RouteSettingsScreen extends FlatPaScreen implements EscGuard.Guarde
         route.setHidden(hidden);
         route.setCircularState(circularCapable ? circular : Route.CircularState.NONE);
         InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(dashboard).addRoute(route)));
+        if (!routeKind.equals(openKind)) {
+            PacketByteBuf kindBuf = PacketByteBufs.create();
+            kindBuf.writeLong(route.getId());
+            kindBuf.writeString(routeKind, com.stationannouncer.mtraddon.RouteKinds.MAX_LENGTH);
+            ClientPlayNetworking.send(AddonNetworking.UPDATE_ROUTE_KIND_C2S, kindBuf);
+        }
         if (announcementsOff != originalAnnouncementsOff) {
             MinecraftClientData.getInstance().setRouteIdHasDisabledAnnouncements(route.getId(), announcementsOff);
             InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketSetRouteIdHasDisabledAnnouncements(route.getId(), announcementsOff));

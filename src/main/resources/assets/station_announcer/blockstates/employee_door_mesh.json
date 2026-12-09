@@ -2,7 +2,8 @@
   "multipart": [
     {
       "when": {
-        "facing": "north"
+        "facing": "north",
+        "left_post": "true"
       },
       "apply": {
         "model": "station_announcer:block/gate_post"
@@ -59,7 +60,8 @@
     },
     {
       "when": {
-        "facing": "east"
+        "facing": "east",
+        "left_post": "true"
       },
       "apply": {
         "model": "station_announcer:block/gate_post",
@@ -122,7 +124,8 @@
     },
     {
       "when": {
-        "facing": "south"
+        "facing": "south",
+        "left_post": "true"
       },
       "apply": {
         "model": "station_announcer:block/gate_post",
@@ -185,7 +188,8 @@
     },
     {
       "when": {
-        "facing": "west"
+        "facing": "west",
+        "left_post": "true"
       },
       "apply": {
         "model": "station_announcer:block/gate_post",

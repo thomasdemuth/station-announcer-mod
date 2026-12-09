@@ -1,11 +1,10 @@
 package com.stationannouncer.client.mtraddon;
 
+import com.stationannouncer.client.gui.FlatFormScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
@@ -28,17 +27,11 @@ import java.util.List;
  * reason) unless the platform actually lies on the line's existing track path.</p>
  */
 @Environment(EnvType.CLIENT)
-public class AddedStopPickerScreen extends Screen {
+public class AddedStopPickerScreen extends FlatFormScreen {
     private static final int PANEL_WIDTH = 380;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int ROW_HEIGHT = 22;
-    private static final int GAP = 4;
+    private static final int ROW_HEIGHT = 18;
     private static final int MAX_OPTIONS = 200;
-
-    private static final int PANEL_BG = 0xF0111116;
-    private static final int PANEL_BORDER = 0xFF3A3A45;
-    private static final int ROW_HOVER = 0x18FFFFFF;
-    private static final int ROW_SELECTED = 0x403C7DD9;
+    private static final int H_OPTION = 1;
 
     private record Option(long platformId, String label, int distance) {
     }
@@ -50,16 +43,9 @@ public class AddedStopPickerScreen extends Screen {
     private final List<Option> options = new ArrayList<>();
 
     private long selected;
-    private int scrollOffset;
-    private int listLeft;
-    private int listTop;
-    private int visibleRows;
-    private int titleY;
-    private int hintY;
-
     public AddedStopPickerScreen(Route route, int afterStopIndex, long anchorPlatformId,
                                  int durationMinutes, Screen parent) {
-        super(Text.translatable("gui.station_announcer.stop_changes.pick_title"));
+        super(Text.translatable("gui.station_announcer.stop_changes.pick_title"), PANEL_WIDTH + 16);
         this.route = route;
         this.afterStopIndex = afterStopIndex;
         this.durationMinutes = durationMinutes;
@@ -100,58 +86,26 @@ public class AddedStopPickerScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        listLeft = left;
-        int bottomBlock = 12 + WIDGET_HEIGHT + GAP * 2;
-        int available = height - 44 - bottomBlock;
-        visibleRows = Math.max(1, Math.min(Math.max(options.size(), 1), available / ROW_HEIGHT));
-        scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, options.size() - visibleRows)));
+    protected String state() {
+        return String.valueOf(selected);
+    }
 
-        int content = visibleRows * ROW_HEIGHT + bottomBlock;
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 16;
-        listTop = y;
-        hintY = listTop + visibleRows * ROW_HEIGHT + 2;
-
-        int half = (PANEL_WIDTH - GAP) / 2;
-        ButtonWidget done = ButtonWidget.builder(ScreenTexts.DONE, button -> {
-                    if (selected != 0) {
-                        RouteStopChangesScreen.sendStopChange(route.getId(), afterStopIndex, 1, false,
-                                selected, durationMinutes);
-                    }
-                    close();
-                })
-                .dimensions(left, hintY + 12, half, WIDGET_HEIGHT).build();
-        done.active = selected != 0;
-        addDrawableChild(done);
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, hintY + 12, PANEL_WIDTH - half - GAP, WIDGET_HEIGHT).build());
+    /** Proposes the picked platform (nothing picked = nothing sent). */
+    @Override
+    protected boolean save() {
+        if (selected != 0) {
+            RouteStopChangesScreen.sendStopChange(route.getId(), afterStopIndex, 1, false,
+                    selected, durationMinutes);
+        }
+        return true;
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (mouseX >= listLeft && mouseX < listLeft + PANEL_WIDTH
-                && mouseY >= listTop && mouseY < listTop + visibleRows * ROW_HEIGHT) {
-            int index = scrollOffset + (int) ((mouseY - listTop) / ROW_HEIGHT);
-            if (index >= 0 && index < options.size()) {
-                long id = options.get(index).platformId();
-                selected = selected == id ? 0 : id;
-                clearAndInit();
-                return true;
-            }
+    protected void onPress(int id, int arg) {
+        if (id == H_OPTION && arg >= 0 && arg < options.size()) {
+            long picked = options.get(arg).platformId();
+            selected = selected == picked ? 0 : picked;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (options.size() > visibleRows && mouseY >= listTop && mouseY < listTop + visibleRows * ROW_HEIGHT) {
-            scrollOffset = Math.max(0, Math.min(options.size() - visibleRows,
-                    scrollOffset - (int) Math.signum(verticalAmount)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
@@ -162,49 +116,35 @@ public class AddedStopPickerScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-
-        int listHeight = visibleRows * ROW_HEIGHT;
-        context.fill(listLeft - 1, listTop - 1, listLeft + PANEL_WIDTH + 1, listTop + listHeight + 1, PANEL_BORDER);
-        context.fill(listLeft, listTop, listLeft + PANEL_WIDTH, listTop + listHeight, PANEL_BG);
-
+    protected int body(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        y = note(context, Text.translatable("gui.station_announcer.stop_changes.hint_pick"), x, y, w, FlatUi.TEXT_FAINT) + 1;
         if (options.isEmpty()) {
-            context.drawTextWithShadow(textRenderer,
+            context.drawText(textRenderer,
                     Text.translatable("gui.station_announcer.stop_changes.no_platforms"),
-                    listLeft + 4, listTop + 6, DisruptionsScreen.TEXT_DIM);
-        } else {
-            for (int i = scrollOffset; i < scrollOffset + visibleRows && i < options.size(); i++) {
-                Option option = options.get(i);
-                int rowY = listTop + (i - scrollOffset) * ROW_HEIGHT;
-                boolean isSelected = option.platformId() == selected;
-                boolean hovered = mouseX >= listLeft && mouseX < listLeft + PANEL_WIDTH
-                        && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT;
-                if (isSelected) {
-                    context.fill(listLeft, rowY, listLeft + PANEL_WIDTH, rowY + ROW_HEIGHT, ROW_SELECTED);
-                } else if (hovered) {
-                    context.fill(listLeft, rowY, listLeft + PANEL_WIDTH, rowY + ROW_HEIGHT, ROW_HOVER);
-                }
-                context.drawTextWithShadow(textRenderer,
-                        textRenderer.trimToWidth(option.label(), PANEL_WIDTH - 70),
-                        listLeft + 6, rowY + 6, 0xFFF0F0F2);
-                if (option.distance() != Integer.MAX_VALUE) {
-                    context.drawTextWithShadow(textRenderer,
-                            Text.translatable("gui.station_announcer.stop_changes.distance", option.distance()),
-                            listLeft + PANEL_WIDTH - 62, rowY + 6, DisruptionsScreen.TEXT_DIM);
-                }
-            }
+                    x + 4, y + 5, FlatUi.TEXT_DIM, false);
+            return y + ROW_HEIGHT;
         }
-
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.stop_changes.hint_pick"),
-                listLeft, hintY, DisruptionsScreen.TEXT_FAINT);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        for (int i = 0; i < options.size(); i++) {
+            if (y + ROW_HEIGHT >= 0 && y <= height) {
+                Option option = options.get(i);
+                boolean isSelected = option.platformId() == selected;
+                if (isSelected) {
+                    FlatUi.rect(context, x, y, w, ROW_HEIGHT, FlatUi.SELECTED);
+                    FlatUi.rect(context, x, y, 2, ROW_HEIGHT, FlatUi.ACCENT);
+                } else if (FlatUi.inside(mouseX, mouseY, x, y, w, ROW_HEIGHT)) {
+                    FlatUi.rect(context, x, y, w, ROW_HEIGHT, FlatUi.HOVER);
+                }
+                context.drawText(textRenderer, textRenderer.trimToWidth(option.label(), w - 70),
+                        x + 6, y + 5, FlatUi.TEXT, false);
+                if (option.distance() != Integer.MAX_VALUE) {
+                    context.drawText(textRenderer,
+                            Text.translatable("gui.station_announcer.stop_changes.distance", option.distance()),
+                            x + w - 62, y + 5, FlatUi.TEXT_DIM, false);
+                }
+                hit(x, y, w, ROW_HEIGHT, H_OPTION, i);
+            }
+            y += ROW_HEIGHT;
+        }
+        return y;
     }
 }

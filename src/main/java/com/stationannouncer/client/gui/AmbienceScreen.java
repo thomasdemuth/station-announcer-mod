@@ -7,20 +7,18 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+
 import java.util.List;
 
 /** Settings screen for the ambience block: loop selection, volume, radius. */
 @Environment(EnvType.CLIENT)
-public class AmbienceScreen extends Screen {
-    private static final int PANEL_WIDTH = 200;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 6;
+public class AmbienceScreen extends FlatFormScreen {
+    private static final List<String> SOUNDS = List.of(AmbienceBlockEntity.SOUND_HUM, AmbienceBlockEntity.SOUND_VENT);
+    private static final int H_SOUND = 1;
+    private static final int S_VOLUME = 1;
+    private static final int S_RADIUS = 2;
 
     private final AmbienceBlockEntity ambience;
     private String sound;
@@ -28,7 +26,7 @@ public class AmbienceScreen extends Screen {
     private int radius;
 
     public AmbienceScreen(AmbienceBlockEntity ambience) {
-        super(Text.translatable("gui.station_announcer.ambience.title"));
+        super(Text.translatable("gui.station_announcer.ambience.title"), 236);
         this.ambience = ambience;
         this.sound = ambience.getSound();
         this.volume = ambience.getVolume();
@@ -36,54 +34,51 @@ public class AmbienceScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-        int y = height / 2 - 36;
-
-        addDrawableChild(CyclingButtonWidget.<String>builder(value ->
-                        Text.translatable("gui.station_announcer.ambience." + value))
-                .values(List.of(AmbienceBlockEntity.SOUND_HUM, AmbienceBlockEntity.SOUND_VENT))
-                .initially(sound)
-                .build(left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.ambience.sound"),
-                        (button, value) -> sound = value));
-        y += WIDGET_HEIGHT + GAP;
-
-        addDrawableChild(new IntSlider(left, y, half, WIDGET_HEIGHT, 0, 100, volume,
-                value -> Text.translatable("gui.station_announcer.volume", value),
-                value -> volume = value));
-        addDrawableChild(new IntSlider(left + half + GAP, y, half, WIDGET_HEIGHT,
-                AmbienceBlockEntity.MIN_RADIUS, AmbienceBlockEntity.MAX_RADIUS, radius,
-                value -> Text.translatable("gui.station_announcer.radius", value),
-                value -> radius = value));
-        y += WIDGET_HEIGHT + GAP + 8;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        y = caption(c, Text.translatable("gui.station_announcer.ambience.sound").getString(), x, y);
+        String[] labels = new String[SOUNDS.size()];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = Text.translatable("gui.station_announcer.ambience." + SOUNDS.get(i)).getString();
+        }
+        segments(c, mx, my, labels, SOUNDS.indexOf(sound), x, y, w, H_SOUND);
+        y += ROW + 3;
+        sliderRow(c, mx, my, S_VOLUME, Text.translatable("gui.station_announcer.volume", volume), 50,
+                volume, 0, 100, x, y, w);
+        y += ROW;
+        sliderRow(c, mx, my, S_RADIUS, Text.translatable("gui.station_announcer.radius", radius), 50,
+                radius, AmbienceBlockEntity.MIN_RADIUS, AmbienceBlockEntity.MAX_RADIUS, x, y, w);
+        return y + ROW;
     }
 
-    private void saveAndClose() {
+    @Override
+    protected void onPress(int id, int arg) {
+        if (id == H_SOUND) {
+            sound = SOUNDS.get(arg);
+        }
+    }
+
+    @Override
+    protected void onSlider(int key, int value) {
+        if (key == S_VOLUME) {
+            volume = value;
+        } else if (key == S_RADIUS) {
+            radius = value;
+        }
+    }
+
+    @Override
+    protected String state() {
+        return sound + '|' + volume + '|' + radius;
+    }
+
+    @Override
+    protected boolean save() {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(ambience.getPos());
         buf.writeString(sound, 16);
         buf.writeVarInt(volume);
         buf.writeVarInt(radius);
         ClientPlayNetworking.send(AnnouncerNetworking.UPDATE_AMBIENCE_C2S, buf);
-        close();
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 60, 0xFFFFFF);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        return true;
     }
 }

@@ -68,6 +68,9 @@ public final class AddonStore {
     /** Announcement templates: route id → template string (client presentation). */
     private static final Map<Long, String> announcementTemplates = new LinkedHashMap<>();
 
+    /** Route kinds beyond MTR's three route types: route id → {@code RouteKinds} id ("apm", "bus"). */
+    private static final Map<Long, String> routeKinds = new LinkedHashMap<>();
+
     /** Feature 2: platform id → (route id → dwell millis). */
     private static final Map<Long, LinkedHashMap<Long, Long>> dwellOverrides = new LinkedHashMap<>();
     /**
@@ -131,6 +134,7 @@ public final class AddonStore {
             dwellOverrides.clear();
             dwellSources.clear();
             announcementTemplates.clear();
+            routeKinds.clear();
             accessibility.clear();
             liftDoors.clear();
             platformGroups.clear();
@@ -154,6 +158,7 @@ public final class AddonStore {
                     readDwellOverrides(root.getAsJsonObject("dwellOverrides"));
                     readDwellSources(root.getAsJsonObject("dwellOverrideSources"));
                     readAnnouncementTemplates(root.getAsJsonObject("announcementTemplates"));
+                    readRouteKinds(root.getAsJsonObject("routeKinds"));
                     readAccessibility(root.getAsJsonObject("accessibility"));
                     readLiftDoors(root.getAsJsonObject("liftDoors"));
                     readPlatformGroups(root.getAsJsonObject("platformGroups"));
@@ -349,6 +354,37 @@ public final class AddonStore {
                 }
             } else {
                 announcementTemplates.put(routeId, template);
+            }
+        }
+        markDirty();
+    }
+
+    // ------------------------------------------------ route kinds (APM, bus)
+
+    /** Server thread: an immutable snapshot of route id → kind id. */
+    public static Map<Long, String> routeKindsView() {
+        synchronized (LOCK) {
+            return new LinkedHashMap<>(routeKinds);
+        }
+    }
+
+    /** The route's kind id ("apm", "bus"), or "" when MTR's own route type applies. */
+    public static String routeKind(long routeId) {
+        synchronized (LOCK) {
+            return routeKinds.getOrDefault(routeId, "");
+        }
+    }
+
+    /** Server thread: set or clear ("" / unknown) one route's kind, then save. */
+    public static void setRouteKind(long routeId, String kind) {
+        String id = RouteKinds.normalise(kind);
+        synchronized (LOCK) {
+            if (id.isEmpty()) {
+                if (routeKinds.remove(routeId) == null) {
+                    return;
+                }
+            } else if (id.equals(routeKinds.put(routeId, id))) {
+                return;
             }
         }
         markDirty();
@@ -953,6 +989,22 @@ public final class AddonStore {
         }
     }
 
+    private static void readRouteKinds(JsonObject kindsJson) {
+        if (kindsJson == null) {
+            return;
+        }
+        for (Map.Entry<String, JsonElement> entry : kindsJson.entrySet()) {
+            try {
+                String kind = RouteKinds.normalise(entry.getValue().getAsString());
+                if (!kind.isEmpty()) {
+                    routeKinds.put(Long.parseLong(entry.getKey()), kind);
+                }
+            } catch (Exception e) {
+                StationAnnouncer.LOGGER.warn("Skipping malformed route kind '{}'", entry.getKey(), e);
+            }
+        }
+    }
+
     private static void readAnnouncementTemplates(JsonObject templatesJson) {
         if (templatesJson == null) {
             return;
@@ -1276,6 +1328,9 @@ public final class AddonStore {
             announcementTemplates.forEach((routeId, template) ->
                     templatesJson.addProperty(Long.toString(routeId), template));
             root.add("announcementTemplates", templatesJson);
+            JsonObject kindsJson = new JsonObject();
+            routeKinds.forEach((routeId, kind) -> kindsJson.addProperty(Long.toString(routeId), kind));
+            root.add("routeKinds", kindsJson);
             JsonObject accessibilityJson = new JsonObject();
             accessibility.forEach((stationId, platforms) -> {
                 JsonArray platformsJson = new JsonArray(platforms.length);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Material ramps / stairs / slabs / walls / fences + curved platform edges (2026-09-25): item models,
+"""Material ramps / stairs / slabs / walls / fences / thin panels + curved platform edges (2026-09-25): item models,
 the creator icon, loot, recipes, lang and pickaxe-tag entries.
 
 Run from anywhere:  python3 tools/gen_material_assets.py
@@ -52,6 +52,16 @@ LANG = {
     "block.station_announcer.material_wall.named": "%s Wall",
     "block.station_announcer.material_fence": "Fence (any texture)",
     "block.station_announcer.material_fence.named": "%s Fence",
+    "block.station_announcer.material_panel": "Thin Panel (any texture)",
+    "block.station_announcer.material_panel.named": "%s Thin Panel",
+    "block.station_announcer.material_panel_edge": "Thin Edge Panel (any texture)",
+    "block.station_announcer.material_panel_edge.named": "%s Thin Edge Panel",
+    "tooltip.station_announcer.material.panel_edge": "Sits flush on one side of its block and turns corners by itself. A second one on another side of the same block: a corner in that block. MTR brush: next shape",
+    "msg.station_announcer.material.panel_shape.straight": "Shape: straight",
+    "msg.station_announcer.material.panel_shape.inner_left": "Shape: corner, second wall on the left",
+    "msg.station_announcer.material.panel_shape.inner_right": "Shape: corner, second wall on the right",
+    "msg.station_announcer.material.panel_shape.outer_left": "Shape: corner post, left",
+    "msg.station_announcer.material.panel_shape.outer_right": "Shape: corner post, right",
     "block.station_announcer.curved_platform_edge": "Curved Platform Edge",
     "item.station_announcer.curved_platform_creator": "Curved Platform Creator",
     "tooltip.station_announcer.material.pick": "Right-click the air: choose the texture",
@@ -144,6 +154,9 @@ def main():
         "material_wall": {"pattern": ["SSS", "SSS"], "key": {"S": "minecraft:smooth_stone"}, "count": 6},
         "material_fence": {"pattern": ["S|S", "S|S"], "key": {"S": "minecraft:smooth_stone", "|": "minecraft:stick"},
                            "count": 3},
+        # slabs, not blocks: 6 smooth stone in two rows is the material wall
+        "material_panel": {"pattern": ["SSS", "SSS"], "key": {"S": "minecraft:smooth_stone_slab"}, "count": 16},
+        "material_panel_edge": {"pattern": ["P"], "key": {"P": f"{MOD}:material_panel"}, "count": 1},
         "curved_platform_edge": {"pattern": ["EE"], "key": {"E": f"{MOD}:platform_edge"}, "count": 2},
         "curved_gap_filler": {"pattern": ["F"], "key": {"F": f"{MOD}:gap_filler"}, "count": 1},
         "curved_gap_filler_loop": {"pattern": ["F"], "key": {"F": f"{MOD}:gap_filler_loop"}, "count": 1},
@@ -165,7 +178,8 @@ def main():
                                         f"  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}")
     shared.insert_into_tag(os.path.join(DATA, "minecraft/tags/blocks/mineable/pickaxe.json"),
                            [f"{MOD}:material_ramp", f"{MOD}:material_stairs", f"{MOD}:material_slab",
-                            f"{MOD}:material_mixed_slab", f"{MOD}:material_vertical_slab", f"{MOD}:material_wall", f"{MOD}:material_fence", f"{MOD}:curved_platform_edge",
+                            f"{MOD}:material_mixed_slab", f"{MOD}:material_vertical_slab", f"{MOD}:material_wall", f"{MOD}:material_fence",
+                            f"{MOD}:material_panel", f"{MOD}:material_panel_edge", f"{MOD}:curved_platform_edge",
                             f"{MOD}:curved_gap_filler", f"{MOD}:curved_gap_filler_loop"])
     # Vanilla tags so they behave like vanilla walls / fences / slabs: walls join
     # walls, the fence joins wooden fences (FenceBlock only joins fences of the

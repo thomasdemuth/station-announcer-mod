@@ -70,6 +70,8 @@ public final class AddonNetworking {
     public static final Identifier ACCESSIBILITY_S2C = StationAnnouncer.id("addon_accessibility");
     public static final Identifier UPDATE_ACCESSIBILITY_C2S = StationAnnouncer.id("addon_update_accessibility");
     public static final Identifier UPDATE_ANNOUNCEMENT_TEMPLATE_C2S = StationAnnouncer.id("addon_update_announcement_template");
+    public static final Identifier ROUTE_KINDS_S2C = StationAnnouncer.id("addon_route_kinds");
+    public static final Identifier UPDATE_ROUTE_KIND_C2S = StationAnnouncer.id("addon_update_route_kind");
     public static final Identifier UPDATE_DWELL_OVERRIDES_C2S = StationAnnouncer.id("addon_update_dwell_overrides");
     public static final Identifier LIFT_DOORS_S2C = StationAnnouncer.id("addon_lift_doors");
     public static final Identifier UPDATE_LIFT_DOORS_C2S = StationAnnouncer.id("addon_update_lift_doors");
@@ -190,6 +192,19 @@ public final class AddonNetworking {
                 }
                 AddonStore.setAnnouncementTemplate(routeId, template.trim());
                 broadcastAnnouncementTemplates(server);
+            });
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(UPDATE_ROUTE_KIND_C2S, (server, player, handler, buf, responseSender) -> {
+            long routeId = buf.readLong();
+            String kind = buf.readString(RouteKinds.MAX_LENGTH);
+
+            server.execute(() -> {
+                if (!AddonServerConfig.canEdit(player)) {
+                    return;
+                }
+                AddonStore.setRouteKind(routeId, kind);
+                broadcastRouteKinds(server);
             });
         });
 
@@ -422,6 +437,29 @@ public final class AddonNetworking {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             ServerPlayNetworking.send(player, ANNOUNCEMENT_TEMPLATES_S2C, buildAnnouncementTemplatesBuf());
         }
+    }
+
+    /** On join, through the connection event's sender. */
+    public static void syncRouteKindsTo(PacketSender sender) {
+        sender.sendPacket(ROUTE_KINDS_S2C, buildRouteKindsBuf());
+    }
+
+    /** After a change, to everyone (a long + a short id per marked route). */
+    public static void broadcastRouteKinds(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            ServerPlayNetworking.send(player, ROUTE_KINDS_S2C, buildRouteKindsBuf());
+        }
+    }
+
+    private static PacketByteBuf buildRouteKindsBuf() {
+        Map<Long, String> kinds = AddonStore.routeKindsView();
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeVarInt(kinds.size());
+        kinds.forEach((routeId, kind) -> {
+            buf.writeLong(routeId);
+            buf.writeString(kind, RouteKinds.MAX_LENGTH);
+        });
+        return buf;
     }
 
     /** On join, through the connection event's sender. */

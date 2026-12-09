@@ -73,7 +73,17 @@ public final class CurvedPlatformsClient {
             return net.minecraft.client.MinecraftClient.getInstance().getBlockColors().getColor(
                     com.stationannouncer.client.material.ClientMaterialPalette.curvedState(index), world, pos, tintIndex);
         }, CurvedPlatforms.CURVED_PLATFORM_EDGE);
+        net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register((state, world, pos, tintIndex) -> {
+            if (tintIndex < 0 || state == null) {
+                return -1;
+            }
+            return net.minecraft.client.MinecraftClient.getInstance().getBlockColors().getColor(
+                    com.stationannouncer.client.material.ClientMaterialPalette.curvedState(
+                            state.get(com.stationannouncer.mtr.PlatformEdgeMaterialSlabBlock.MATERIAL)), world, pos, tintIndex);
+        }, com.stationannouncer.mtr.MtrStationDecor.PLATFORM_EDGE_MATERIAL_SLAB);
         ModelLoadingPlugin.register(context -> {
+            MaterialClient.registerStates(context, com.stationannouncer.mtr.MtrStationDecor.PLATFORM_EDGE_MATERIAL_SLAB,
+                    new EdgeSlabGeometry(), EdgeSlabGeometry.TEXTURES, "strip");
             MaterialClient.registerStates(context, CurvedPlatforms.CURVED_PLATFORM_EDGE,
                     new CurvedEdgeGeometry(), CurvedEdgeGeometry.TEXTURES, "top");
             // Curved gap fillers: the same edge with the plate's slot (floor 12 px Union

@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,powered=false": {
+      "model": "station_announcer:block/point_machine"
+    },
+    "facing=north,powered=true": {
+      "model": "station_announcer:block/point_machine_on"
+    },
+    "facing=east,powered=false": {
+      "model": "station_announcer:block/point_machine",
+      "y": 90
+    },
+    "facing=east,powered=true": {
+      "model": "station_announcer:block/point_machine_on",
+      "y": 90
+    },
+    "facing=south,powered=false": {
+      "model": "station_announcer:block/point_machine",
+      "y": 180
+    },
+    "facing=south,powered=true": {
+      "model": "station_announcer:block/point_machine_on",
+      "y": 180
+    },
+    "facing=west,powered=false": {
+      "model": "station_announcer:block/point_machine",
+      "y": 270
+    },
+    "facing=west,powered=true": {
+      "model": "station_announcer:block/point_machine_on",
+      "y": 270
+    }
+  }
+}

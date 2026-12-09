@@ -14,8 +14,8 @@ import java.util.List;
  *
  * <pre>
  *   id                     faces allowed          render layer
- *   grime_dust             all six                translucent
- *   grime_soot             all six                translucent
+ *   grime_dust             all six + run_*        translucent
+ *   grime_soot             all six + run_*        translucent
  *   grime_water_stain      all six                translucent
  *   grime_rust_streak      4 walls + up           translucent
  *   grime_efflorescence    4 walls + up           translucent
@@ -25,14 +25,18 @@ import java.util.List;
  *   cobweb_corner          all six                cutout
  * </pre>
  *
+ * Dust and soot are {@link GrimeDecalBlock.Tapered}: four extra {@code run_<side>} properties say
+ * whether the same grime continues next door, so a patch or band fades out where it ends instead of
+ * stopping at the block edge (64 -> 1024 states each).
+ *
  * Assets: {@code python3 tools/gen_grime_assets.py} (never hand-edit the output).
  */
 public final class GrimeBlocks {
     private GrimeBlocks() {
     }
 
-    public static final GrimeDecalBlock DUST = new GrimeDecalBlock.AnySurface(decal(BlockSoundGroup.SAND));
-    public static final GrimeDecalBlock SOOT = new GrimeDecalBlock.AnySurface(decal(BlockSoundGroup.SAND));
+    public static final GrimeDecalBlock DUST = new GrimeDecalBlock.Tapered(decal(BlockSoundGroup.SAND));
+    public static final GrimeDecalBlock SOOT = new GrimeDecalBlock.Tapered(decal(BlockSoundGroup.SAND));
     public static final GrimeDecalBlock WATER_STAIN = new GrimeDecalBlock.AnySurface(decal(BlockSoundGroup.GLOW_LICHEN));
     public static final GrimeDecalBlock RUST_STREAK = new GrimeDecalBlock.WallsAndCeiling(decal(BlockSoundGroup.GLOW_LICHEN));
     public static final GrimeDecalBlock EFFLORESCENCE = new GrimeDecalBlock.WallsAndCeiling(decal(BlockSoundGroup.CALCITE));

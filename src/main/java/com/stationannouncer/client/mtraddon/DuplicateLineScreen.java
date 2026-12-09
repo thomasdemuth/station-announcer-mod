@@ -1,12 +1,11 @@
 package com.stationannouncer.client.mtraddon;
 
 import com.stationannouncer.StationAnnouncer;
+import com.stationannouncer.client.gui.FlatFormScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Route;
@@ -46,34 +45,26 @@ import java.util.List;
  * route anyway.</p>
  */
 @Environment(EnvType.CLIENT)
-public class DuplicateLineScreen extends Screen {
+public class DuplicateLineScreen extends FlatFormScreen {
     private static final int PANEL_WIDTH = 380;
-    private static final int WIDGET_HEIGHT = 20;
     private static final int ROW_HEIGHT = 26;
     private static final int GAP = 4;
     private static final int BUTTON_WIDTH = 74;
     private static final int MAX_ROWS_TOTAL = 512;
     private static final int OK = 0xFF66DD88;
     private static final int WARN = 0xFFFFAA33;
+    private static final int H_DUPLICATE = 1;
 
     private record Row(Route route, String name, int stops) {
     }
 
     private final Screen parent;
     private final List<Row> rows = new ArrayList<>();
-    private int scrollOffset;
-
     private String status = "";
     private int statusColor = OK;
 
-    private int listLeft;
-    private int listTop;
-    private int visibleRows;
-    private int titleY;
-    private int hintY;
-
     public DuplicateLineScreen(Screen parent) {
-        super(Text.translatable("gui.station_announcer.duplicate_line.title"));
+        super(Text.translatable("gui.station_announcer.duplicate_line.title"), PANEL_WIDTH + 16);
         this.parent = parent;
         try {
             for (Route route : MinecraftClientData.getDashboardInstance().routes) {
@@ -90,49 +81,25 @@ public class DuplicateLineScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        listLeft = left;
+    protected boolean hasCancel() {
+        return false; // each Duplicate applies at once
+    }
 
-        int bottomBlock = 36 + WIDGET_HEIGHT + GAP * 2;
-        int available = height - 44 - bottomBlock;
-        visibleRows = Math.max(1, Math.min(Math.max(rows.size(), 1), available / ROW_HEIGHT));
-        scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, rows.size() - visibleRows)));
+    @Override
+    protected String state() {
+        return "";
+    }
 
-        int content = visibleRows * ROW_HEIGHT + bottomBlock;
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 16;
-        listTop = y;
+    @Override
+    protected boolean save() {
+        return true;
+    }
 
-        for (int i = scrollOffset; i < scrollOffset + visibleRows && i < rows.size(); i++) {
-            Row row = rows.get(i);
-            int rowY = listTop + (i - scrollOffset) * ROW_HEIGHT;
-            addDrawableChild(ButtonWidget.builder(
-                            Text.translatable("gui.station_announcer.duplicate_line.duplicate"),
-                            button -> duplicate(row))
-                    .dimensions(left + PANEL_WIDTH - BUTTON_WIDTH, rowY + 3, BUTTON_WIDTH, WIDGET_HEIGHT).build());
+    @Override
+    protected void onPress(int id, int arg) {
+        if (id == H_DUPLICATE && arg >= 0 && arg < rows.size()) {
+            duplicate(rows.get(arg));
         }
-
-        if (rows.size() > visibleRows) {
-            ButtonWidget up = ButtonWidget.builder(Text.literal("^"), button -> {
-                        scrollOffset = Math.max(0, scrollOffset - 1);
-                        clearAndInit();
-                    })
-                    .dimensions(left + PANEL_WIDTH + GAP, listTop, 14, WIDGET_HEIGHT).build();
-            up.active = scrollOffset > 0;
-            addDrawableChild(up);
-            ButtonWidget down = ButtonWidget.builder(Text.literal("v"), button -> {
-                        scrollOffset = Math.min(rows.size() - visibleRows, scrollOffset + 1);
-                        clearAndInit();
-                    })
-                    .dimensions(left + PANEL_WIDTH + GAP, listTop + visibleRows * ROW_HEIGHT - WIDGET_HEIGHT, 14, WIDGET_HEIGHT).build();
-            down.active = scrollOffset < rows.size() - visibleRows;
-            addDrawableChild(down);
-        }
-
-        hintY = listTop + visibleRows * ROW_HEIGHT + 2;
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close())
-                .dimensions(left, hintY + 36, PANEL_WIDTH, WIDGET_HEIGHT).build());
     }
 
     /** Builds the clone and pushes it through MTR's own update pipeline. */
@@ -173,10 +140,12 @@ public class DuplicateLineScreen extends Screen {
                     : Text.translatable("gui.station_announcer.duplicate_line.done",
                     PlatformSettingsScreen.firstLang(copy.getName()), copied).getString();
             statusColor = skipped > 0 ? WARN : OK;
+            toast(trim(status, width - 40), skipped > 0);
         } catch (Exception e) {
             StationAnnouncer.LOGGER.warn("Could not duplicate route", e);
             status = Text.translatable("gui.station_announcer.duplicate_line.failed").getString();
             statusColor = WARN;
+            toast(trim(status, width - 40), true);
         }
     }
 
@@ -201,20 +170,6 @@ public class DuplicateLineScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (rows.size() > visibleRows && mouseX >= listLeft && mouseX < listLeft + PANEL_WIDTH + 20
-                && mouseY >= listTop && mouseY < listTop + visibleRows * ROW_HEIGHT) {
-            int newOffset = Math.max(0, Math.min(rows.size() - visibleRows, scrollOffset - (int) Math.signum(verticalAmount)));
-            if (newOffset != scrollOffset) {
-                scrollOffset = newOffset;
-                clearAndInit();
-            }
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-    }
-
-    @Override
     public void close() {
         if (client != null) {
             client.setScreen(parent);
@@ -222,44 +177,41 @@ public class DuplicateLineScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-
-        int textLimit = PANEL_WIDTH - BUTTON_WIDTH - GAP * 2;
+    protected int body(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        if (!status.isEmpty()) {
+            context.drawText(textRenderer, trim(status, w), x, y + 1, statusColor, false);
+            y += 12;
+        }
+        int textLimit = w - BUTTON_WIDTH - GAP * 2;
         if (rows.isEmpty()) {
-            context.drawTextWithShadow(textRenderer,
+            context.drawText(textRenderer,
                     Text.translatable("gui.station_announcer.duplicate_line.no_routes"),
-                    listLeft, listTop + 6, DisruptionsScreen.TEXT_DIM);
+                    x, y + 6, FlatUi.TEXT_DIM, false);
+            y += ROW_HEIGHT;
         } else {
-            for (int i = scrollOffset; i < scrollOffset + visibleRows && i < rows.size(); i++) {
-                Row row = rows.get(i);
-                int rowY = listTop + (i - scrollOffset) * ROW_HEIGHT;
-                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(row.name(), textLimit),
-                        listLeft, rowY + 2, 0xFF000000 | row.route().getColor());
-                context.drawTextWithShadow(textRenderer,
-                        textRenderer.trimToWidth(
-                                Text.translatable("gui.station_announcer.duplicate_line.stops", row.stops()).getString(),
-                                textLimit),
-                        listLeft, rowY + 13, DisruptionsScreen.TEXT_DIM);
+            String label = Text.translatable("gui.station_announcer.duplicate_line.duplicate").getString();
+            for (int i = 0; i < rows.size(); i++) {
+                if (y + ROW_HEIGHT >= 0 && y <= height) {
+                    Row row = rows.get(i);
+                    if (FlatUi.inside(mouseX, mouseY, x, y, w, ROW_HEIGHT)) {
+                        FlatUi.rect(context, x, y, w, ROW_HEIGHT - 1, FlatUi.HOVER);
+                    }
+                    FlatUi.rect(context, x, y + ROW_HEIGHT - 1, w, 1, FlatUi.BORDER);
+                    context.drawText(textRenderer, textRenderer.trimToWidth(row.name(), textLimit),
+                            x + 2, y + 3, 0xFF000000 | row.route().getColor(), false);
+                    context.drawText(textRenderer,
+                            textRenderer.trimToWidth(
+                                    Text.translatable("gui.station_announcer.duplicate_line.stops", row.stops()).getString(),
+                                    textLimit),
+                            x + 2, y + 14, FlatUi.TEXT_DIM, false);
+                    button(context, mouseX, mouseY, label, x + w - BUTTON_WIDTH, y + 4, BUTTON_WIDTH, 17,
+                            FlatUi.ButtonStyle.FLAT, true, H_DUPLICATE, i);
+                }
+                y += ROW_HEIGHT;
             }
         }
-
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.duplicate_line.hint_depot"),
-                listLeft, hintY, DisruptionsScreen.TEXT_FAINT);
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.duplicate_line.hint_edit"),
-                listLeft, hintY + 11, DisruptionsScreen.TEXT_FAINT);
-        if (!status.isEmpty()) {
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(status, PANEL_WIDTH),
-                    listLeft, hintY + 23, statusColor);
-        }
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        y += 2;
+        y = note(context, Text.translatable("gui.station_announcer.duplicate_line.hint_depot"), x, y, w, FlatUi.TEXT_FAINT);
+        return note(context, Text.translatable("gui.station_announcer.duplicate_line.hint_edit"), x, y, w, FlatUi.TEXT_FAINT);
     }
 }

@@ -55,7 +55,8 @@ public class EmergencyExitDoorBlock extends Block implements com.stationannounce
     /** Swings open on right-click, like a vanilla door. */
     public static final BooleanProperty OPEN = Properties.OPEN;
     /** Shared posts with an adjoining wall run - see GateWallBlock. */
-    public static final BooleanProperty LEFT = com.stationannouncer.block.GateWallBlock.LEFT;
+    /** Whether this door draws its left post; see GateSection for who owns a shared post. */
+    public static final BooleanProperty LEFT_POST = com.stationannouncer.block.GateSection.LEFT_POST;
     public static final BooleanProperty RIGHT = com.stationannouncer.block.GateWallBlock.RIGHT;
     /** Redstone input, with vanilla iron-door semantics: powered = open. */
     public static final BooleanProperty POWERED = Properties.POWERED;
@@ -92,7 +93,7 @@ public class EmergencyExitDoorBlock extends Block implements com.stationannounce
         setDefaultState(getDefaultState().with(FACING, Direction.NORTH)
                 .with(HALF, net.minecraft.block.enums.DoubleBlockHalf.LOWER)
                 .with(OPEN, false).with(POWERED, false).with(ALARM, false)
-                .with(LEFT, false).with(RIGHT, false));
+                .with(LEFT_POST, true).with(RIGHT, false));
         for (Direction facing : Direction.values()) {
             outlines[facing.ordinal()] = facing.getAxis() == Direction.Axis.X
                     ? createCuboidShape(8 - HALF_THICKNESS, 0, 0, 8 + HALF_THICKNESS, 16, 16)
@@ -102,24 +103,33 @@ public class EmergencyExitDoorBlock extends Block implements com.stationannounce
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING, HALF, OPEN, POWERED, ALARM, LEFT, RIGHT);
+        builder.add(FACING, HALF, OPEN, POWERED, ALARM, LEFT_POST, RIGHT);
     }
 
+    /**
+     * RIGHT = "no post on my right edge", LEFT_POST = "I draw my left post".
+     * A door owns both of its posts against a wall whichever way either
+     * faces; against another door or a track gate GateSection decides.
+     */
     private BlockState withNeighbours(BlockState state, WorldAccess world, BlockPos pos) {
         Direction facing = state.get(FACING);
         Direction right = facing.rotateYClockwise();
-        return state.with(LEFT, com.stationannouncer.block.GateSection.joins(
-                        world.getBlockState(pos.offset(right.getOpposite())), facing))
-                .with(RIGHT, com.stationannouncer.block.GateSection.joins(
-                        world.getBlockState(pos.offset(right)), facing));
+        Direction left = right.getOpposite();
+        return state.with(LEFT_POST, drawsPost(facing, left, world.getBlockState(pos.offset(left))))
+                .with(RIGHT, !drawsPost(facing, right, world.getBlockState(pos.offset(right))));
+    }
+
+    private static boolean drawsPost(Direction facing, Direction toward, BlockState neighbour) {
+        return !com.stationannouncer.block.GateSection.joins(neighbour, facing)
+                || com.stationannouncer.block.GateSection.ownsPost(true, facing, toward, neighbour);
     }
 
     @Override
     public BlockState getPlacementState(ItemPlacementContext context) {
         // The paid-side signage faces the placer: you stand where the signs
         // should read and place. The door never adopts a neighbouring run's
-        // facing — the player's look direction is authoritative, and a door
-        // reversed within a run simply frames itself with its own posts.
+        // facing — the player's look direction is authoritative. A door
+        // reversed within a run still joins it (same axis) and shares posts.
         Direction facing = context.getHorizontalPlayerFacing();
         BlockPos above = context.getBlockPos().up();
         if (above.getY() >= context.getWorld().getTopY() - 1
@@ -313,6 +323,23 @@ public class EmergencyExitDoorBlock extends Block implements com.stationannounce
         }
         if (receiving != world.getBlockState(lower).get(OPEN)) {
             setOpen(world, lower, receiving);
+        }
+    }
+
+    /** Adding or removing a section re-spaces the uprights of its run (GateSection.respace). */
+    @Override
+    public void onBlockAdded(BlockState state, net.minecraft.world.World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!oldState.isOf(this)) {
+            com.stationannouncer.block.GateSection.respace(world, pos);
+        }
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, net.minecraft.world.World world, BlockPos pos, BlockState newState, boolean moved) {
+        super.onStateReplaced(state, world, pos, newState, moved);
+        if (!newState.isOf(this)) {
+            com.stationannouncer.block.GateSection.respace(world, pos);
         }
     }
 }

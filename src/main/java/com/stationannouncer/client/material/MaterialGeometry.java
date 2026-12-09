@@ -2,12 +2,14 @@ package com.stationannouncer.client.material;
 
 import com.stationannouncer.material.MaterialMixedSlabBlock;
 import com.stationannouncer.material.MaterialPalette;
+import com.stationannouncer.material.MaterialPanelEdgeBlock;
 import com.stationannouncer.material.MaterialVerticalSlabBlock;
 import com.stationannouncer.material.MaterialRampBlock;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FenceBlock;
+import net.minecraft.block.PaneBlock;
 import net.minecraft.block.SlabBlock;
 import net.minecraft.block.StairsBlock;
 import net.minecraft.block.WallBlock;
@@ -342,6 +344,62 @@ public final class MaterialGeometry {
         }
         return out;
     };
+
+    // ------------------------------------------------------------- panels
+
+    private static final List<BooleanProperty> PANE_SIDES = List.of(
+            PaneBlock.NORTH, PaneBlock.EAST, PaneBlock.SOUTH, PaneBlock.WEST);
+
+    /**
+     * The centred panel: a 2 px post (7..9) plus, per connected side, a 2 px arm
+     * from the block edge to the post. Nothing is drawn inside the solid: an arm
+     * has no inner end, the post no side where an arm joins it — so a cutout
+     * material (glass) shows no inner faces either.
+     */
+    public static final ShapeModel.Geometry PANEL = new ShapeModel.Geometry() {
+        @Override
+        public List<ShapeModel.Face> faces(BlockState state) {
+            Set<Direction> joined = EnumSet.noneOf(Direction.class);
+            Direction side = Direction.NORTH;
+            for (int i = 0; i < 4; i++, side = side.rotateYClockwise()) {
+                if (state.get(PANE_SIDES.get(i))) {
+                    joined.add(side);
+                }
+            }
+            return PanelGeometry.centred(joined);
+        }
+
+        @Override
+        public @Nullable BlockState material(BlockState state) {
+            return materialOf(state);
+        }
+    };
+
+    /** The centred panel's item: one panel across the slot. */
+    public static final ShapeModel.Geometry PANEL_ITEM = state -> Geo.cube(7, 0, 0, 9, 16, 16, MAT);
+
+    /**
+     * The edge panel: {@link PanelGeometry#edge} (north frame) turned to FACING.
+     */
+    public static final ShapeModel.Geometry PANEL_EDGE = new ShapeModel.Geometry() {
+        @Override
+        public List<ShapeModel.Face> faces(BlockState state) {
+            int y = Geo.yFor(state.get(MaterialPanelEdgeBlock.FACING));
+            List<ShapeModel.Face> out = new ArrayList<>();
+            for (ShapeModel.Face face : PanelGeometry.edge(state.get(MaterialPanelEdgeBlock.SHAPE))) {
+                out.add(Geo.rotate(face, 0, y));
+            }
+            return out;
+        }
+
+        @Override
+        public @Nullable BlockState material(BlockState state) {
+            return materialOf(state);
+        }
+    };
+
+    /** The edge panel's item: an inner corner, so it reads apart from the centred panel. */
+    public static final ShapeModel.Geometry PANEL_EDGE_ITEM = state -> PanelGeometry.edge(StairShape.INNER_LEFT);
 
     /** The two rails of a north fence side, from z0 to z1 (into the post). */
     private static List<ShapeModel.Face> fenceRails(float z0, float z1) {

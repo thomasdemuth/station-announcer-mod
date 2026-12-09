@@ -572,14 +572,14 @@ public final class DrivingHud {
                                             int headIndex, List<WalkEntry> walk,
                                             int lookahead, double speedKph) {
         long previousLimit = headIndex >= 0 && headIndex < path.size()
-                ? path.get(headIndex).getSpeedLimitKilometersPerHour()
+                ? effectiveLimit(path.get(headIndex))
                 : 0;
         int added = 0;
         for (WalkEntry entry : walk) {
             if (added >= MAX_SPEED_LIMIT_ENTRIES || entry.distance() > lookahead) {
                 break;
             }
-            long limit = entry.pathData().getSpeedLimitKilometersPerHour();
+            long limit = effectiveLimit(entry.pathData());
             if (limit > 0 && limit != previousLimit) {
                 // Amber when the limit ahead is below the current speed — the
                 // driver has braking to do.
@@ -595,6 +595,23 @@ public final class DrivingHud {
         if (added > 0) {
             rows.add(Row.GAP);
         }
+    }
+
+    /** The rail's own limit, lowered by its curve limit when the server runs curve speeds (km/h). */
+    private static long effectiveLimit(PathData pathData) {
+        long limit = pathData.getSpeedLimitKilometersPerHour();
+        com.stationannouncer.mtraddon.signal.CurveSpeed.Settings curves = com.stationannouncer.client.mtr.PointsClient.CURVES;
+        if (!curves.enabled()) {
+            return limit;
+        }
+        org.mtr.mod.client.MinecraftClientData data = org.mtr.mod.client.MinecraftClientData.getInstance();
+        org.mtr.core.data.Rail rail = pathData.getRail();
+        if (rail == null) {
+            var exits = data.positionsToRail.get(pathData.getOrderedPosition1());
+            rail = exits == null ? null : exits.get(pathData.getOrderedPosition2());
+        }
+        int curve = com.stationannouncer.mtraddon.signal.CurveSpeed.limitKmh(rail, data, curves);
+        return curve > 0 && (limit <= 0 || curve < limit) ? curve : limit;
     }
 
     // -------------------------------------------------------------- signals

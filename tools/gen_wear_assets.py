@@ -88,6 +88,7 @@ CONCRETE_WEIGHTS = (4, 3, 2, 2)      # per variant, inside each joint combinatio
 WALL_ORIGINAL = f"{MOD}:block/subway_tile_white"
 TILE_FLOOR_SIDE = f"{MOD}:block/platform_tile_floor_side"
 CONCRETE_SIDE = f"{MOD}:block/platform_concrete_floor_side"
+CONCRETE_BOTTOM = f"{MOD}:block/platform_concrete_floor_bottom"   # gen_floor_assets.py soffit
 
 LANG = {
     "subway_tile_wall_cracked": "Subway Tile Wall (Cracked)",
@@ -870,7 +871,7 @@ def write_all(preview_dir=None):
         textures[name] = floor_cracked(v)
         m = f"tile_floor_cracked_m{v}"
         t = wtex(name)
-        _models[m] = side_cube([TILE_FLOOR_SIDE] * 4, t, TILE_FLOOR_SIDE, TILE_FLOOR_SIDE)
+        _models[m] = side_cube([TILE_FLOOR_SIDE] * 4, t, CONCRETE_BOTTOM, TILE_FLOOR_SIDE)
         for y in (0, 90, 180, 270):
             e = {"model": f"{MOD}:block/wear/{m}", "weight": TILE_FLOOR_WEIGHTS[v]}
             if y:
@@ -888,7 +889,7 @@ def write_all(preview_dir=None):
             name = f"concrete_cracked_c{combo}_{v}"
             textures[name] = concrete_cracked(v, north, west)
             m = f"concrete_cracked_c{combo}_m{v}"
-            _models[m] = side_cube([CONCRETE_SIDE] * 4, wtex(name), CONCRETE_SIDE, CONCRETE_SIDE)
+            _models[m] = side_cube([CONCRETE_SIDE] * 4, wtex(name), CONCRETE_BOTTOM, CONCRETE_SIDE)
             entries.append({"model": f"{MOD}:block/wear/{m}", "weight": CONCRETE_WEIGHTS[v]})
         variants[f"joint_north={str(north).lower()},joint_west={str(west).lower()}"] = entries
     for n in SLABS:

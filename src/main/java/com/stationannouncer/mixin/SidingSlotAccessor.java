@@ -25,4 +25,8 @@ public interface SidingSlotAccessor {
 
     @Invoker("getRepeatInterval")
     long stationAnnouncer$getRepeatInterval(long defaultAmount);
+
+    /** Package-private: siding departure to being back in the siding (what MTR's acceptance uses). */
+    @Invoker("getJourneyTime")
+    long stationAnnouncer$getJourneyTime();
 }

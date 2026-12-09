@@ -1,7 +1,7 @@
 package com.stationannouncer.client.mtraddon;
 
 import com.stationannouncer.StationAnnouncer;
-import com.stationannouncer.client.gui.IntSlider;
+import com.stationannouncer.client.gui.FlatFormScreen;
 import com.stationannouncer.mtraddon.disruption.DisruptionNetworking;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -9,9 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
@@ -37,15 +35,18 @@ import java.util.List;
  * depots running this line, the same packet the dashboard's refresh sends.</p>
  */
 @Environment(EnvType.CLIENT)
-public class RouteStopChangesScreen extends Screen {
+public class RouteStopChangesScreen extends FlatFormScreen {
     private static final int PANEL_WIDTH = 380;
-    private static final int WIDGET_HEIGHT = 20;
     private static final int ROW_HEIGHT = 26;
     private static final int GAP = 4;
     private static final int BUTTON_WIDTH = 54;
     private static final int MAX_DURATION_MINUTES = 1440;
     private static final int SKIPPED = 0xFFFF5555;
     private static final int ADDED = 0xFF66DD88;
+    private static final int H_SKIP = 1;
+    private static final int H_ADD = 2;
+    private static final int H_REGENERATE = 3;
+    private static final int S_DURATION = 1;
 
     private record Row(int stopIndex, String label, long platformId) {
     }
@@ -56,17 +57,10 @@ public class RouteStopChangesScreen extends Screen {
     private final List<Row> rows = new ArrayList<>();
 
     private int durationMinutes;
-    private int scrollOffset;
     private boolean regenerateSent;
 
-    private int listLeft;
-    private int listTop;
-    private int visibleRows;
-    private int titleY;
-    private int hintY;
-
     public RouteStopChangesScreen(Route route, String routeName, Screen parent) {
-        super(Text.translatable("gui.station_announcer.stop_changes.route_title"));
+        super(Text.literal(routeName), PANEL_WIDTH + 16);
         this.route = route;
         this.routeName = routeName;
         this.parent = parent;
@@ -91,100 +85,54 @@ public class RouteStopChangesScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        listLeft = left;
-        int bottomBlock = 24 + (WIDGET_HEIGHT + GAP) * 3;
-        int available = height - 44 - bottomBlock;
-        visibleRows = Math.max(1, Math.min(Math.max(rows.size(), 1), available / ROW_HEIGHT));
-        scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, rows.size() - visibleRows)));
-
-        int content = visibleRows * ROW_HEIGHT + bottomBlock;
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 16;
-        listTop = y;
-
-        for (int i = scrollOffset; i < scrollOffset + visibleRows && i < rows.size(); i++) {
-            Row row = rows.get(i);
-            int rowY = listTop + (i - scrollOffset) * ROW_HEIGHT;
-            boolean skipped = ClientStopChanges.isDisabled(route.getId(), row.stopIndex());
-            long[] added = ClientStopChanges.addedAfter(route.getId(), row.stopIndex());
-
-            addDrawableChild(ButtonWidget.builder(
-                            Text.translatable(skipped
-                                    ? "gui.station_announcer.stop_changes.restore"
-                                    : "gui.station_announcer.stop_changes.skip"),
-                            button -> {
-                                sendStopChange(route.getId(), row.stopIndex(), 0, skipped, 0, durationMinutes);
-                                clearAndInit();
-                            })
-                    .dimensions(left + PANEL_WIDTH - BUTTON_WIDTH * 2 - GAP, rowY + 3, BUTTON_WIDTH, WIDGET_HEIGHT).build());
-
-            addDrawableChild(ButtonWidget.builder(
-                            Text.translatable(added != null
-                                    ? "gui.station_announcer.stop_changes.remove_add"
-                                    : "gui.station_announcer.stop_changes.add"),
-                            button -> {
-                                if (added != null) {
-                                    sendStopChange(route.getId(), row.stopIndex(), 1, true, 0, 0);
-                                    clearAndInit();
-                                } else if (client != null) {
-                                    client.setScreen(new AddedStopPickerScreen(route, row.stopIndex(),
-                                            row.platformId(), durationMinutes, this));
-                                }
-                            })
-                    .dimensions(left + PANEL_WIDTH - BUTTON_WIDTH, rowY + 3, BUTTON_WIDTH, WIDGET_HEIGHT).build());
-        }
-
-        if (rows.size() > visibleRows) {
-            ButtonWidget up = ButtonWidget.builder(Text.literal("^"), button -> {
-                        scrollOffset = Math.max(0, scrollOffset - 1);
-                        clearAndInit();
-                    })
-                    .dimensions(left + PANEL_WIDTH + GAP, listTop, 14, WIDGET_HEIGHT).build();
-            up.active = scrollOffset > 0;
-            addDrawableChild(up);
-            ButtonWidget down = ButtonWidget.builder(Text.literal("v"), button -> {
-                        scrollOffset = Math.min(rows.size() - visibleRows, scrollOffset + 1);
-                        clearAndInit();
-                    })
-                    .dimensions(left + PANEL_WIDTH + GAP, listTop + visibleRows * ROW_HEIGHT - WIDGET_HEIGHT, 14, WIDGET_HEIGHT).build();
-            down.active = scrollOffset < rows.size() - visibleRows;
-            addDrawableChild(down);
-        }
-
-        hintY = listTop + visibleRows * ROW_HEIGHT + 2;
-        int y2 = hintY + 22;
-        addDrawableChild(new IntSlider(left, y2, PANEL_WIDTH, WIDGET_HEIGHT, 0, MAX_DURATION_MINUTES, durationMinutes,
-                value -> value == 0
-                        ? Text.translatable("gui.station_announcer.stop_changes.duration_off")
-                        : Text.translatable("gui.station_announcer.stop_changes.duration", value),
-                value -> durationMinutes = value));
-        y2 += WIDGET_HEIGHT + GAP;
-
-        ButtonWidget regenerate = ButtonWidget.builder(
-                        Text.translatable("gui.station_announcer.stop_changes.regenerate"),
-                        button -> requestRegeneration())
-                .dimensions(left, y2, PANEL_WIDTH, WIDGET_HEIGHT).build();
-        regenerate.active = !regenerateSent;
-        addDrawableChild(regenerate);
-        y2 += WIDGET_HEIGHT + GAP;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close())
-                .dimensions(left, y2, PANEL_WIDTH, WIDGET_HEIGHT).build());
+    protected String subtitle() {
+        return Text.translatable("gui.station_announcer.stop_changes.route_title").getString();
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (rows.size() > visibleRows && mouseY >= listTop && mouseY < listTop + visibleRows * ROW_HEIGHT) {
-            int newOffset = Math.max(0, Math.min(rows.size() - visibleRows, scrollOffset - (int) Math.signum(verticalAmount)));
-            if (newOffset != scrollOffset) {
-                scrollOffset = newOffset;
-                clearAndInit();
-            }
-            return true;
+    protected boolean hasCancel() {
+        return false; // every change is sent as it is clicked
+    }
+
+    @Override
+    protected String state() {
+        return "";
+    }
+
+    @Override
+    protected boolean save() {
+        return true;
+    }
+
+    @Override
+    protected void onPress(int id, int arg) {
+        if (id == H_REGENERATE) {
+            requestRegeneration();
+            return;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        if (arg < 0 || arg >= rows.size()) {
+            return;
+        }
+        Row row = rows.get(arg);
+        if (id == H_SKIP) {
+            boolean skipped = ClientStopChanges.isDisabled(route.getId(), row.stopIndex());
+            sendStopChange(route.getId(), row.stopIndex(), 0, skipped, 0, durationMinutes);
+        } else if (id == H_ADD) {
+            long[] added = ClientStopChanges.addedAfter(route.getId(), row.stopIndex());
+            if (added != null) {
+                sendStopChange(route.getId(), row.stopIndex(), 1, true, 0, 0);
+            } else if (client != null) {
+                client.setScreen(new AddedStopPickerScreen(route, row.stopIndex(),
+                        row.platformId(), durationMinutes, this));
+            }
+        }
+    }
+
+    @Override
+    protected void onSlider(int key, int value) {
+        if (key == S_DURATION) {
+            durationMinutes = value;
+        }
     }
 
     @Override
@@ -195,66 +143,78 @@ public class RouteStopChangesScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        // The board goes down BEFORE the widgets, so the per-row buttons stay on top.
-        AddonUi.panel(context, listLeft, listTop, listLeft + PANEL_WIDTH,
-                listTop + visibleRows * ROW_HEIGHT);
-        for (int i = scrollOffset; i < scrollOffset + visibleRows && i < rows.size(); i++) {
-            int rowY = listTop + (i - scrollOffset) * ROW_HEIGHT;
-            if (mouseX >= listLeft && mouseX < listLeft + PANEL_WIDTH
-                    && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT) {
-                context.fill(listLeft + 1, rowY, listLeft + PANEL_WIDTH - 1, rowY + ROW_HEIGHT, AddonUi.ROW_HOVER);
-            }
-            context.fill(listLeft + 1, rowY + ROW_HEIGHT - 1, listLeft + PANEL_WIDTH - 1,
-                    rowY + ROW_HEIGHT, AddonUi.ROW_DIVIDER);
-        }
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer,
-                Text.literal(routeName), width / 2, titleY, 0xFF000000 | route.getColor());
+    protected void footer(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        String label = Text.translatable("gui.station_announcer.stop_changes.regenerate").getString();
+        int bw = Math.min(w, textWidth(label) + 12);
+        button(context, mouseX, mouseY, trim(label, bw - 6), x, y, bw, 16, FlatUi.ButtonStyle.FLAT,
+                !regenerateSent, H_REGENERATE, 0);
+    }
+
+    @Override
+    protected int body(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        slider(context, mouseX, mouseY, S_DURATION, "", 0, durationMinutes, 0, MAX_DURATION_MINUTES,
+                (durationMinutes == 0
+                        ? Text.translatable("gui.station_announcer.stop_changes.duration_off")
+                        : Text.translatable("gui.station_announcer.stop_changes.duration", durationMinutes)).getString(),
+                x, y, w);
+        y += ROW;
 
         long now = System.currentTimeMillis();
-        int textLimit = PANEL_WIDTH - BUTTON_WIDTH * 2 - GAP * 2;
-        for (int i = scrollOffset; i < scrollOffset + visibleRows && i < rows.size(); i++) {
-            Row row = rows.get(i);
-            int rowY = listTop + (i - scrollOffset) * ROW_HEIGHT;
-            boolean skipped = ClientStopChanges.isDisabled(route.getId(), row.stopIndex());
-            long[] added = ClientStopChanges.addedAfter(route.getId(), row.stopIndex());
-            String name = (row.stopIndex() + 1) + ". " + row.label();
-            context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(name, textLimit),
-                    listLeft, rowY + 2, skipped ? SKIPPED : 0xFFF0F0F2);
+        int textLimit = w - BUTTON_WIDTH * 2 - GAP * 2 - 2;
+        for (int i = 0; i < rows.size(); i++) {
+            if (y + ROW_HEIGHT >= 0 && y <= height) {
+                Row row = rows.get(i);
+                if (FlatUi.inside(mouseX, mouseY, x, y, w, ROW_HEIGHT)) {
+                    FlatUi.rect(context, x, y, w, ROW_HEIGHT - 1, FlatUi.HOVER);
+                }
+                FlatUi.rect(context, x, y + ROW_HEIGHT - 1, w, 1, FlatUi.BORDER);
+                boolean skipped = ClientStopChanges.isDisabled(route.getId(), row.stopIndex());
+                long[] added = ClientStopChanges.addedAfter(route.getId(), row.stopIndex());
+                String name = (row.stopIndex() + 1) + ". " + row.label();
+                context.drawText(textRenderer, textRenderer.trimToWidth(name, textLimit),
+                        x + 2, y + 3, skipped ? SKIPPED : FlatUi.TEXT, false);
 
-            String subtitle;
-            int color = DisruptionsScreen.TEXT_DIM;
-            if (skipped) {
-                long expiry = ClientStopChanges.disabledExpiry(route.getId(), row.stopIndex());
-                subtitle = Text.translatable("gui.station_announcer.stop_changes.skipped").getString()
-                        + remaining(expiry, now);
-                color = SKIPPED;
-            } else if (added != null) {
-                subtitle = Text.translatable("gui.station_announcer.stop_changes.adds",
-                        platformLabel(findPlatform(added[0]))).getString()
-                        + remaining(added.length > 1 ? added[1] : 0, now);
-                color = ADDED;
-            } else {
-                subtitle = "";
+                String subtitle;
+                int color = FlatUi.TEXT_DIM;
+                if (skipped) {
+                    long expiry = ClientStopChanges.disabledExpiry(route.getId(), row.stopIndex());
+                    subtitle = Text.translatable("gui.station_announcer.stop_changes.skipped").getString()
+                            + remaining(expiry, now);
+                    color = SKIPPED;
+                } else if (added != null) {
+                    subtitle = Text.translatable("gui.station_announcer.stop_changes.adds",
+                            platformLabel(findPlatform(added[0]))).getString()
+                            + remaining(added.length > 1 ? added[1] : 0, now);
+                    color = ADDED;
+                } else {
+                    subtitle = "";
+                }
+                if (added != null && skipped) {
+                    subtitle = subtitle + " / " + Text.translatable("gui.station_announcer.stop_changes.adds",
+                            platformLabel(findPlatform(added[0]))).getString();
+                }
+                if (!subtitle.isEmpty()) {
+                    context.drawText(textRenderer, textRenderer.trimToWidth(subtitle, textLimit),
+                            x + 2, y + 14, color, false);
+                }
+
+                button(context, mouseX, mouseY,
+                        Text.translatable(skipped
+                                ? "gui.station_announcer.stop_changes.restore"
+                                : "gui.station_announcer.stop_changes.skip").getString(),
+                        x + w - BUTTON_WIDTH * 2 - GAP, y + 4, BUTTON_WIDTH, 17,
+                        skipped ? FlatUi.ButtonStyle.DANGER : FlatUi.ButtonStyle.FLAT, true, H_SKIP, i);
+                button(context, mouseX, mouseY,
+                        Text.translatable(added != null
+                                ? "gui.station_announcer.stop_changes.remove_add"
+                                : "gui.station_announcer.stop_changes.add").getString(),
+                        x + w - BUTTON_WIDTH, y + 4, BUTTON_WIDTH, 17, FlatUi.ButtonStyle.FLAT, true, H_ADD, i);
             }
-            if (added != null && skipped) {
-                subtitle = subtitle + " / " + Text.translatable("gui.station_announcer.stop_changes.adds",
-                        platformLabel(findPlatform(added[0]))).getString();
-            }
-            if (!subtitle.isEmpty()) {
-                context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(subtitle, textLimit),
-                        listLeft, rowY + 13, color);
-            }
+            y += ROW_HEIGHT;
         }
-
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.stop_changes.hint_generate"),
-                listLeft, hintY, DisruptionsScreen.TEXT_FAINT);
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.stop_changes.hint_track"),
-                listLeft, hintY + 11, DisruptionsScreen.TEXT_FAINT);
+        y += 2;
+        y = note(context, Text.translatable("gui.station_announcer.stop_changes.hint_generate"), x, y, w, FlatUi.TEXT_FAINT);
+        return note(context, Text.translatable("gui.station_announcer.stop_changes.hint_track"), x, y, w, FlatUi.TEXT_FAINT);
     }
 
     private static String remaining(long expiry, long now) {
@@ -297,14 +257,8 @@ public class RouteStopChangesScreen extends Screen {
             }
             InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDepotGenerate(operation));
             regenerateSent = true;
-            clearAndInit();
         } catch (Exception e) {
             StationAnnouncer.LOGGER.warn("Could not request depot regeneration", e);
         }
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 }

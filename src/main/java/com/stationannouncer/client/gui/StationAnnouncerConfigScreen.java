@@ -3,19 +3,14 @@ package com.stationannouncer.client.gui;
 import com.stationannouncer.client.ClientConfig;
 import com.stationannouncer.client.mtraddon.AddonClientConfig;
 import com.stationannouncer.client.mtraddon.DrivingHudScreen;
+import com.stationannouncer.client.mtraddon.FlatUi;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.KeybindsScreen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -32,13 +27,21 @@ import org.jetbrains.annotations.Nullable;
  * those controls here would leave two places to keep in step.</p>
  */
 @Environment(EnvType.CLIENT)
-public class StationAnnouncerConfigScreen extends Screen {
-    private static final int PANEL_WIDTH = 310;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 4;
-    private static final int ROW = WIDGET_HEIGHT + GAP;
-    private static final int HEADING = 14;
-    private static final int TEXT_DIM = 0xFF9A9AA5;
+public class StationAnnouncerConfigScreen extends FlatFormScreen {
+    private static final int H_TOGGLE = 1;
+    private static final int H_DISPLAY = 2;
+    private static final int H_ENGINE = 3;
+    private static final int H_CHIME_CATEGORY = 4;
+    private static final int H_ESCAPE = 5;
+    private static final int H_DRIVING_HUD = 6;
+    private static final int H_KEYS = 7;
+    private static final int H_OPEN_MAPS = 8;
+
+    private static final String[] ENGINES = {"auto", "narrator", "system"};
+    private static final String[] CHIME_CATEGORIES = {"master", "blocks", "ambient", "voice"};
+    private static final String[] ESCAPE_ACTIONS = {"ask", "save", "discard"};
+    private static final String[] TOGGLES = {"speech", "chime", "platform_screen", "route_screen", "lift_doors",
+            "dashboard_folders", "disruptions", "tools", "offline_maps"};
 
     @Nullable
     private final Screen parent;
@@ -48,7 +51,8 @@ public class StationAnnouncerConfigScreen extends Screen {
     private boolean chime;
     private boolean actionBar;
     private String backend;
-    private String voice;
+    private final String initialVoice;
+    private FlatUi.TextBox voice;
     private String chimeCategory;
     private String escapeAction;
     private boolean platformScreen;
@@ -59,18 +63,15 @@ public class StationAnnouncerConfigScreen extends Screen {
     private boolean tools;
     private boolean offlineMaps;
 
-    private int announcementsY;
-    private int dispatchY;
-
     public StationAnnouncerConfigScreen(@Nullable Screen parent) {
-        super(Text.translatable("gui.station_announcer.config.title"));
+        super(Text.translatable("gui.station_announcer.config.title"), 340);
         this.parent = parent;
         ClientConfig client = ClientConfig.get();
         this.tts = client.enableTts;
         this.chime = client.enableChime;
         this.actionBar = client.useActionBar();
         this.backend = client.backend();
-        this.voice = client.voice == null ? "" : client.voice;
+        this.initialVoice = client.voice == null ? "" : client.voice;
         this.chimeCategory = client.chimeCategory == null ? "master" : client.chimeCategory;
         this.escapeAction = client.escapeAction == null ? "ask" : client.escapeAction;
         AddonClientConfig addon = AddonClientConfig.get();
@@ -83,129 +84,163 @@ public class StationAnnouncerConfigScreen extends Screen {
         this.offlineMaps = addon.offlineMapCopies;
     }
 
-    // ------------------------------------------------------------------ layout
-
     @Override
-    protected void init() {
-        int left = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-        int content = HEADING + 4 * ROW + HEADING + 4 * ROW + ROW + 8 + WIDGET_HEIGHT;
-        int y = Math.max(30, (height - content) / 2);
-
-        announcementsY = y;
-        y += HEADING;
-        addDrawableChild(onOff("speech", tts, left, y, half, value -> tts = value));
-        addDrawableChild(onOff("chime", chime, left + half + GAP, y, half, value -> chime = value));
-        y += ROW;
-
-        addDrawableChild(CyclingButtonWidget.<Boolean>builder(
-                        value -> Text.translatable("gui.station_announcer.config.display."
-                                + (value ? "actionbar" : "chat")))
-                .values(false, true)
-                .initially(actionBar)
-                .build(left, y, half, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.config.display"),
-                        (button, value) -> actionBar = value));
-        addDrawableChild(CyclingButtonWidget.<String>builder(
-                        value -> Text.translatable("gui.station_announcer.config.engine." + value))
-                .values("auto", "narrator", "system")
-                .initially(backend)
-                .tooltip(value -> Tooltip.of(Text.translatable("gui.station_announcer.config.engine." + value + ".tip")))
-                .build(left + half + GAP, y, half, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.config.engine"),
-                        (button, value) -> backend = value));
-        y += ROW;
-
-        addDrawableChild(CyclingButtonWidget.<String>builder(
-                        value -> Text.translatable("gui.station_announcer.config.chime_category." + value))
-                .values("master", "blocks", "ambient", "voice")
-                .initially(chimeCategory)
-                .tooltip(value -> Tooltip.of(Text.translatable(
-                        "gui.station_announcer.config.chime_category." + value + ".tip")))
-                .build(left, y, half, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.config.chime_category"),
-                        (button, value) -> chimeCategory = value));
-        addDrawableChild(CyclingButtonWidget.<String>builder(
-                        value -> Text.translatable("gui.station_announcer.config.escape." + value))
-                .values("ask", "save", "discard")
-                .initially(escapeAction)
-                .tooltip(value -> Tooltip.of(Text.translatable("gui.station_announcer.config.escape.tip")))
-                .build(left + half + GAP, y, half, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.config.escape"),
-                        (button, value) -> escapeAction = value));
-        y += ROW;
-
-        TextFieldWidget voiceField = new TextFieldWidget(textRenderer, left, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                Text.translatable("gui.station_announcer.config.voice"));
-        voiceField.setMaxLength(64);
-        voiceField.setPlaceholder(Text.translatable("gui.station_announcer.config.voice.hint")
-                .formatted(Formatting.DARK_GRAY));
-        voiceField.setText(voice);
-        voiceField.setChangedListener(value -> voice = value);
-        voiceField.setTooltip(Tooltip.of(Text.translatable("gui.station_announcer.config.voice.tip")));
-        addDrawableChild(voiceField);
-        y += ROW;
-
-        dispatchY = y;
-        y += HEADING;
-        addDrawableChild(onOff("platform_screen", platformScreen, left, y, half, value -> platformScreen = value));
-        addDrawableChild(onOff("route_screen", routeScreen, left + half + GAP, y, half, value -> routeScreen = value));
-        y += ROW;
-        addDrawableChild(onOff("lift_doors", liftDoors, left, y, half, value -> liftDoors = value));
-        addDrawableChild(onOff("dashboard_folders", dashboardFolders, left + half + GAP, y, half, value -> dashboardFolders = value));
-        y += ROW;
-        addDrawableChild(onOff("disruptions", disruptions, left, y, half, value -> disruptions = value));
-        addDrawableChild(onOff("tools", tools, left + half + GAP, y, half, value -> tools = value));
-        y += ROW;
-
-        // Both of these have their own screens; link rather than duplicate.
-        addDrawableChild(ButtonWidget.builder(Text.translatable("gui.station_announcer.config.driving_hud"),
-                        button -> {
-                            save();   // the HUD screen writes the same file
-                            MinecraftClient.getInstance().setScreen(new DrivingHudScreen(this));
-                        })
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(Text.translatable("gui.station_announcer.config.keys"),
-                        button -> MinecraftClient.getInstance().setScreen(
-                                new KeybindsScreen(this, MinecraftClient.getInstance().options)))
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
-        y += ROW;
-        // Map+ offline copies: the switch, and where they are
-        addDrawableChild(onOff("offline_maps", offlineMaps, left, y, half, value -> offlineMaps = value));
-        addDrawableChild(ButtonWidget.builder(Text.translatable("gui.station_announcer.config.offline_maps.open"),
-                        button -> {
-                            java.nio.file.Path folder = com.stationannouncer.client.mtraddon.OfflineMapSaver.folder();
-                            try {
-                                java.nio.file.Files.createDirectories(folder);
-                            } catch (java.io.IOException ignored) {
-                                // the OS opener will say it is missing
-                            }
-                            net.minecraft.util.Util.getOperatingSystem().open(folder.toFile());
-                        })
-                .tooltip(Tooltip.of(Text.translatable("gui.station_announcer.config.offline_maps.open.tip")))
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
-        y += ROW + 8;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> {
-            save();
-            close();
-        }).dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(left + half + GAP, y, half, WIDGET_HEIGHT).build());
+    protected void setup() {
+        voice = new FlatUi.TextBox(textRenderer, 64, false);
+        voice.placeholder = t("voice.hint");
+        voice.load(initialVoice);
     }
 
-    /** An on/off row whose label and tooltip come from one key. */
-    private CyclingButtonWidget<Boolean> onOff(String key, boolean initially, int x, int y, int width,
-                                              java.util.function.Consumer<Boolean> setter) {
-        String base = "gui.station_announcer.config." + key;
-        return CyclingButtonWidget.onOffBuilder(initially)
-                .tooltip(value -> Tooltip.of(Text.translatable(base + ".tip")))
-                .build(x, y, width, WIDGET_HEIGHT, Text.translatable(base), (button, value) -> setter.accept(value));
+    // ------------------------------------------------------------------ layout
+
+    private static String t(String key) {
+        return Text.translatable("gui.station_announcer.config." + key).getString();
+    }
+
+    private boolean toggleValue(int index) {
+        return switch (index) {
+            case 0 -> tts;
+            case 1 -> chime;
+            case 2 -> platformScreen;
+            case 3 -> routeScreen;
+            case 4 -> liftDoors;
+            case 5 -> dashboardFolders;
+            case 6 -> disruptions;
+            case 7 -> tools;
+            default -> offlineMaps;
+        };
+    }
+
+    /** An on/off row whose label and hover note come from one key. */
+    private void onOff(DrawContext c, int mx, int my, int index, int x, int y, int w) {
+        if (toggle(c, mx, my, t(TOGGLES[index]), toggleValue(index), x, y, w, H_TOGGLE, index)) {
+            tip(Text.translatable("gui.station_announcer.config." + TOGGLES[index] + ".tip"));
+        }
+    }
+
+    private void choice(DrawContext c, int mx, int my, String key, String value, boolean valueTip, int x, int y, int w, int id) {
+        if (cycle(c, mx, my, t(key), t(key + "." + value), x, y, w, true, id, 0)) {
+            tip(Text.translatable("gui.station_announcer.config." + key + (valueTip ? "." + value : "") + ".tip"));
+        }
+    }
+
+    @Override
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        int col = (w - 10) / 2;
+        int rx = x + col + 10;
+
+        FlatUi.heading(c, textRenderer, t("section.announcements"), x, y + 1);
+        y += 11;
+        onOff(c, mx, my, 0, x, y, col);
+        onOff(c, mx, my, 1, rx, y, col);
+        y += ROW;
+        cycle(c, mx, my, t("display"), t("display." + (actionBar ? "actionbar" : "chat")), x, y, col, true, H_DISPLAY, 0);
+        choice(c, mx, my, "engine", backend, true, rx, y, col, H_ENGINE);
+        y += ROW;
+        choice(c, mx, my, "chime_category", chimeCategory, true, x, y, w, H_CHIME_CATEGORY);
+        y += ROW;
+        choice(c, mx, my, "escape", escapeAction, false, x, y, w, H_ESCAPE);
+        y += ROW;
+        String voiceLabel = t("voice");
+        int labelW = textWidth(voiceLabel) + 8;
+        boolean overVoice = FlatUi.inside(mx, my, x, y, w, 16);
+        c.drawText(textRenderer, voiceLabel, x, y + 4, overVoice ? FlatUi.TEXT : FlatUi.TEXT_DIM, false);
+        box(c, voice, x + labelW, y, w - labelW, 16, mx, my);
+        if (overVoice && !voice.isFocused()) {
+            tip(Text.translatable("gui.station_announcer.config.voice.tip"));
+        }
+        y += 21;
+
+        FlatUi.heading(c, textRenderer, t("section.dispatch"), x, y + 1);
+        y += 11;
+        onOff(c, mx, my, 2, x, y, col);
+        onOff(c, mx, my, 3, rx, y, col);
+        y += ROW;
+        onOff(c, mx, my, 4, x, y, col);
+        onOff(c, mx, my, 5, rx, y, col);
+        y += ROW;
+        onOff(c, mx, my, 6, x, y, col);
+        onOff(c, mx, my, 7, rx, y, col);
+        y += ROW;
+        // Map+ offline copies: the switch, and where they are
+        onOff(c, mx, my, 8, x, y, col);
+        if (button(c, mx, my, trim(t("offline_maps.open"), col - 8), rx, y, col, 15, FlatUi.ButtonStyle.FLAT, true,
+                H_OPEN_MAPS, 0)) {
+            tip(Text.translatable("gui.station_announcer.config.offline_maps.open.tip"));
+        }
+        y += ROW + 2;
+        // Both of these have their own screens; link rather than duplicate.
+        button(c, mx, my, t("driving_hud"), x, y, col, 15, FlatUi.ButtonStyle.FLAT, true, H_DRIVING_HUD, 0);
+        button(c, mx, my, t("keys"), rx, y, col, 15, FlatUi.ButtonStyle.FLAT, true, H_KEYS, 0);
+        return y + ROW;
+    }
+
+    private static String next(String[] values, String current) {
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(current)) {
+                return values[(i + 1) % values.length];
+            }
+        }
+        return values[0];
+    }
+
+    @Override
+    protected void onPress(int id, int arg) {
+        switch (id) {
+            case H_TOGGLE -> {
+                switch (arg) {
+                    case 0 -> tts = !tts;
+                    case 1 -> chime = !chime;
+                    case 2 -> platformScreen = !platformScreen;
+                    case 3 -> routeScreen = !routeScreen;
+                    case 4 -> liftDoors = !liftDoors;
+                    case 5 -> dashboardFolders = !dashboardFolders;
+                    case 6 -> disruptions = !disruptions;
+                    case 7 -> tools = !tools;
+                    default -> offlineMaps = !offlineMaps;
+                }
+            }
+            case H_DISPLAY -> actionBar = !actionBar;
+            case H_ENGINE -> backend = next(ENGINES, backend);
+            case H_CHIME_CATEGORY -> chimeCategory = next(CHIME_CATEGORIES, chimeCategory);
+            case H_ESCAPE -> escapeAction = next(ESCAPE_ACTIONS, escapeAction);
+            case H_DRIVING_HUD -> {
+                write();   // the HUD screen writes the same file
+                markSaved();
+                MinecraftClient.getInstance().setScreen(new DrivingHudScreen(this));
+            }
+            case H_KEYS -> MinecraftClient.getInstance().setScreen(
+                    new KeybindsScreen(this, MinecraftClient.getInstance().options));
+            case H_OPEN_MAPS -> {
+                java.nio.file.Path folder = com.stationannouncer.client.mtraddon.OfflineMapSaver.folder();
+                try {
+                    java.nio.file.Files.createDirectories(folder);
+                } catch (java.io.IOException ignored) {
+                    // the OS opener will say it is missing
+                }
+                net.minecraft.util.Util.getOperatingSystem().open(folder.toFile());
+            }
+            default -> {
+            }
+        }
     }
 
     // --------------------------------------------------------------- lifecycle
 
-    private void save() {
+    @Override
+    protected String state() {
+        return tts + " " + chime + " " + actionBar + " " + backend + " " + chimeCategory + " " + escapeAction + " "
+                + platformScreen + " " + routeScreen + " " + dashboardFolders + " " + liftDoors + " " + disruptions
+                + " " + tools + " " + offlineMaps + "\n" + voice.getText();
+    }
+
+    @Override
+    protected boolean save() {
+        write();
+        return true;
+    }
+
+    private void write() {
         ClientConfig client = ClientConfig.get();
         client.enableTts = tts;
         client.enableChime = chime;
@@ -213,7 +248,7 @@ public class StationAnnouncerConfigScreen extends Screen {
         client.ttsBackend = backend;
         client.chimeCategory = chimeCategory;
         client.escapeAction = escapeAction;
-        client.voice = voice.trim();
+        client.voice = voice.getText().trim();
         ClientConfig.persist();
 
         AddonClientConfig addon = AddonClientConfig.get();
@@ -230,24 +265,5 @@ public class StationAnnouncerConfigScreen extends Screen {
     @Override
     public void close() {
         MinecraftClient.getInstance().setScreen(parent);
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        int left = (width - PANEL_WIDTH) / 2;
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, announcementsY - 20, 0xFFFFFF);
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.config.section.announcements"),
-                left, announcementsY + 3, TEXT_DIM);
-        context.drawTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.config.section.dispatch"),
-                left, dispatchY + 3, TEXT_DIM);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 }

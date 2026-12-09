@@ -164,6 +164,17 @@ public final class ModContent {
             new ConcreteFloorBlock(floorSettings(), 2, true),
             new ConcreteFloorBlock(floorSettings(), 3, true),
             new ConcreteFloorBlock(floorSettings(), 4, true)};
+    /** The concrete floors as half-height slabs (ids {@code <floor id>_slab}); same order. */
+    public static final com.stationannouncer.block.ConcreteFloorSlabBlock[] PLATFORM_CONCRETE_FLOOR_SLAB = floorSlabs(PLATFORM_CONCRETE_FLOOR);
+    public static final com.stationannouncer.block.ConcreteFloorSlabBlock[] PLATFORM_CONCRETE_FLOOR_CLEAN_SLAB = floorSlabs(PLATFORM_CONCRETE_FLOOR_CLEAN);
+
+    private static com.stationannouncer.block.ConcreteFloorSlabBlock[] floorSlabs(ConcreteFloorBlock[] full) {
+        com.stationannouncer.block.ConcreteFloorSlabBlock[] slabs = new com.stationannouncer.block.ConcreteFloorSlabBlock[full.length];
+        for (int i = 0; i < full.length; i++) {
+            slabs[i] = new com.stationannouncer.block.ConcreteFloorSlabBlock(floorSettings(), full[i]);
+        }
+        return slabs;
+    }
 
     /**
      * Trackside warning plates. The GATE variant sits on the block centre
@@ -339,6 +350,16 @@ public final class ModContent {
             new BlockItem(PLATFORM_CONCRETE_FLOOR_CLEAN[1], new Item.Settings()),
             new BlockItem(PLATFORM_CONCRETE_FLOOR_CLEAN[2], new Item.Settings()),
             new BlockItem(PLATFORM_CONCRETE_FLOOR_CLEAN[3], new Item.Settings())};
+    public static final BlockItem[] PLATFORM_CONCRETE_FLOOR_SLAB_ITEM = slabItems(PLATFORM_CONCRETE_FLOOR_SLAB);
+    public static final BlockItem[] PLATFORM_CONCRETE_FLOOR_CLEAN_SLAB_ITEM = slabItems(PLATFORM_CONCRETE_FLOOR_CLEAN_SLAB);
+
+    private static BlockItem[] slabItems(Block[] blocks) {
+        BlockItem[] items = new BlockItem[blocks.length];
+        for (int i = 0; i < blocks.length; i++) {
+            items[i] = new BlockItem(blocks[i], new Item.Settings());
+        }
+        return items;
+    }
 
     public static final BlockItem FARE_MACHINE_ITEM = new BlockItem(FARE_MACHINE, new Item.Settings());
     public static final BlockItem AMBIENCE_BLOCK_ITEM = new BlockItem(AMBIENCE_BLOCK, new Item.Settings());
@@ -492,6 +513,12 @@ public final class ModContent {
         Registry.register(Registries.BLOCK, StationAnnouncer.id("globe_lamp_pole"), GLOBE_LAMP_POLE);
         Registry.register(Registries.BLOCK, StationAnnouncer.id("entrance_railing"), ENTRANCE_RAILING);
         Registry.register(Registries.BLOCK, StationAnnouncer.id("bench"), BENCH);
+        // Snug: stand on what is below, lean on what is behind (slabs, half walls) — see block/Snug.
+        java.util.function.Function<net.minecraft.block.BlockState, net.minecraft.util.math.Direction[]> floorAndBack =
+                state -> new net.minecraft.util.math.Direction[]{net.minecraft.util.math.Direction.DOWN,
+                        state.get(com.stationannouncer.block.FacingDecorBlock.FACING).getOpposite()};
+        com.stationannouncer.block.Snug.register(BENCH, floorAndBack);
+        com.stationannouncer.block.Snug.register(FARE_MACHINE, floorAndBack);
         Registry.register(Registries.BLOCK, StationAnnouncer.id("platform_barrier"), PLATFORM_BARRIER);
         Registry.register(Registries.BLOCK, StationAnnouncer.id("el_roof"), EL_ROOF);
         Registry.register(Registries.BLOCK, StationAnnouncer.id("el_railing"), EL_RAILING);
@@ -539,6 +566,12 @@ public final class ModContent {
             Registry.register(Registries.BLOCK,
                     StationAnnouncer.id("platform_concrete_floor_" + SLAB_WIDTHS[i] + "_clean"),
                     PLATFORM_CONCRETE_FLOOR_CLEAN[i]);
+            Registry.register(Registries.BLOCK,
+                    StationAnnouncer.id("platform_concrete_floor_" + SLAB_WIDTHS[i] + "_slab"),
+                    PLATFORM_CONCRETE_FLOOR_SLAB[i]);
+            Registry.register(Registries.BLOCK,
+                    StationAnnouncer.id("platform_concrete_floor_" + SLAB_WIDTHS[i] + "_clean_slab"),
+                    PLATFORM_CONCRETE_FLOOR_CLEAN_SLAB[i]);
         }
         Registry.register(Registries.BLOCK, StationAnnouncer.id("fare_machine"), FARE_MACHINE);
         Registry.register(Registries.BLOCK, StationAnnouncer.id("track_warning_sign_wall"), TRACK_WARNING_SIGN_WALL);
@@ -601,6 +634,12 @@ public final class ModContent {
             Registry.register(Registries.ITEM,
                     StationAnnouncer.id("platform_concrete_floor_" + SLAB_WIDTHS[i] + "_clean"),
                     PLATFORM_CONCRETE_FLOOR_CLEAN_ITEM[i]);
+            Registry.register(Registries.ITEM,
+                    StationAnnouncer.id("platform_concrete_floor_" + SLAB_WIDTHS[i] + "_slab"),
+                    PLATFORM_CONCRETE_FLOOR_SLAB_ITEM[i]);
+            Registry.register(Registries.ITEM,
+                    StationAnnouncer.id("platform_concrete_floor_" + SLAB_WIDTHS[i] + "_clean_slab"),
+                    PLATFORM_CONCRETE_FLOOR_CLEAN_SLAB_ITEM[i]);
         }
         Registry.register(Registries.ITEM, StationAnnouncer.id("fare_machine"), FARE_MACHINE_ITEM);
         Registry.register(Registries.ITEM, StationAnnouncer.id("track_warning_sign_wall"), TRACK_WARNING_SIGN_WALL_ITEM);
@@ -638,6 +677,12 @@ public final class ModContent {
         }
         for (int i = 0; i < SLAB_WIDTHS.length; i++) {
             DECORATION_ENTRIES.add(PLATFORM_CONCRETE_FLOOR_CLEAN_ITEM[i]);
+        }
+        for (int i = 0; i < SLAB_WIDTHS.length; i++) {
+            DECORATION_ENTRIES.add(PLATFORM_CONCRETE_FLOOR_SLAB_ITEM[i]);
+        }
+        for (int i = 0; i < SLAB_WIDTHS.length; i++) {
+            DECORATION_ENTRIES.add(PLATFORM_CONCRETE_FLOOR_CLEAN_SLAB_ITEM[i]);
         }
         DECORATION_ENTRIES.add(BENCH_ITEM);
         DECORATION_ENTRIES.add(PLATFORM_BARRIER_ITEM);

@@ -3,6 +3,7 @@
   "textures": {
     "top": "station_announcer:block/platform_concrete_floor_clean_top_c3_1",
     "side": "station_announcer:block/platform_concrete_floor_clean_side",
+    "bottom": "station_announcer:block/platform_concrete_floor_clean_bottom",
     "particle": "station_announcer:block/platform_concrete_floor_clean_side"
   },
   "elements": [
@@ -74,7 +75,7 @@
             16,
             16
           ],
-          "texture": "#side",
+          "texture": "#bottom",
           "cullface": "down"
         }
       }

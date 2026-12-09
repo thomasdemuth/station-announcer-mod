@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtraddon;
 
+import com.stationannouncer.client.gui.FlatFormScreen;
 import com.stationannouncer.mtraddon.AddonNetworking;
 import com.stationannouncer.mtraddon.LiftDoorSides;
 import net.fabricmc.api.EnvType;
@@ -8,10 +9,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.mtr.core.data.Lift;
 
@@ -28,11 +26,9 @@ import org.mtr.core.data.Lift;
  * level like every other addon packet.</p>
  */
 @Environment(EnvType.CLIENT)
-public class LiftDoorSidesScreen extends Screen {
-    private static final int PANEL_WIDTH = 240;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int GAP = 4;
-    private static final int TEXT_FAINT = 0xFF9A9AA5;
+public class LiftDoorSidesScreen extends FlatFormScreen {
+    private static final int H_SIDE = 1;
+    private static final int H_RESET = 2;
 
     private final Lift lift;
     private final Screen parent;
@@ -42,11 +38,8 @@ public class LiftDoorSidesScreen extends Screen {
     private boolean left;
     private boolean right;
 
-    private int titleY;
-    private int hintY;
-
     public LiftDoorSidesScreen(Lift lift, Screen parent) {
-        super(Text.translatable("gui.station_announcer.lift_doors.title"));
+        super(Text.translatable("gui.station_announcer.lift_doors.title"), 260);
         this.lift = lift;
         this.parent = parent;
 
@@ -67,56 +60,52 @@ public class LiftDoorSidesScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int leftEdge = (width - PANEL_WIDTH) / 2;
-        int half = (PANEL_WIDTH - GAP) / 2;
-
-        int content = 4 * (WIDGET_HEIGHT + GAP) + 8 + 24 + 2 * (WIDGET_HEIGHT + GAP);
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 16;
-
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(front).build(leftEdge, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                Text.translatable("gui.station_announcer.lift_doors.front"), (button, value) -> front = value));
-        y += WIDGET_HEIGHT + GAP;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(back).build(leftEdge, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                Text.translatable("gui.station_announcer.lift_doors.back"), (button, value) -> back = value));
-        y += WIDGET_HEIGHT + GAP;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(left).build(leftEdge, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                Text.translatable("gui.station_announcer.lift_doors.left"), (button, value) -> left = value));
-        y += WIDGET_HEIGHT + GAP;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(right).build(leftEdge, y, PANEL_WIDTH, WIDGET_HEIGHT,
-                Text.translatable("gui.station_announcer.lift_doors.right"), (button, value) -> right = value));
-        y += WIDGET_HEIGHT + GAP;
-
-        hintY = y + 2;
-        y += 24;
-
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(leftEdge, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-                .dimensions(leftEdge + half + GAP, y, half, WIDGET_HEIGHT).build());
-        y += WIDGET_HEIGHT + GAP;
-
-        ButtonWidget resetButton = ButtonWidget.builder(
-                        Text.translatable("gui.station_announcer.lift_doors.reset"), button -> resetAndClose())
-                .dimensions(leftEdge, y, PANEL_WIDTH, WIDGET_HEIGHT).build();
-        resetButton.active = hadConfig;
-        addDrawableChild(resetButton);
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
+        toggle(c, mx, my, Text.translatable("gui.station_announcer.lift_doors.front").getString(), front, x, y, w, H_SIDE, 0);
+        y += ROW - 2;
+        toggle(c, mx, my, Text.translatable("gui.station_announcer.lift_doors.back").getString(), back, x, y, w, H_SIDE, 1);
+        y += ROW - 2;
+        toggle(c, mx, my, Text.translatable("gui.station_announcer.lift_doors.left").getString(), left, x, y, w, H_SIDE, 2);
+        y += ROW - 2;
+        toggle(c, mx, my, Text.translatable("gui.station_announcer.lift_doors.right").getString(), right, x, y, w, H_SIDE, 3);
+        y += ROW;
+        y = note(c, Text.translatable("gui.station_announcer.lift_doors.hint"), x, y, w, FlatUi.TEXT_FAINT);
+        y = note(c, Text.translatable("gui.station_announcer.lift_doors.hint2"), x, y, w, FlatUi.TEXT_FAINT);
+        y += 3;
+        button(c, mx, my, trim(Text.translatable("gui.station_announcer.lift_doors.reset").getString(), w - 8),
+                x, y, w, 15, FlatUi.ButtonStyle.FLAT, hadConfig, H_RESET, 0);
+        return y + ROW;
     }
 
-    private void saveAndClose() {
+    @Override
+    protected void onPress(int id, int arg) {
+        if (id == H_RESET) {
+            send(0); // mask 0 clears the config → stock MTR behavior
+            close();
+        } else if (id == H_SIDE) {
+            switch (arg) {
+                case 0 -> front = !front;
+                case 1 -> back = !back;
+                case 2 -> left = !left;
+                default -> right = !right;
+            }
+        }
+    }
+
+    @Override
+    protected String state() {
+        return "" + front + back + left + right;
+    }
+
+    @Override
+    protected boolean save() {
         // Prevent all-off (an unenterable box): fall back to front, per spec.
         int mask = new LiftDoorSides(front, back, left, right).mask();
         if (mask == 0) {
             mask = LiftDoorSides.MASK_FRONT;
         }
         send(mask);
-        close();
-    }
-
-    private void resetAndClose() {
-        send(0); // mask 0 clears the config → stock MTR behavior
-        close();
+        return true;
     }
 
     private void send(int mask) {
@@ -131,21 +120,5 @@ public class LiftDoorSidesScreen extends Screen {
         if (client != null) {
             client.setScreen(parent);
         }
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.lift_doors.hint"), width / 2, hintY, TEXT_FAINT);
-        context.drawCenteredTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.lift_doors.hint2"), width / 2, hintY + 11, TEXT_FAINT);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 }

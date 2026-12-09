@@ -42,6 +42,9 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
         map.put("top", StationAnnouncer.id("block/platform_concrete_floor_top_c0_0"));
         map.put("side", StationAnnouncer.id("block/platform_concrete_floor_side"));
         map.put("side_clean", StationAnnouncer.id("block/platform_concrete_floor_clean_side"));
+        // the underside: an even soffit, not the side art (whose dirt band striped a ceiling)
+        map.put("bottom", StationAnnouncer.id("block/platform_concrete_floor_bottom"));
+        map.put("bottom_clean", StationAnnouncer.id("block/platform_concrete_floor_clean_bottom"));
         map.put("strip", StationAnnouncer.id("block/platform_edge_strip"));
         for (int j = 0; j < 4; j++) {
             for (int g = 0; g < DIRTY_WEIGHTS.length; g++) {
@@ -59,12 +62,14 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
         return Map.of(
                 "top", StationAnnouncer.id("block/platform_concrete_floor_top_c0_0"),
                 "side", StationAnnouncer.id("block/platform_concrete_floor_side"),
+                "bottom", StationAnnouncer.id("block/platform_concrete_floor_bottom"),
                 "strip", StationAnnouncer.id("block/platform_edge_strip"),
                 "slot", StationAnnouncer.id("block/gap_filler_slot"),
                 "fascia", StationAnnouncer.id("block/gap_filler_fascia" + (loop ? "_loop" : "")));
     }
     private static final ShapeModel.Tex TOP_DEFAULT = new ShapeModel.Tex.Fixed("top");
     private static final ShapeModel.Tex SIDE_DEFAULT = new ShapeModel.Tex.Fixed("side");
+    private static final ShapeModel.Tex BOTTOM_DEFAULT = new ShapeModel.Tex.Fixed("bottom");
     private static final ShapeModel.Tex STRIP_TEX = new ShapeModel.Tex.Fixed("strip");
     private static final ShapeModel.Tex SLOT = new ShapeModel.Tex.Fixed("slot");
     private static final ShapeModel.Tex FASCIA = new ShapeModel.Tex.Fixed("fascia");
@@ -112,6 +117,7 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
         float b = CurvedPlatformEdgeBlock.depthPx(CurvedCut.b(state));
         ShapeModel.Tex top = TOP_DEFAULT;
         ShapeModel.Tex side = SIDE_DEFAULT;
+        ShapeModel.Tex bottom = BOTTOM_DEFAULT;
         boolean withStrip = true;
         if (state.contains(CurvedPlatformEdgeBlock.SURFACE)) {
             int surface = CurvedPlatformEdgeBlock.surface(state);
@@ -121,16 +127,18 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
                 int g = Math.max(0, Math.min((clean ? CLEAN_WEIGHTS : DIRTY_WEIGHTS).length - 1, variant));
                 top = new ShapeModel.Tex.Fixed((clean ? "clean_c" : "c") + (surface & 3) + "_" + g);
                 side = new ShapeModel.Tex.Fixed(clean ? "side_clean" : "side");
+                bottom = new ShapeModel.Tex.Fixed(clean ? "bottom_clean" : "bottom");
             } else {
                 top = ShapeModel.Tex.MATERIAL;
                 side = ShapeModel.Tex.MATERIAL;
+                bottom = ShapeModel.Tex.MATERIAL;
             }
         }
         List<ShapeModel.Face> faces = new ArrayList<>();
         if (slotFloor > 0) {
-            slottedBody(faces, a, b, slotFloor, top, side);
+            slottedBody(faces, a, b, slotFloor, top, side, bottom);
         } else {
-            body(faces, a, b, top, side);
+            body(faces, a, b, top, side, bottom);
         }
         if (withStrip) {
             strip(faces, a, b);
@@ -145,13 +153,14 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
 
     // ------------------------------------------------------------------ body
 
-    private static void body(List<ShapeModel.Face> faces, float a, float b, ShapeModel.Tex TOP, ShapeModel.Tex SIDE) {
+    private static void body(List<ShapeModel.Face> faces, float a, float b, ShapeModel.Tex TOP, ShapeModel.Tex SIDE,
+                             ShapeModel.Tex BOTTOM) {
         List<float[]> poly = clip(square(), a, b, false);
         if (poly.size() < 3) {
             return;
         }
         polygon(faces, poly, 16f, Direction.UP, Direction.UP, TOP, null, 0, 0);
-        polygon(faces, poly, 0f, Direction.DOWN, Direction.DOWN, SIDE, null, 0, 0);
+        polygon(faces, poly, 0f, Direction.DOWN, Direction.DOWN, BOTTOM, null, 0, 0);
         float[] centre = centroid(poly);
         for (int i = 0; i < poly.size(); i++) {
             float[] p = poly.get(i);
@@ -174,13 +183,13 @@ public final class CurvedEdgeGeometry implements ShapeModel.Geometry {
      * two ends and a back wall, so neighbouring fillers' slots never show through.
      */
     private static void slottedBody(List<ShapeModel.Face> faces, float a, float b, float floor,
-                                    ShapeModel.Tex TOP, ShapeModel.Tex SIDE) {
+                                    ShapeModel.Tex TOP, ShapeModel.Tex SIDE, ShapeModel.Tex BOTTOM) {
         List<float[]> poly = clip(square(), a, b, false);
         if (poly.size() < 3) {
             return;
         }
         polygon(faces, poly, 16f, Direction.UP, Direction.UP, TOP, null, 0, 0);
-        polygon(faces, poly, 0f, Direction.DOWN, Direction.DOWN, SIDE, null, 0, 0);
+        polygon(faces, poly, 0f, Direction.DOWN, Direction.DOWN, BOTTOM, null, 0, 0);
         polygon(faces, poly, floor, Direction.UP, null, SLOT, null, 0, 0);       // slot floor
         polygon(faces, poly, DECK, Direction.DOWN, null, SLOT, null, 0, 0);      // deck underside
         float[] centre = centroid(poly);

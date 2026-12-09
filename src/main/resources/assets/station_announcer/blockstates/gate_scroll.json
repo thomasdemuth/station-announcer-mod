@@ -52,7 +52,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back"
+        "bend": "front|back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_corner_post"
@@ -61,7 +61,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front"
+        "bend": "front|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill",
@@ -71,7 +71,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front",
+        "bend": "front|both",
         "down": "false"
       },
       "apply": {
@@ -82,7 +82,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front",
+        "bend": "front|both",
         "up": "false"
       },
       "apply": {
@@ -93,7 +93,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "back"
+        "bend": "back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill",
@@ -103,7 +103,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "back",
+        "bend": "back|both",
         "down": "false"
       },
       "apply": {
@@ -114,7 +114,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "back",
+        "bend": "back|both",
         "up": "false"
       },
       "apply": {
@@ -125,7 +125,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true"
       },
       "apply": {
@@ -135,7 +135,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "down": "false"
       },
@@ -146,7 +146,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "up": "false"
       },
@@ -157,7 +157,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true"
       },
       "apply": {
@@ -168,7 +168,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "down": "false"
       },
@@ -180,7 +180,7 @@
     {
       "when": {
         "facing": "north",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "up": "false"
       },
@@ -246,7 +246,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back"
+        "bend": "front|back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_corner_post",
@@ -256,7 +256,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front"
+        "bend": "front|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill",
@@ -266,7 +266,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front",
+        "bend": "front|both",
         "down": "false"
       },
       "apply": {
@@ -277,7 +277,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front",
+        "bend": "front|both",
         "up": "false"
       },
       "apply": {
@@ -288,7 +288,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "back"
+        "bend": "back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill"
@@ -297,7 +297,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "back",
+        "bend": "back|both",
         "down": "false"
       },
       "apply": {
@@ -307,7 +307,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "back",
+        "bend": "back|both",
         "up": "false"
       },
       "apply": {
@@ -317,7 +317,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true"
       },
       "apply": {
@@ -328,7 +328,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "down": "false"
       },
@@ -340,7 +340,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "up": "false"
       },
@@ -352,7 +352,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true"
       },
       "apply": {
@@ -363,7 +363,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "down": "false"
       },
@@ -375,7 +375,7 @@
     {
       "when": {
         "facing": "east",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "up": "false"
       },
@@ -441,7 +441,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back"
+        "bend": "front|back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_corner_post",
@@ -451,7 +451,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front"
+        "bend": "front|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill",
@@ -461,7 +461,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front",
+        "bend": "front|both",
         "down": "false"
       },
       "apply": {
@@ -472,7 +472,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front",
+        "bend": "front|both",
         "up": "false"
       },
       "apply": {
@@ -483,7 +483,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "back"
+        "bend": "back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill",
@@ -493,7 +493,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "back",
+        "bend": "back|both",
         "down": "false"
       },
       "apply": {
@@ -504,7 +504,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "back",
+        "bend": "back|both",
         "up": "false"
       },
       "apply": {
@@ -515,7 +515,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true"
       },
       "apply": {
@@ -526,7 +526,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "down": "false"
       },
@@ -538,7 +538,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "up": "false"
       },
@@ -550,7 +550,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true"
       },
       "apply": {
@@ -560,7 +560,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "down": "false"
       },
@@ -571,7 +571,7 @@
     {
       "when": {
         "facing": "south",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "up": "false"
       },
@@ -636,7 +636,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back"
+        "bend": "front|back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_corner_post",
@@ -646,7 +646,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front"
+        "bend": "front|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill"
@@ -655,7 +655,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front",
+        "bend": "front|both",
         "down": "false"
       },
       "apply": {
@@ -665,7 +665,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front",
+        "bend": "front|both",
         "up": "false"
       },
       "apply": {
@@ -675,7 +675,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "back"
+        "bend": "back|both"
       },
       "apply": {
         "model": "station_announcer:block/gate_arm_bars_infill",
@@ -685,7 +685,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "back",
+        "bend": "back|both",
         "down": "false"
       },
       "apply": {
@@ -696,7 +696,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "back",
+        "bend": "back|both",
         "up": "false"
       },
       "apply": {
@@ -707,7 +707,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true"
       },
       "apply": {
@@ -718,7 +718,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "down": "false"
       },
@@ -730,7 +730,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "left": "true",
         "up": "false"
       },
@@ -742,7 +742,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true"
       },
       "apply": {
@@ -753,7 +753,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "down": "false"
       },
@@ -765,7 +765,7 @@
     {
       "when": {
         "facing": "west",
-        "bend": "front|back",
+        "bend": "front|back|both",
         "right": "true",
         "up": "false"
       },

@@ -4,6 +4,7 @@
     "particle": "station_announcer:block/platform_concrete_floor_side",
     "top": "station_announcer:block/platform_concrete_floor_top_c0_0",
     "side": "station_announcer:block/platform_concrete_floor_side",
+    "bottom": "station_announcer:block/platform_concrete_floor_bottom",
     "slot": "station_announcer:block/gap_filler_slot",
     "fascia": "station_announcer:block/gap_filler_fascia_loop",
     "strip": "station_announcer:block/platform_edge_strip",
@@ -29,7 +30,7 @@
             16,
             16
           ],
-          "texture": "#side",
+          "texture": "#bottom",
           "cullface": "down"
         },
         "up": {

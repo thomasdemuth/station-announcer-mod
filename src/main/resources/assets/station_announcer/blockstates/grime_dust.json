@@ -6,7 +6,806 @@
         "north": "false",
         "east": "false",
         "south": "false",
-        "west": "false"
+        "west": "false",
+        "run_north": "on",
+        "run_east": "on",
+        "run_south": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_x_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "on",
+        "run_south": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "end",
+        "run_south": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "end",
+        "run_south": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "on",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "on",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "end",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "end",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "on",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_e_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "on",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "end",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_ew_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "end",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "on",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_es_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "on",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "end",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_x_esw_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "end",
+        "run_south": "end",
+        "run_west": "end"
       },
       "apply": [
         {
@@ -245,40 +1044,289 @@
         "north": "true",
         "east": "false",
         "south": "false",
-        "west": "false"
+        "west": "false",
+        "run_east": "on",
+        "run_south": "on",
+        "run_west": "on"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_edge_0_floor",
-          "weight": 12
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor",
+          "weight": 8,
+          "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_0_floor_m",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor_m",
+          "weight": 2,
+          "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_1_floor",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor",
+          "weight": 2,
+          "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_1_floor_m",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor_m",
+          "weight": 2,
+          "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_2_floor",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor",
+          "weight": 2,
+          "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_2_floor_m",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "end",
+        "run_south": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor_m",
+          "weight": 8,
+          "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_3_floor",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor_m",
+          "weight": 2,
+          "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_edge_3_floor_m",
-          "weight": 6
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "on",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "end",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor_m",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "on",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "end",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "on",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "false",
+        "run_east": "end",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor_m",
+          "weight": 2,
+          "y": 90
         }
       ]
     },
@@ -288,182 +1336,36 @@
         "north": "false",
         "east": "true",
         "south": "false",
-        "west": "false"
+        "west": "false",
+        "run_north": "on",
+        "run_south": "on",
+        "run_west": "on"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_edge_0_floor",
-          "weight": 12,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_0_floor_m",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_1_floor",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_1_floor_m",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_2_floor",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_2_floor_m",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_3_floor",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_3_floor_m",
-          "weight": 6,
-          "y": 90
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "true",
-        "east": "true",
-        "south": "false",
-        "west": "false"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor",
-          "weight": 12,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor_m",
-          "weight": 6
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor_m",
-          "weight": 6
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor_m",
-          "weight": 6
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "false",
-        "east": "false",
-        "south": "true",
-        "west": "false"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_edge_0_floor",
-          "weight": 12,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_0_floor_m",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_1_floor",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_1_floor_m",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_2_floor",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_2_floor_m",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_3_floor",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_3_floor_m",
-          "weight": 6,
-          "y": 180
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "true",
-        "east": "false",
-        "south": "true",
-        "west": "false"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor",
           "weight": 8
         },
         {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor",
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor",
-          "weight": 2,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor_m",
-          "weight": 2
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor_m",
           "weight": 2,
           "y": 180
         }
@@ -474,307 +1376,51 @@
         "down": "true",
         "north": "false",
         "east": "true",
-        "south": "true",
-        "west": "false"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor",
-          "weight": 12,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor_m",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor_m",
-          "weight": 6,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor_m",
-          "weight": 6,
-          "y": 90
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "true",
-        "east": "true",
-        "south": "true",
-        "west": "false"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_three_0_floor",
-          "weight": 8,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_0_floor_m",
-          "weight": 2
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_1_floor",
-          "weight": 2,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_1_floor_m",
-          "weight": 2
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "false",
-        "east": "false",
         "south": "false",
-        "west": "true"
+        "west": "false",
+        "run_north": "end",
+        "run_south": "on",
+        "run_west": "on"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_edge_0_floor",
-          "weight": 12,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_0_floor_m",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_1_floor",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_1_floor_m",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_2_floor",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_2_floor_m",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_3_floor",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_edge_3_floor_m",
-          "weight": 6,
-          "y": 270
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "true",
-        "east": "false",
-        "south": "false",
-        "west": "true"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor",
-          "weight": 12
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor_m",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor",
-          "weight": 6
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor_m",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor",
-          "weight": 6
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor_m",
-          "weight": 6,
-          "y": 270
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "false",
-        "east": "true",
-        "south": "false",
-        "west": "true"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor",
-          "weight": 8,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor",
-          "weight": 2,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor_m",
-          "weight": 2,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_0_floor_m",
-          "weight": 2,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor",
-          "weight": 2,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor",
-          "weight": 2,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor_m",
-          "weight": 2,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_opposite_1_floor_m",
-          "weight": 2,
-          "y": 270
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "true",
-        "east": "true",
-        "south": "false",
-        "west": "true"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_three_0_floor",
-          "weight": 8,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_0_floor_m",
-          "weight": 2,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_1_floor",
-          "weight": 2,
-          "y": 90
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_1_floor_m",
-          "weight": 2,
-          "y": 270
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "false",
-        "east": "false",
-        "south": "true",
-        "west": "true"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor",
-          "weight": 12,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_0_floor_m",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_1_floor_m",
-          "weight": 6,
-          "y": 180
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor",
-          "weight": 6,
-          "y": 270
-        },
-        {
-          "model": "station_announcer:block/grime/dust_corner_2_floor_m",
-          "weight": 6,
-          "y": 180
-        }
-      ]
-    },
-    {
-      "when": {
-        "down": "true",
-        "north": "true",
-        "east": "false",
-        "south": "true",
-        "west": "true"
-      },
-      "apply": [
-        {
-          "model": "station_announcer:block/grime/dust_three_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor",
           "weight": 8
         },
         {
-          "model": "station_announcer:block/grime/dust_three_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor_m",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_three_1_floor",
-          "weight": 2
-        },
-        {
-          "model": "station_announcer:block/grime/dust_three_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor_m",
           "weight": 2,
           "y": 180
         }
@@ -785,29 +1431,2062 @@
         "down": "true",
         "north": "false",
         "east": "true",
-        "south": "true",
-        "west": "true"
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_south": "end",
+        "run_west": "on"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_three_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_north": "on",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor_m",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_north": "end",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_south": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor",
           "weight": 8,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_three_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor_m",
           "weight": 2,
-          "y": 90
+          "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_three_1_floor",
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_three_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_south": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor_m",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_south": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false",
+        "west": "false",
+        "run_south": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor",
           "weight": 2,
           "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor_m",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor_m",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "on",
+        "run_east": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_north": "end",
+        "run_east": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_east": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_east": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_east": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "true",
+        "west": "false",
+        "run_east": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "true",
+        "west": "false",
+        "run_north": "on",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "true",
+        "west": "false",
+        "run_north": "end",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "true",
+        "west": "false",
+        "run_north": "on",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor_m",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "true",
+        "west": "false",
+        "run_north": "end",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
+        "west": "false",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "true",
+        "west": "false",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor",
+          "weight": 8,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "on",
+        "run_east": "on",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_x_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "end",
+        "run_east": "on",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor_m",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "on",
+        "run_east": "end",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_w_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "end",
+        "run_east": "end",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor_m",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "on",
+        "run_east": "on",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_n_2_floor",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "end",
+        "run_east": "on",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_ns_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "on",
+        "run_east": "end",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nw_2_floor",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_north": "end",
+        "run_east": "end",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_e_nsw_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_east": "on",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_east": "end",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor_m",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_east": "on",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "false",
+        "west": "true",
+        "run_east": "end",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "true",
+        "run_north": "on",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_x_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "true",
+        "run_north": "end",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "true",
+        "run_north": "on",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_n_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "false",
+        "west": "true",
+        "run_north": "end",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_ew_ns_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false",
+        "west": "true",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "true",
+        "south": "false",
+        "west": "true",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor",
+          "weight": 8,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "true",
+        "run_north": "on",
+        "run_east": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_x_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "true",
+        "run_north": "end",
+        "run_east": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor_m",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "true",
+        "run_north": "on",
+        "run_east": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_n_2_floor",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "false",
+        "south": "true",
+        "west": "true",
+        "run_north": "end",
+        "run_east": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_es_nw_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "true",
+        "west": "true",
+        "run_east": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "true",
+        "east": "false",
+        "south": "true",
+        "west": "true",
+        "run_east": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor",
+          "weight": 8,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "true",
+        "west": "true",
+        "run_north": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_x_2_floor_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "down": "true",
+        "north": "false",
+        "east": "true",
+        "south": "true",
+        "west": "true",
+        "run_north": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor",
+          "weight": 8
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_0_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_1_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_esw_n_2_floor_m",
+          "weight": 2
         }
       ]
     },
@@ -821,78 +3500,116 @@
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor",
           "weight": 8
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor_m",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor_m",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_0_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_0_floor_m",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor_m",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor_m",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_ring_1_floor_m",
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_1_floor_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_fl_nesw_x_2_floor_m",
           "weight": 2,
           "y": 270
         }
@@ -901,39 +3618,269 @@
     {
       "when": {
         "north": "true",
-        "down": "true"
+        "down": "true",
+        "west": "true",
+        "east": "true"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
           "weight": 3
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "true",
+        "east": "false",
+        "run_east": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "true",
+        "east": "false",
+        "run_east": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "false",
+        "run_west": "on",
+        "east": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "false",
+        "run_west": "on",
+        "east": "false",
+        "run_east": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "false",
+        "run_west": "on",
+        "east": "false",
+        "run_east": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "false",
+        "run_west": "end",
+        "east": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "false",
+        "run_west": "end",
+        "east": "false",
+        "run_east": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "when": {
+        "north": "true",
+        "down": "true",
+        "west": "false",
+        "run_west": "end",
+        "east": "false",
+        "run_east": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall",
+          "weight": 3
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall_m",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall",
+          "weight": 2
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall_m",
           "weight": 2
         }
       ]
@@ -989,46 +3936,310 @@
     {
       "when": {
         "east": "true",
-        "down": "true"
+        "down": "true",
+        "north": "true",
+        "south": "true"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
           "weight": 4,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "true",
+        "south": "false",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2,
           "y": 90
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "true",
+        "south": "false",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "false",
+        "run_north": "on",
+        "south": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "false",
+        "run_north": "on",
+        "south": "false",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "false",
+        "run_north": "on",
+        "south": "false",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "false",
+        "run_north": "end",
+        "south": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "false",
+        "run_north": "end",
+        "south": "false",
+        "run_south": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2,
+          "y": 90
+        }
+      ]
+    },
+    {
+      "when": {
+        "east": "true",
+        "down": "true",
+        "north": "false",
+        "run_north": "end",
+        "south": "false",
+        "run_south": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall",
+          "weight": 4,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall_m",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall",
+          "weight": 2,
+          "y": 90
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall_m",
           "weight": 2,
           "y": 90
         }
@@ -1095,46 +4306,310 @@
     {
       "when": {
         "south": "true",
-        "down": "true"
+        "down": "true",
+        "east": "true",
+        "west": "true"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
           "weight": 5,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "true",
+        "west": "false",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2,
           "y": 180
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "true",
+        "west": "false",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "false",
+        "run_east": "on",
+        "west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "false",
+        "run_east": "on",
+        "west": "false",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "false",
+        "run_east": "on",
+        "west": "false",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "false",
+        "run_east": "end",
+        "west": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "false",
+        "run_east": "end",
+        "west": "false",
+        "run_west": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2,
+          "y": 180
+        }
+      ]
+    },
+    {
+      "when": {
+        "south": "true",
+        "down": "true",
+        "east": "false",
+        "run_east": "end",
+        "west": "false",
+        "run_west": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall",
+          "weight": 5,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall_m",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall",
+          "weight": 2,
+          "y": 180
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall_m",
           "weight": 2,
           "y": 180
         }
@@ -1201,46 +4676,310 @@
     {
       "when": {
         "west": "true",
-        "down": "true"
+        "down": "true",
+        "south": "true",
+        "north": "true"
       },
       "apply": [
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
           "weight": 6,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_0_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_1_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_2_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "true",
+        "north": "false",
+        "run_north": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
           "weight": 2,
           "y": 270
         },
         {
-          "model": "station_announcer:block/grime/dust_wallbase_3_wall_m",
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "true",
+        "north": "false",
+        "run_north": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "false",
+        "run_south": "on",
+        "north": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "false",
+        "run_south": "on",
+        "north": "false",
+        "run_north": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_0_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_1_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_x_2_wall_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "false",
+        "run_south": "on",
+        "north": "false",
+        "run_north": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "false",
+        "run_south": "end",
+        "north": "true"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "false",
+        "run_south": "end",
+        "north": "false",
+        "run_north": "on"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_0_wall_m",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_1_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_e_2_wall_m",
+          "weight": 2,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "when": {
+        "west": "true",
+        "down": "true",
+        "south": "false",
+        "run_south": "end",
+        "north": "false",
+        "run_north": "end"
+      },
+      "apply": [
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall",
+          "weight": 6,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_0_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_1_wall_m",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall",
+          "weight": 2,
+          "y": 270
+        },
+        {
+          "model": "station_announcer:block/grime/dust_wb_ew_2_wall_m",
           "weight": 2,
           "y": 270
         }

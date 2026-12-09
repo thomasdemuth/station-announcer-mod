@@ -335,7 +335,11 @@ final class MtaSignPainter {
             }
             matrices.scale(-UNIT, -UNIT, UNIT);
             // Every mount's plate is 1 px of model from the painted face to the wall or the centre plane.
-            plateSlab(matrices, consumers, spec, width, height, 1.0f / 16.0f + STANDOFF, false);
+            // A cell whose model plate is switched off (the saved sign has a custom panel) gets
+            // its plate from here whatever the draft says; an unsaved resize keeps the stock plate
+            // behind it until Save flips the block state.
+            plateSlab(matrices, consumers, spec, width, height, 1.0f / 16.0f + STANDOFF,
+                    !state.get(MtaSignBlock.PLATE));
             PosterLayout.WorldSurface surface = new PosterLayout.WorldSurface(matrices, consumers, SignLayout.FONT);
             SignLayout.paint(surface, spec, width, height, ctx);
             matrices.pop();

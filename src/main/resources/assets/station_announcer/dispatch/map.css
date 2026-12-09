@@ -789,6 +789,26 @@ body {
 .set-btn:hover { background: var(--field); color: var(--ink); }
 .set-btn.off { opacity: .45; pointer-events: none; }
 
+/* Save for Illustrator: three looks as small map swatches (land, water, one line) */
+.ai-looks { display: flex; gap: 6px; }
+.ai-look {
+	flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+	font-family: var(--font); font-size: 11px; font-weight: 600; color: var(--ink-2);
+	padding: 5px 4px 6px; border: 1px solid var(--hair); border-radius: 9px; background: var(--card); cursor: pointer;
+}
+.ai-look:hover { background: var(--field); color: var(--ink); }
+.ai-look.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; color: var(--ink); }
+.ai-swatch { position: relative; width: 100%; height: 30px; border-radius: 5px; overflow: hidden; border: 1px solid var(--hair); background: var(--paper, #f6f3ec); }
+.ai-swatch i { position: absolute; right: -6px; bottom: -8px; width: 26px; height: 22px; border-radius: 50%; background: #bcd6ea; }
+.ai-swatch b { position: absolute; left: -4px; right: -4px; top: 11px; height: 4px; background: #ee352e; transform: rotate(-9deg); box-shadow: 0 5px 0 #0039a6; }
+.ai-swatch.ai-hertz { background: #f1ead6; }
+.ai-swatch.ai-hertz i { background: #a9d3ea; }
+.ai-swatch.ai-hertz b { height: 3px; box-shadow: 0 4px 0 #0039a6; }
+.ai-swatch.ai-mta { background: #ffffff; }
+.ai-swatch.ai-mta i { background: #d5e9f6; }
+.ai-swatch.ai-mta b { height: 6px; top: 8px; box-shadow: 0 7px 0 #0039a6; }
+.ai-save { margin-top: 8px; }
+
 /* Narrow windows: the planner becomes a sheet across the top-left, never full-bleed
    (the map stays the primary surface, as in the mock). */
 @media (max-width: 900px) {

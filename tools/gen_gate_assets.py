@@ -235,7 +235,7 @@ def piece(name, elements, textures):
 
 
 IRON_TEX = f"{MOD}:block/gate_iron"
-STEEL_TEX = f"{MOD}:block/turnstile_steel"
+STEEL_TEX = f"{MOD}:block/ts_steel"   # the turnstile family's steel (turnstile_steel.png is gone)
 
 # The run sits on the block centre plane. Posts are chunkier than the infill so
 # the frame reads as structure and the bars as filling - flat slabs of uniform
@@ -457,6 +457,7 @@ def rot(model, y):
 
 
 FACINGS = (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+BENT = "front|back|both"     # every GateWallBlock.Bend value but none
 
 
 def multipart(infill_model, leaf=False):
@@ -479,7 +480,9 @@ def multipart(infill_model, leaf=False):
         # property - a doorway always needs its hinge post - and conditioning
         # on a property the block lacks makes the CLIENT reject the whole
         # blockstate file: every door rendered as the purple missing-model box.
-        parts.append({"when": dict(straight, **({} if leaf else {"post": "true"})),
+        # (Doors: LEFT_POST, true unless a reversed door or a track gate's
+        # hinge post already stands on that edge - see GateSection.)
+        parts.append({"when": dict(straight, **({"left_post": "true"} if leaf else {"post": "true"})),
                       "apply": rot("gate_post", y)})
         parts.append({"when": dict(straight, right="false"), "apply": rot("gate_post_right", y)})
         if not leaf:
@@ -502,11 +505,12 @@ def multipart(infill_model, leaf=False):
         # (vanilla blockstate y rotation), and the run's left for facing=north
         # IS west, so left/right arms are +0/+180 off the facing rotation and
         # the bend arm +90 (front, toward the facing) or +270 (back).
-        parts.append({"when": dict(base, bend="front|back"),
+        # bend=both is the four-way cross: front AND back arms.
+        parts.append({"when": dict(base, bend=BENT),
                       "apply": rot("gate_corner_post", y)})
-        arms = (("front", {"bend": "front"}, 90), ("back", {"bend": "back"}, 270),
-                ("left", {"bend": "front|back", "left": "true"}, 0),
-                ("right", {"bend": "front|back", "right": "true"}, 180))
+        arms = (("front", {"bend": "front|both"}, 90), ("back", {"bend": "back|both"}, 270),
+                ("left", {"bend": BENT, "left": "true"}, 0),
+                ("right", {"bend": BENT, "right": "true"}, 180))
         for _, cond, off in arms:
             arm_rot = (y + off) % 360
             when = dict(base, **cond)
@@ -556,13 +560,17 @@ def write_models():
 BLOCK_PROPS = {
     "gate_scroll": {"facing", "up", "down", "left", "right", "post", "bend"},
     "gate_grille": {"facing", "up", "down", "left", "right", "post", "bend"},
-    "emergency_exit_door": {"facing", "half", "open", "powered", "alarm", "left", "right"},
+    "emergency_exit_door": {"facing", "half", "open", "powered", "alarm", "left_post", "right"},
     "track_warning_sign_wall": {"facing"},
     "track_warning_sign_gate": {"facing", "open", "hinge"},
-    "employee_door_mesh": {"facing", "half", "open", "left", "right"},
-    "employee_door_black": {"facing", "half", "open", "left", "right"},
-    "employee_door_white": {"facing", "half", "open", "left", "right"},
+    "employee_door_mesh": {"facing", "half", "open", "left_post", "right"},
+    "employee_door_black": {"facing", "half", "open", "left_post", "right"},
+    "employee_door_white": {"facing", "half", "open", "left_post", "right"},
 }
+
+
+# ... and every VALUE must be one the property has (same rejection).
+PROP_VALUES = {"bend": {"none", "front", "back", "both"}}
 
 
 def verify_blockstates():
@@ -582,6 +590,10 @@ def verify_blockstates():
                 unknown = set(clause.keys()) - props
                 if unknown:
                     problems.append(f"{name}: when-keys {sorted(unknown)} not on the block")
+                for key, allowed in PROP_VALUES.items():
+                    bad = set(str(clause.get(key, "")).split("|")) - allowed - {""}
+                    if bad:
+                        problems.append(f"{name}: {key} values {sorted(bad)} not on the block")
             model = part["apply"]["model"].split(":")[1]
             if not os.path.exists(os.path.join(ASSETS, "models", model + ".json")):
                 problems.append(f"{name}: missing model {model}")
@@ -895,11 +907,12 @@ def write_employee_doors():
         parts = []
         for facing, y in FACINGS:
             base = {"facing": facing}
-            # The door always carries its left post (a doorway needs its frame;
-            # conditioning on the walls' POST property would purple-box the
-            # client - the 2.4.8 lesson), and closes the run when nothing joins
-            # on the right, same as every other GateSection.
-            parts.append({"when": dict(base), "apply": rot(post, y)})
+            # The door carries its left post unless LEFT_POST says the
+            # neighbour's stands there (a reversed door, a track gate's hinge
+            # post), and its right post when RIGHT is false. Never condition on
+            # the walls' POST property: the doors lack it and the client would
+            # purple-box the whole file - the 2.4.8 lesson.
+            parts.append({"when": dict(base, left_post="true"), "apply": rot(post, y)})
             parts.append({"when": dict(base, right="false"), "apply": rot(post_right, y)})
             for half in ("lower", "upper"):
                 parts.append({"when": dict(base, half=half, open="false"),

@@ -1,13 +1,12 @@
 package com.stationannouncer.client.mtraddon.nav;
 
+import com.stationannouncer.client.gui.FlatFormScreen;
 import com.stationannouncer.client.mtraddon.AddonClientConfig;
+import com.stationannouncer.client.mtraddon.FlatUi;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 import java.util.List;
@@ -20,12 +19,9 @@ import java.util.List;
  * permissions.
  */
 @Environment(EnvType.CLIENT)
-public class NavSettingsScreen extends Screen {
-    private static final int COLUMN_WIDTH = 150;
-    private static final int GAP = 6;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int ROW = WIDGET_HEIGHT + 4;
-    private static final int TEXT_FAINT = 0xFF9A9AA5;
+public class NavSettingsScreen extends FlatFormScreen {
+    private static final int H_TOGGLE = 1;
+    private static final int H_CORNER = 2;
 
     private static final List<String> CORNERS =
             List.of("top_left", "top_right", "bottom_left", "bottom_right");
@@ -41,11 +37,8 @@ public class NavSettingsScreen extends Screen {
     private final boolean oldAlerts;
     private final boolean oldSound;
 
-    private int titleY;
-    private int hintY;
-
     public NavSettingsScreen(@Nullable Screen parent) {
-        super(Text.translatable("gui.station_announcer.nav.title"));
+        super(Text.translatable("gui.station_announcer.nav.title"), 330);
         this.parent = parent;
         AddonClientConfig config = AddonClientConfig.get();
         oldHudEnabled = config.navHudEnabled;
@@ -56,70 +49,62 @@ public class NavSettingsScreen extends Screen {
         oldSound = config.navSoundEnabled;
     }
 
+    private static String t(String key) {
+        return Text.translatable("gui.station_announcer.nav." + key).getString();
+    }
+
     @Override
-    protected void init() {
+    protected int body(DrawContext c, int mx, int my, int x, int y, int w) {
         AddonClientConfig config = AddonClientConfig.get();
-        int panelWidth = 2 * COLUMN_WIDTH + GAP;
-        int leftX = (width - panelWidth) / 2;
-        int rightX = leftX + COLUMN_WIDTH + GAP;
-        int contentHeight = 3 * ROW + 8 + 14 + ROW;
-        int top = Math.max(28, (height - contentHeight) / 2);
-        titleY = top - 16;
-
-        // Left column: what is shown.
-        int y = top;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(config.navHudEnabled)
-                .build(leftX, y, COLUMN_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.nav.hud_enabled"),
-                        (button, value) -> config.navHudEnabled = value));
+        int col = (w - 10) / 2;
+        int rx = x + col + 10;
+        // Left column: what is shown. Right column: where, and how loud.
+        toggle(c, mx, my, t("hud_enabled"), config.navHudEnabled, x, y, col, H_TOGGLE, 0);
+        String corner = CORNERS.contains(config.navHudCorner) ? config.navHudCorner : "top_right";
+        cycle(c, mx, my, t("corner"), t("corner_" + corner), rx, y, col, true, H_CORNER, 0);
         y += ROW;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(config.navWaypointEnabled)
-                .build(leftX, y, COLUMN_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.nav.waypoint"),
-                        (button, value) -> config.navWaypointEnabled = value));
+        toggle(c, mx, my, t("waypoint"), config.navWaypointEnabled, x, y, col, H_TOGGLE, 1);
+        toggle(c, mx, my, t("alerts"), config.navAlertsEnabled, rx, y, col, H_TOGGLE, 3);
         y += ROW;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(config.navChatEnabled)
-                .build(leftX, y, COLUMN_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.nav.chat"),
-                        (button, value) -> config.navChatEnabled = value));
-
-        // Right column: where, and how loud.
-        y = top;
-        String initialCorner = CORNERS.contains(config.navHudCorner) ? config.navHudCorner : "top_right";
-        addDrawableChild(CyclingButtonWidget.<String>builder(
-                        value -> Text.translatable("gui.station_announcer.nav.corner_" + value))
-                .values(CORNERS)
-                .initially(initialCorner)
-                .build(rightX, y, COLUMN_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.nav.corner"),
-                        (button, value) -> config.navHudCorner = value));
-        y += ROW;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(config.navAlertsEnabled)
-                .build(rightX, y, COLUMN_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.nav.alerts"),
-                        (button, value) -> config.navAlertsEnabled = value));
-        y += ROW;
-        addDrawableChild(CyclingButtonWidget.onOffBuilder(config.navSoundEnabled)
-                .build(rightX, y, COLUMN_WIDTH, WIDGET_HEIGHT,
-                        Text.translatable("gui.station_announcer.nav.sound"),
-                        (button, value) -> config.navSoundEnabled = value));
-
-        // Bottom row: Done / Cancel, spanning both columns.
-        int bottomY = top + 3 * ROW + 8 + 14;
-        hintY = top + 3 * ROW + 4;
-        int half = (panelWidth - GAP) / 2;
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> saveAndClose())
-                .dimensions(leftX, bottomY, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> revertAndClose())
-                .dimensions(leftX + half + GAP, bottomY, half, WIDGET_HEIGHT).build());
+        toggle(c, mx, my, t("chat"), config.navChatEnabled, x, y, col, H_TOGGLE, 2);
+        toggle(c, mx, my, t("sound"), config.navSoundEnabled, rx, y, col, H_TOGGLE, 4);
+        y += ROW + 2;
+        return note(c, Text.translatable("gui.station_announcer.nav.hint"), x, y, w, FlatUi.TEXT_FAINT);
     }
 
-    private void saveAndClose() {
+    @Override
+    protected void onPress(int id, int arg) {
+        AddonClientConfig config = AddonClientConfig.get();
+        if (id == H_CORNER) {
+            int index = CORNERS.indexOf(config.navHudCorner);
+            config.navHudCorner = CORNERS.get(index < 0 ? 2 : (index + 1) % CORNERS.size());
+        } else if (id == H_TOGGLE) {
+            switch (arg) {
+                case 0 -> config.navHudEnabled = !config.navHudEnabled;
+                case 1 -> config.navWaypointEnabled = !config.navWaypointEnabled;
+                case 2 -> config.navChatEnabled = !config.navChatEnabled;
+                case 3 -> config.navAlertsEnabled = !config.navAlertsEnabled;
+                default -> config.navSoundEnabled = !config.navSoundEnabled;
+            }
+        }
+    }
+
+    @Override
+    protected String state() {
+        AddonClientConfig config = AddonClientConfig.get();
+        return config.navHudEnabled + " " + config.navHudCorner + " " + config.navWaypointEnabled + " "
+                + config.navChatEnabled + " " + config.navAlertsEnabled + " " + config.navSoundEnabled;
+    }
+
+    @Override
+    protected boolean save() {
         AddonClientConfig.persist();
-        close();
+        return true;
     }
 
-    private void revertAndClose() {
+    /** Cancel, and Esc → Discard: put back the values captured at open. */
+    @Override
+    public void discardAndClose() {
         AddonClientConfig config = AddonClientConfig.get();
         config.navHudEnabled = oldHudEnabled;
         config.navHudCorner = oldCorner;
@@ -135,19 +120,5 @@ public class NavSettingsScreen extends Screen {
         if (client != null) {
             client.setScreen(parent);
         }
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer,
-                Text.translatable("gui.station_announcer.nav.hint"), width / 2, hintY, TEXT_FAINT);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 }

@@ -146,7 +146,7 @@ public final class CurvedEdgeNetworking {
 
     /** What an edge's floor is: its material, or "" for concrete. */
     private static String floorOf(BlockState state) {
-        return state.isOf(CurvedPlatforms.CURVED_PLATFORM_EDGE) ? CurvedPlatformEdgeBlock.materialOf(state, false) : "";
+        return PlatformEdgeItem.floorOf(state, false);
     }
 
     private static int clampShape(int shape) {

@@ -11,7 +11,7 @@ import java.util.Locale;
  * reordered or grown freely. An unknown id reads back as {@link #OTHER}.</p>
  *
  * <p>{@link #DISTRICT} is special on the map: no icon, the name is drawn as a
- * wide spaced neighbourhood label over its radius.</p>
+ * wide spaced neighbourhood label over its radius; {@link #WATER} likewise, in water lettering.</p>
  */
 public enum PlaceCategory {
     LANDMARK("landmark", 0xE0A21B),
@@ -23,6 +23,8 @@ public enum PlaceCategory {
     SPORTS("sports", 0x2E8FD0),
     CIVIC("civic", 0x4A6278),
     DISTRICT("district", 0x6B6B78),
+    /** A lake, bay or river: on the map only its name, in white serif italics over the water. */
+    WATER("water", 0x4A8FC9),
     OTHER("other", 0x8A8A94);
 
     private static final PlaceCategory[] VALUES = values();

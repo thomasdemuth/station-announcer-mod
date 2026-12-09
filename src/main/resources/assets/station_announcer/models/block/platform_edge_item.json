@@ -4,7 +4,8 @@
     "top": "station_announcer:block/platform_concrete_floor_top_c3_0",
     "side": "station_announcer:block/platform_concrete_floor_side",
     "strip": "station_announcer:block/platform_edge_strip",
-    "particle": "station_announcer:block/platform_concrete_floor_side"
+    "particle": "station_announcer:block/platform_concrete_floor_side",
+    "bottom": "station_announcer:block/platform_concrete_floor_bottom"
   },
   "elements": [
     {
@@ -23,7 +24,7 @@
           "texture": "#top"
         },
         "down": {
-          "texture": "#side"
+          "texture": "#bottom"
         },
         "north": {
           "texture": "#side"

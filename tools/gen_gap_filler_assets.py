@@ -48,6 +48,7 @@ PROPS = {"facing": {"north", "east", "south", "west"},
 
 CONCRETE_TOP = f"{MOD}:block/platform_concrete_floor_top_c0_0"
 CONCRETE_SIDE = f"{MOD}:block/platform_concrete_floor_side"
+CONCRETE_BOTTOM = f"{MOD}:block/platform_concrete_floor_bottom"   # gen_floor_assets.py soffit
 STRIP = f"{MOD}:block/platform_edge_strip"
 
 # ---------------------------------------------------------------- palette --
@@ -204,7 +205,7 @@ def body_elements(loop):
     els = []
     # concrete below the slot; its top is the slot floor with the runner rails
     els.append(box([0, 0, 0], [16, lo, 16], {
-        "down": face("#side", [0, 0, 16, 16], "down"),
+        "down": face("#bottom", [0, 0, 16, 16], "down"),
         "up": face("#slot", [0, 0, 16, 16]),
         "north": face("#side", [0, 16 - lo, 16, 16]),
         "south": face("#side", [0, 16 - lo, 16, 16], "south"),
@@ -252,6 +253,7 @@ def body_model(loop):
             "particle": CONCRETE_SIDE,
             "top": CONCRETE_TOP,
             "side": CONCRETE_SIDE,
+            "bottom": CONCRETE_BOTTOM,
             "slot": f"{MOD}:block/gap_filler_slot",
             "fascia": f"{MOD}:block/gap_filler_fascia" + ("_loop" if loop else ""),
             "strip": STRIP,

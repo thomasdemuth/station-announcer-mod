@@ -21,4 +21,12 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface VehicleExtraDataCrewInvoker {
     @Invoker("setPowerLevel")
     void stationAnnouncer$crewSetPowerLevel(int powerLevel);
+
+    /** Path index a looping route jumps back to (points lookahead at the loop's seam). */
+    @Invoker("getRepeatIndex1")
+    int stationAnnouncer$repeatIndex1();
+
+    /** Path index at which a looping route jumps back, 0 = no loop. */
+    @Invoker("getRepeatIndex2")
+    int stationAnnouncer$repeatIndex2();
 }

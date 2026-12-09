@@ -161,7 +161,7 @@ public abstract class FlatPaScreen extends Screen {
      * Label, track and value. {@code labelW} may be 0 for an unlabelled slider.
      * The whole row is the drag target.
      */
-    protected void slider(DrawContext c, int mx, int my, int key, String label, int labelW, int value, int min, int max,
+    public void slider(DrawContext c, int mx, int my, int key, String label, int labelW, int value, int min, int max,
                           String valueText, int x, int y, int w) {
         int valueW = Math.max(30, textRenderer.getWidth(valueText) + 4);
         if (labelW > 0) {

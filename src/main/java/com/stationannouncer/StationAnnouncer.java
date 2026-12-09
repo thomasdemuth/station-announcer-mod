@@ -56,6 +56,24 @@ public class StationAnnouncer implements ModInitializer {
             LOGGER.info("MTR detected — NYC PIDS, Pillar Creators and station decor enabled");
         }
 
+        // Nudge tool: push any non-full-cube block of ours off the grid, pixel by pixel (block/Nudge).
+        com.stationannouncer.block.Nudges.register();
+        // The fare line stands on its floor: turnstiles, HEETs, dividing walls, doors and the trash can settle
+        // onto slab floors (block/Snug). The 2x2 HEET tells the Nudge tool its cells (block/Cells).
+        for (net.minecraft.block.Block block : net.minecraft.registry.Registries.BLOCK) {
+            if (!MOD_ID.equals(net.minecraft.registry.Registries.BLOCK.getId(block).getNamespace())) {
+                continue;
+            }
+            if (block instanceof com.stationannouncer.mtr.TurnstileHeetBlock) {
+                com.stationannouncer.block.Cells.register(block, com.stationannouncer.mtr.TurnstileHeetBlock::cells);
+            }
+            if (block instanceof com.stationannouncer.block.GateSection || block instanceof com.stationannouncer.mtr.TurnstileBaseBlock
+                    || block instanceof com.stationannouncer.mtr.TurnstileHeetBlock
+                    || block instanceof com.stationannouncer.atmosphere.TrashCanBlock) {
+                com.stationannouncer.block.Snug.registerFloor(block);
+            }
+        }
+
         // Drop all tracked announcers when a server stops (mainly relevant for
         // singleplayer, where the JVM outlives the integrated server).
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

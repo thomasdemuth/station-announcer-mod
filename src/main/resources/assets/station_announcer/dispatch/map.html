@@ -240,6 +240,23 @@ try {
 			<a id="saveOfflineSat" class="set-btn" download title="Includes the satellite basemap — a much bigger file">+ Satellite</a>
 		</div>
 	</div>
+	<!-- SAVE AS .AI (map.js section 6b + aiexport.js): the whole network as an Illustrator file -->
+	<div class="set-row col">
+		<label>Save for Illustrator</label>
+		<div id="aiLooks" class="ai-looks">
+			<button type="button" class="ai-look" data-look="screen" title="The colours on screen now (light or dark)">
+				<span class="ai-swatch ai-screen"><i></i><b></b></span>As on screen</button>
+			<button type="button" class="ai-look" data-look="hertz" title="After the 1979–2025 MTA map: sand land, blue water, green parks, slimmer lines">
+				<span class="ai-swatch ai-hertz"><i></i><b></b></span>Hertz</button>
+			<button type="button" class="ai-look" data-look="mta2026" title="After the 2025 MTA diagram: white ground, heavy lines, black type">
+				<span class="ai-swatch ai-mta"><i></i><b></b></span>2026 MTA</button>
+		</div>
+		<div class="set-btns ai-save">
+			<button type="button" id="saveAi" class="set-btn" title="Whole network as an Illustrator file: named layers, one stroked path per segment, live text, a global swatch per line">Save .ai</button>
+			<button type="button" id="saveAiSvg" class="set-btn" title="The same layers as an SVG">.svg</button>
+		</div>
+		<div id="aiNote" class="set-hint">Zoom in first for a bigger sheet with more labels.</div>
+	</div>
 </div>
 
 <div id="zoomer">
@@ -249,6 +266,9 @@ try {
 </div>
 <div id="attrib">System Map+ · Station Announcer dispatch</div>
 
+<script src="aiexport.js"></script>
+<script src="schematic.js"></script>
 <script src="map.js"></script>
+<script src="mtamap.js"></script>
 </body>
 </html>

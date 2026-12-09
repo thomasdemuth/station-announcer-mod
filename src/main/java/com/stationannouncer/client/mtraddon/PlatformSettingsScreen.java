@@ -77,6 +77,7 @@ public class PlatformSettingsScreen extends FlatPaScreen implements EscGuard.Gua
     private static final int HIT_MODAL_CLEAR = 19;
     private static final int HIT_MODAL_SWALLOW = 20;
     private static final int HIT_LEFT_PANE = 21;
+    private static final int HIT_SERVICE_PLAN = 22;
 
     private static final int K_DEFAULT = 1;
     private static final int K_OWN = 2;
@@ -570,6 +571,13 @@ public class PlatformSettingsScreen extends FlatPaScreen implements EscGuard.Gua
         FlatUi.rect(c, x, y, 3, 10, 0xFF000000 | row.route.getColor());
         c.drawText(textRenderer, trim(row.name, w - 6), x + 6, y + 1, FlatUi.TEXT, false);
         y += 15;
+        String line = com.stationannouncer.mtraddon.LineStyles.lineKey(row.route.getName());
+        if (ClientServicePlans.planned(line)) {
+            // Where this route's departures come from: its line's service plan.
+            button(c, mx, my, trim((ClientServicePlans.applied(line) ? "Timed by service plan: " : "Service plan (not applied): ") + line + "  →", w - 6),
+                    x, y, w, 15, FlatUi.ButtonStyle.FLAT, true, HIT_SERVICE_PLAN, 0);
+            y += 19;
+        }
 
         if (scheduleControls) {
             FlatUi.heading(c, textRenderer, "Dwell at this platform", x, y);
@@ -1000,6 +1008,12 @@ public class PlatformSettingsScreen extends FlatPaScreen implements EscGuard.Gua
                     row.ownHalfSeconds = MathHelper.clamp(halfSeconds(row.ownMillis(), MIN_OWN_HALF_SECONDS)
                             + arg * (hasShiftDown() ? 10 : 1), MIN_OWN_HALF_SECONDS, MAX_HALF_SECONDS);
                     row.edited = true;
+                }
+            }
+            case HIT_SERVICE_PLAN -> {
+                Row row = selectedRow();
+                if (row != null) {
+                    LineFolderScreen.openService(client, com.stationannouncer.mtraddon.LineStyles.lineKey(row.route.getName()), this);
                 }
             }
             case HIT_RESET -> {

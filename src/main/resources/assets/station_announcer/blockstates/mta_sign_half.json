@@ -3,7 +3,8 @@
   {
    "when": {
     "facing": "north",
-    "mount": "wall"
+    "mount": "wall",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_wall"
@@ -12,7 +13,8 @@
   {
    "when": {
     "facing": "north",
-    "mount": "hanging"
+    "mount": "hanging",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_hanging"
@@ -21,7 +23,8 @@
   {
    "when": {
     "facing": "north",
-    "mount": "standing"
+    "mount": "standing",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_standing"
@@ -70,7 +73,8 @@
   {
    "when": {
     "facing": "east",
-    "mount": "wall"
+    "mount": "wall",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_wall",
@@ -80,7 +84,8 @@
   {
    "when": {
     "facing": "east",
-    "mount": "hanging"
+    "mount": "hanging",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_hanging",
@@ -90,7 +95,8 @@
   {
    "when": {
     "facing": "east",
-    "mount": "standing"
+    "mount": "standing",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_standing",
@@ -144,7 +150,8 @@
   {
    "when": {
     "facing": "south",
-    "mount": "wall"
+    "mount": "wall",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_wall",
@@ -154,7 +161,8 @@
   {
    "when": {
     "facing": "south",
-    "mount": "hanging"
+    "mount": "hanging",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_hanging",
@@ -164,7 +172,8 @@
   {
    "when": {
     "facing": "south",
-    "mount": "standing"
+    "mount": "standing",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_standing",
@@ -218,7 +227,8 @@
   {
    "when": {
     "facing": "west",
-    "mount": "wall"
+    "mount": "wall",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_wall",
@@ -228,7 +238,8 @@
   {
    "when": {
     "facing": "west",
-    "mount": "hanging"
+    "mount": "hanging",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_hanging",
@@ -238,7 +249,8 @@
   {
    "when": {
     "facing": "west",
-    "mount": "standing"
+    "mount": "standing",
+    "plate": "true"
    },
    "apply": {
     "model": "station_announcer:block/mta_sign_half_standing",

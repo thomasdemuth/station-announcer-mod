@@ -1,0 +1,84 @@
+{
+  "variants": {
+    "half=bottom,joint_north=false,joint_west=false": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c0_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c0_1",
+        "weight": 1
+      }
+    ],
+    "half=bottom,joint_north=true,joint_west=false": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c1_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c1_1",
+        "weight": 1
+      }
+    ],
+    "half=bottom,joint_north=false,joint_west=true": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c2_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c2_1",
+        "weight": 1
+      }
+    ],
+    "half=bottom,joint_north=true,joint_west=true": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c3_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_bottom_c3_1",
+        "weight": 1
+      }
+    ],
+    "half=top,joint_north=false,joint_west=false": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c0_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c0_1",
+        "weight": 1
+      }
+    ],
+    "half=top,joint_north=true,joint_west=false": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c1_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c1_1",
+        "weight": 1
+      }
+    ],
+    "half=top,joint_north=false,joint_west=true": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c2_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c2_1",
+        "weight": 1
+      }
+    ],
+    "half=top,joint_north=true,joint_west=true": [
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c3_0",
+        "weight": 1
+      },
+      {
+        "model": "station_announcer:block/platform_edge_slab_clean_top_c3_1",
+        "weight": 1
+      }
+    ]
+  }
+}

@@ -358,6 +358,22 @@
     "station_announcer:esi_windscreen_sign",
     "station_announcer:mta_sign_pole",
     "station_announcer:mta_sign_arm",
-    "station_announcer:platform_edge_slab"
+    "station_announcer:platform_edge_slab",
+    "station_announcer:platform_edge_material_slab",
+    "station_announcer:platform_concrete_floor_1_slab",
+    "station_announcer:platform_concrete_floor_2_slab",
+    "station_announcer:platform_concrete_floor_3_slab",
+    "station_announcer:platform_concrete_floor_4_slab",
+    "station_announcer:platform_concrete_floor_1_clean_slab",
+    "station_announcer:platform_concrete_floor_2_clean_slab",
+    "station_announcer:platform_concrete_floor_3_clean_slab",
+    "station_announcer:platform_concrete_floor_4_clean_slab",
+    "station_announcer:signal_automatic",
+    "station_announcer:signal_home",
+    "station_announcer:signal_dwarf",
+    "station_announcer:point_machine",
+    "station_announcer:material_panel",
+    "station_announcer:material_panel_edge",
+    "station_announcer:signal_pole"
   ]
 }

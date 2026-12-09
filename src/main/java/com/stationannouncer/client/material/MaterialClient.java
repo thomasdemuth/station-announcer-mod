@@ -38,6 +38,8 @@ public final class MaterialClient {
     private static final Identifier WALL_ITEM_MODEL = StationAnnouncer.id("item/material_wall");
     private static final Identifier VERTICAL_SLAB_ITEM_MODEL = StationAnnouncer.id("item/material_vertical_slab");
     private static final Identifier FENCE_ITEM_MODEL = StationAnnouncer.id("item/material_fence");
+    private static final Identifier PANEL_ITEM_MODEL = StationAnnouncer.id("item/material_panel");
+    private static final Identifier PANEL_EDGE_ITEM_MODEL = StationAnnouncer.id("item/material_panel_edge");
     /** Pending re-meshes: {pos, ticks left}. */
     private static final java.util.List<long[]> REMESH = new java.util.ArrayList<>();
 
@@ -55,6 +57,8 @@ public final class MaterialClient {
             registerStates(context, MaterialBlocks.MATERIAL_VERTICAL_SLAB, MaterialGeometry.VERTICAL_SLAB);
             registerStates(context, MaterialBlocks.MATERIAL_WALL, MaterialGeometry.WALL);
             registerStates(context, MaterialBlocks.MATERIAL_FENCE, MaterialGeometry.FENCE);
+            registerStates(context, MaterialBlocks.MATERIAL_PANEL, MaterialGeometry.PANEL);
+            registerStates(context, MaterialBlocks.MATERIAL_PANEL_EDGE, MaterialGeometry.PANEL_EDGE);
             for (RampRailBlock rail : RampRails.BLOCKS.values()) {
                 RampRailGeometry geometry = new RampRailGeometry(rail.style());
                 registerStates(context, rail, geometry, geometry.textures(), "steel");
@@ -84,6 +88,12 @@ public final class MaterialClient {
                 if (FENCE_ITEM_MODEL.equals(id)) {
                     return itemModel(MaterialGeometry.FENCE_ITEM, MaterialBlocks.MATERIAL_FENCE);
                 }
+                if (PANEL_ITEM_MODEL.equals(id)) {
+                    return itemModel(MaterialGeometry.PANEL_ITEM, MaterialBlocks.MATERIAL_PANEL);
+                }
+                if (PANEL_EDGE_ITEM_MODEL.equals(id)) {
+                    return itemModel(MaterialGeometry.PANEL_EDGE_ITEM, MaterialBlocks.MATERIAL_PANEL_EDGE);
+                }
                 return null;
             });
         });
@@ -91,7 +101,8 @@ public final class MaterialClient {
         BlockRenderLayerMap.INSTANCE.putBlock(MaterialBlocks.MATERIAL_RAMP, RenderLayer.getCutoutMipped());
         BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutoutMipped(), MaterialBlocks.MATERIAL_STAIRS,
                 MaterialBlocks.MATERIAL_SLAB, MaterialBlocks.MATERIAL_MIXED_SLAB, MaterialBlocks.MATERIAL_VERTICAL_SLAB,
-                MaterialBlocks.MATERIAL_WALL, MaterialBlocks.MATERIAL_FENCE);
+                MaterialBlocks.MATERIAL_WALL, MaterialBlocks.MATERIAL_FENCE,
+                MaterialBlocks.MATERIAL_PANEL, MaterialBlocks.MATERIAL_PANEL_EDGE);
         BlockRenderLayerMap.INSTANCE.putBlock(RampRails.GLASS, RenderLayer.getTranslucent());
 
         ColorProviderRegistry.BLOCK.register((state, world, pos, tintIndex) -> {
@@ -106,7 +117,8 @@ public final class MaterialClient {
             return MinecraftClient.getInstance().getBlockColors().getColor(material, world, pos, tintIndex);
         }, MaterialBlocks.MATERIAL_RAMP, MaterialBlocks.MATERIAL_STAIRS, MaterialBlocks.MATERIAL_SLAB,
                 MaterialBlocks.MATERIAL_MIXED_SLAB, MaterialBlocks.MATERIAL_VERTICAL_SLAB,
-                MaterialBlocks.MATERIAL_WALL, MaterialBlocks.MATERIAL_FENCE);
+                MaterialBlocks.MATERIAL_WALL, MaterialBlocks.MATERIAL_FENCE,
+                MaterialBlocks.MATERIAL_PANEL, MaterialBlocks.MATERIAL_PANEL_EDGE);
         ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
             if (tintIndex < 0) {
                 return -1;
@@ -115,7 +127,8 @@ public final class MaterialClient {
             return material == null ? -1 : MinecraftClient.getInstance().getBlockColors().getColor(material, null, null, tintIndex);
         }, MaterialBlocks.MATERIAL_RAMP_ITEM, MaterialBlocks.MATERIAL_STAIRS_ITEM, MaterialBlocks.MATERIAL_SLAB_ITEM,
                 MaterialBlocks.MATERIAL_VERTICAL_SLAB_ITEM,
-                MaterialBlocks.MATERIAL_WALL_ITEM, MaterialBlocks.MATERIAL_FENCE_ITEM);
+                MaterialBlocks.MATERIAL_WALL_ITEM, MaterialBlocks.MATERIAL_FENCE_ITEM,
+                MaterialBlocks.MATERIAL_PANEL_ITEM, MaterialBlocks.MATERIAL_PANEL_EDGE_ITEM);
 
         // Re-mesh around a broken code-modelled block twice: next tick, and a second
         // later (after any rebuild that was already in flight has landed).

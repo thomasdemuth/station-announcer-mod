@@ -604,6 +604,31 @@ def concrete_side(pal, seed, tile_lip=None):
     return rows
 
 
+def concrete_bottom(pal, seed):
+    """The underside of every concrete floor block, edge and slab: a soffit.
+
+    It used to be the SIDE texture, whose dirt band and drip streaks sit along
+    one edge - on a ceiling of floor blocks every block showed a dark stripe
+    on the same side and the soffit read as rows of planks. This one has no
+    direction at all: the side's grain and speckle, only the FINE noise
+    octaves at a small amplitude (no per-block tone, so no quilt), no band,
+    no drips. Tileable, so a whole ceiling is one even surface. Same base
+    tone as the side, so a slab's underside meets its faces without a step.
+    """
+    rng = random.Random(seed)
+    rows = canvas(pal["base"])
+    lf = fractal_noise(rng, octaves=((12, 0.45), (24, 0.6), (48, 0.5)))
+    amp = 0.035 if pal["lf_low"] < 0.95 else 0.018
+    mid = (pal["lf_low"] + pal["lf_high"]) * 0.5   # the side's average tone
+    for y in range(SIZE):
+        for x in range(SIZE):
+            c = shade(pal["base"], rng.uniform(-pal["speckle"], pal["speckle"]) * 0.8 - 8)
+            if rng.random() < pal["fleck_density"] * 0.5:
+                c = shade(c, rng.uniform(-pal["fleck"], pal["fleck"]) * 0.7)
+            rows[y][x] = mul(c, mid + amp * lf[y][x])
+    return rows
+
+
 # =====================================================================
 # WRITING ASSETS
 # =====================================================================
@@ -788,10 +813,11 @@ def platform_edge_assets():
     lip = [0, STRIP_W, 16, STRIP_W + 0.5]
     write_json(os.path.join(MODELS, "platform_edge_item.json"), {
         "parent": "minecraft:block/block",
-        "textures": {"top": top, "side": side, "strip": strip, "particle": side},
+        "textures": {"top": top, "side": side, "strip": strip, "particle": side,
+                     "bottom": f"{MOD}:block/platform_concrete_floor_bottom"},
         "elements": [
             {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
-                "up": {"texture": "#top"}, "down": {"texture": "#side"},
+                "up": {"texture": "#top"}, "down": {"texture": "#bottom"},
                 "north": {"texture": "#side"}, "south": {"texture": "#side"},
                 "east": {"texture": "#side"}, "west": {"texture": "#side"}}},
             {"from": [0, 16, 0], "to": [16, 16.5, STRIP_W], "faces": {
@@ -824,18 +850,18 @@ def platform_edge_assets():
 # floor), the top slab the upper half; faces on the cell boundary are culled,
 # the cut face (top of a bottom slab, underside of a top slab) never is.
 
-def slab_body_model(name, top, side, half):
+def slab_body_model(name, top, side, half, bottom):
     y0, y1 = (0, 8) if half == "bottom" else (8, 16)
     v = [0, 16 - y1, 16, 16 - y0]
     faces = {d: {"uv": v, "texture": "#side", "cullface": d}
              for d in ("north", "south", "east", "west")}
     faces["up"] = {"uv": [0, 0, 16, 16], "texture": "#top"}
-    faces["down"] = {"uv": [0, 0, 16, 16], "texture": "#side"}
+    faces["down"] = {"uv": [0, 0, 16, 16], "texture": "#bottom"}
     faces["up" if half == "top" else "down"]["cullface"] = "up" if half == "top" else "down"
     write_json(os.path.join(MODELS, name + ".json"), {
         "parent": "minecraft:block/block",
         "textures": {"top": f"{MOD}:block/{top}", "side": f"{MOD}:block/{side}",
-                     "particle": f"{MOD}:block/{side}"},
+                     "bottom": f"{MOD}:block/{bottom}", "particle": f"{MOD}:block/{side}"},
         "elements": [{"from": [0, y0, 0], "to": [16, y1, 16], "faces": faces}],
     })
 
@@ -856,7 +882,8 @@ def platform_edge_slab_assets():
                 north, west = bool(combo & 1), bool(combo & 2)
                 for g in range(count):
                     slab_body_model(f"{slab_prefix}_{half}_c{combo}_{g}",
-                                    f"{prefix}_top_c{combo}_{g}", f"{prefix}_side", half)
+                                    f"{prefix}_top_c{combo}_{g}", f"{prefix}_side", half,
+                                    f"{prefix}_bottom")
                 parts.append({
                     "when": {"clean": str(clean).lower(), "half": half,
                              "joint_north": str(north).lower(), "joint_west": str(west).lower()},
@@ -893,10 +920,11 @@ def platform_edge_slab_assets():
     half_side = {"uv": [0, 8, 16, 16], "texture": "#side"}
     write_json(os.path.join(MODELS, "platform_edge_slab_item.json"), {
         "parent": "minecraft:block/block",
-        "textures": {"top": top, "side": side, "strip": strip, "particle": side},
+        "textures": {"top": top, "side": side, "strip": strip, "particle": side,
+                     "bottom": f"{MOD}:block/platform_concrete_floor_bottom"},
         "elements": [
             {"from": [0, 0, 0], "to": [16, 8, 16], "faces": {
-                "up": {"texture": "#top"}, "down": {"texture": "#side"},
+                "up": {"texture": "#top"}, "down": {"texture": "#bottom"},
                 "north": half_side, "south": half_side, "east": half_side, "west": half_side}},
             {"from": [0, 8, 0], "to": [16, 8.5, STRIP_W], "faces": {
                 "up": {"uv": [0, 0, 16, STRIP_W], "texture": "#strip"},
@@ -915,17 +943,83 @@ def platform_edge_slab_assets():
         "pattern": ["EEE"],
         "result": {"item": f"{MOD}:platform_edge_slab", "count": 6},
     })
+    # the slab wearing a material (PlatformEdgeMaterialSlabBlock): drawn in code, no
+    # blockstate file; it drops the slab item (the block adds the material to it)
+    write_json(os.path.join(DATA, "loot_tables/blocks", "platform_edge_material_slab.json"), {
+        "type": "minecraft:block",
+        "pools": [{
+            "rolls": 1,
+            "entries": [{"type": "minecraft:item", "name": f"{MOD}:platform_edge_slab"}],
+            "conditions": [{"condition": "minecraft:survives_explosion"}],
+        }],
+    })
     atmo_common.insert_into_tag("minecraft/tags/blocks/mineable/pickaxe.json",
-                                [f"{MOD}:platform_edge_slab"])
+                                [f"{MOD}:platform_edge_slab", f"{MOD}:platform_edge_material_slab"])
     atmo_common.upsert_lang({
         "block.station_announcer.platform_edge_slab": "Platform Edge Slab (Tactile Strip)",
+        "block.station_announcer.platform_edge_material_slab": "Platform Edge Slab (Tactile Strip)",
+        "item.station_announcer.platform_edge_slab.material": "Platform Edge Slab (%s)",
         "hint.station_announcer.platform_edge_slab":
             "Half-height platform edge: place looking toward the track\n"
             "Lower or upper half like any slab; a second one fills the block\n"
             "Trains open their doors against it\n"
             "Matches the concrete floor it touches\n"
+            "Sneak-click a full block: that floor under the strip\n"
+            "Sneak-click a concrete floor: back to concrete\n"
+            "Sneak-click a placed edge, or right-click the air: pick a texture\n"
             "Brush: flip between the lower and upper half",
     })
+
+
+# =====================================================================
+# CONCRETE FLOOR SLABS - every concrete floor cut in half
+# =====================================================================
+#
+# `platform_concrete_floor_<N>[_clean]_slab` (ConcreteFloorSlabBlock): the
+# floor's joint grid and grime variants on a half-height body. The bodies are
+# the SAME models the platform edge slab uses (`platform_edge_slab[_clean]_
+# <half>_c<combo>_<g>`), so a floor slab beside an edge slab is one surface.
+
+def concrete_floor_slab_assets():
+    import atmo_common
+
+    lang, ids = {}, []
+    for clean, count, weights in ((False, CONCRETE_DIRTY_VARIANTS, CONCRETE_DIRTY_WEIGHTS),
+                                  (True, CONCRETE_CLEAN_VARIANTS, CONCRETE_CLEAN_WEIGHTS)):
+        body = "platform_edge_slab_clean" if clean else "platform_edge_slab"
+        variants = {}
+        for half in ("bottom", "top"):
+            for combo in range(4):
+                north, west = bool(combo & 1), bool(combo & 2)
+                key = f"half={half},joint_north={str(north).lower()},joint_west={str(west).lower()}"
+                variants[key] = [{"model": f"{MOD}:block/{body}_{half}_c{combo}_{g}", "weight": weights[g]}
+                                 for g in range(count)]
+                for g in range(count):
+                    assert os.path.exists(os.path.join(MODELS, f"{body}_{half}_c{combo}_{g}.json"))
+        suffix = "_clean" if clean else ""
+        for n in SLAB_SIZES:
+            full = f"platform_concrete_floor_{n}{suffix}"
+            slab = full + "_slab"
+            ids.append(f"{MOD}:{slab}")
+            write_json(os.path.join(BLOCKSTATES, slab + ".json"), {"variants": variants})
+            item_model(slab, f"{body}_bottom_c3_0")
+            loot_table(slab)
+            write_json(os.path.join(DATA, "recipes", slab + ".json"), {
+                "type": "minecraft:crafting_shaped",
+                "category": "building",
+                "key": {"C": {"item": f"{MOD}:{full}"}},
+                "pattern": ["CCC"],
+                "result": {"item": f"{MOD}:{slab}", "count": 6},
+            })
+            lang[f"block.station_announcer.{slab}"] = (
+                f"Concrete Platform Floor Slab ({n}-Block Slabs{', Fresh' if clean else ''})")
+            lang[f"hint.station_announcer.{slab}"] = (
+                "Half-height concrete floor: lower or upper half like any slab\n"
+                "A second one fills the block; joints line up with the full floor\n"
+                "Platform edges and edge slabs match it\n"
+                "Brush: flip between the lower and upper half")
+    atmo_common.insert_into_tag("minecraft/tags/blocks/mineable/pickaxe.json", ids)
+    atmo_common.upsert_lang(lang)
 
 
 # =====================================================================
@@ -956,6 +1050,7 @@ def build_textures():
                 out[f"{prefix}_top_c{combo}_{g}"] = concrete_top(
                     pal, f"{prefix}/{g}", profile, north, west)
         out[f"{prefix}_side"] = concrete_side(pal, f"{prefix}/side")
+        out[f"{prefix}_bottom"] = concrete_bottom(pal, f"{prefix}/bottom")
 
     out["platform_edge_strip"] = strip_texture(STRIP_DIRTY, "edge/dirty")
     out["platform_edge_strip_clean"] = strip_texture(STRIP_CLEAN, "edge/clean")
@@ -970,10 +1065,12 @@ def build_assets(textures):
     for prefix, count, weights in (("platform_tile_floor", TILE_VARIANTS, TILE_WEIGHTS),
                                    ("platform_tile_floor_clean", 3, (4, 3, 2))):
         side = prefix + "_side"
+        bottom = "platform_concrete_floor_clean_bottom" if prefix.endswith("_clean") \
+            else "platform_concrete_floor_bottom"
         variants = []
         for i in range(count):
             model = f"{prefix}_{i}"
-            cube_model(model, f"{prefix}_top_{i}", side, side)
+            cube_model(model, f"{prefix}_top_{i}", side, bottom)
             for y in (0, 90, 180, 270):
                 entry = {"model": f"{MOD}:block/{model}", "weight": weights[i]}
                 if y:
@@ -999,7 +1096,7 @@ def build_assets(textures):
             entries = []
             for g in range(count):
                 model = f"{prefix}_c{combo}_{g}"
-                cube_model(model, f"{prefix}_top_c{combo}_{g}", side, side)
+                cube_model(model, f"{prefix}_top_c{combo}_{g}", side, prefix + "_bottom")
                 entries.append({"model": f"{MOD}:block/{model}", "weight": weights[g]})
             key = f"joint_north={str(north).lower()},joint_west={str(west).lower()}"
             variants[key] = entries
@@ -1016,6 +1113,7 @@ def build_assets(textures):
 
     platform_edge_assets()
     platform_edge_slab_assets()
+    concrete_floor_slab_assets()
 
     # ---- recipes
     ring_recipe("platform_tile_floor", "minecraft:smooth_stone", "minecraft:gray_dye",

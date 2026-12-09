@@ -1,5 +1,6 @@
 package com.stationannouncer.client.mtraddon;
 
+import com.stationannouncer.client.gui.FlatFormScreen;
 import com.stationannouncer.mtraddon.disruption.DisruptionNetworking;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -7,9 +8,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.mtr.core.data.Route;
 import org.mtr.mod.client.MinecraftClientData;
@@ -18,9 +17,8 @@ import java.util.List;
 
 /**
  * Feature 6's management hub, opened by the "Disruptions" button injected on MTR's
- * dashboard. Rewritten (2026-08-08) from a stack of vanilla widgets into a
- * hand-drawn board in this project's own GUI language ({@code PlatformPicker}, the
- * PIDS screens): one scannable row per disruption carrying its severity badge,
+ * dashboard. A FlatUi board ({@link FlatFormScreen}, no vanilla widgets): one
+ * scannable row per disruption carrying its severity badge,
  * message, affected-line chips, state and time window, with the three actions
  * (toggle / edit / delete) inline on the row instead of select-then-act.
  *
@@ -29,17 +27,24 @@ import java.util.List;
  * with only {@code active} flipped.</p>
  */
 @Environment(EnvType.CLIENT)
-public class DisruptionsScreen extends Screen {
+public class DisruptionsScreen extends FlatFormScreen {
     static final int PANEL_WIDTH = 360;
     static final int WIDGET_HEIGHT = 20;
     private static final int ROW_HEIGHT = 30;
-    private static final int GAP = 4;
 
     private static final int TOGGLE_WIDTH = 30;
     private static final int EDIT_WIDTH = 32;
     private static final int POSTERS_WIDTH = 44;
     private static final int DELETE_WIDTH = 14;
     private static final int ACTIONS_WIDTH = TOGGLE_WIDTH + EDIT_WIDTH + POSTERS_WIDTH + DELETE_WIDTH + 12;
+
+    private static final int H_ROW = 1;
+    private static final int H_TOGGLE = 2;
+    private static final int H_EDIT = 3;
+    private static final int H_POSTERS = 4;
+    private static final int H_DELETE = 5;
+    private static final int H_NEW = 6;
+    private static final int H_STOPS = 7;
 
     private static final int SEVERE = 0xFFD23B3B;
     private static final int MAJOR = 0xFFD9822B;
@@ -52,125 +57,55 @@ public class DisruptionsScreen extends Screen {
 
     private final Screen parent;
     private List<ClientDisruptions.Entry> rows = List.of();
-    private int scroll;
-
-    private int listLeft;
-    private int listTop;
-    private int visibleRows;
-    private int titleY;
-    private int summaryY;
 
     public DisruptionsScreen(Screen parent) {
-        super(Text.translatable("gui.station_announcer.disruptions.title"));
+        super(Text.translatable("gui.station_announcer.disruptions.title"), PANEL_WIDTH + 16);
         this.parent = parent;
-    }
-
-    @Override
-    protected void init() {
-        rows = ClientDisruptions.all();
-        int left = (width - PANEL_WIDTH) / 2;
-        listLeft = left;
-
-        // Fixed chrome: title, the summary line under the board, then two button rows.
-        int bottomBlock = 12 + (WIDGET_HEIGHT + GAP) * 2;
-        int available = height - 40 - bottomBlock;
-        visibleRows = Math.max(2, Math.min(Math.max(rows.size(), 2), available / ROW_HEIGHT));
-        int listHeight = visibleRows * ROW_HEIGHT;
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() * ROW_HEIGHT - listHeight)));
-
-        int content = listHeight + bottomBlock;
-        int y = Math.max(28, (height - content) / 2);
-        titleY = y - 16;
-        listTop = y;
-        y += listHeight + 2;
-        summaryY = y;
-        y += 12;
-
-        int half = (PANEL_WIDTH - GAP) / 2;
-        addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("gui.station_announcer.disruptions.new"),
-                        button -> {
-                            if (client != null) {
-                                client.setScreen(new DisruptionEditScreen(null, this));
-                            }
-                        })
-                .dimensions(left, y, half, WIDGET_HEIGHT).build());
-        addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("gui.station_announcer.stop_changes.button"),
-                        button -> {
-                            if (client != null) {
-                                client.setScreen(new StopChangeRoutesScreen(this));
-                            }
-                        })
-                .dimensions(left + half + GAP, y, PANEL_WIDTH - half - GAP, WIDGET_HEIGHT).build());
-        y += WIDGET_HEIGHT + GAP;
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close())
-                .dimensions(left, y, PANEL_WIDTH, WIDGET_HEIGHT).build());
     }
 
     // ------------------------------------------------------------ behaviour
 
-    private int rowAt(double mouseX, double mouseY) {
-        if (mouseX < listLeft || mouseX >= listLeft + PANEL_WIDTH
-                || mouseY < listTop || mouseY >= listTop + visibleRows * ROW_HEIGHT) {
-            return -1;
-        }
-        int index = (int) ((mouseY - listTop + scroll) / ROW_HEIGHT);
-        return index >= 0 && index < rows.size() ? index : -1;
-    }
-
-    private int actionsLeft() {
-        return listLeft + PANEL_WIDTH - ACTIONS_WIDTH;
+    @Override
+    protected boolean hasCancel() {
+        return false; // every action applies at once
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int index = rowAt(mouseX, mouseY);
-        if (index >= 0) {
-            ClientDisruptions.Entry entry = rows.get(index);
-            int x = actionsLeft();
-            if (mouseX >= x && mouseX < x + TOGGLE_WIDTH) {
-                sendToggle(entry);
-                return true;
-            }
-            x += TOGGLE_WIDTH + 4;
-            if (mouseX >= x && mouseX < x + EDIT_WIDTH) {
-                if (client != null) {
-                    client.setScreen(new DisruptionEditScreen(entry, this));
-                }
-                return true;
-            }
-            x += EDIT_WIDTH + 4;
-            if (mouseX >= x && mouseX < x + POSTERS_WIDTH) {
-                if (client != null) {
-                    client.setScreen(new PosterListScreen(entry.id(), this));
-                }
-                return true;
-            }
-            x += POSTERS_WIDTH + 4;
-            if (mouseX >= x && mouseX < x + DELETE_WIDTH) {
-                sendDelete(entry.id());
-                return true;
-            }
+    protected String state() {
+        return "";
+    }
+
+    @Override
+    protected boolean save() {
+        return true;
+    }
+
+    @Override
+    protected void onPress(int id, int arg) {
+        if (client == null) {
+            return;
+        }
+        if (id == H_NEW) {
+            client.setScreen(new DisruptionEditScreen(null, this));
+            return;
+        }
+        if (id == H_STOPS) {
+            client.setScreen(new StopChangeRoutesScreen(this));
+            return;
+        }
+        if (arg < 0 || arg >= rows.size()) {
+            return;
+        }
+        ClientDisruptions.Entry entry = rows.get(arg);
+        switch (id) {
+            case H_TOGGLE -> sendToggle(entry);
+            case H_POSTERS -> client.setScreen(new PosterListScreen(entry.id(), this));
+            case H_DELETE -> sendDelete(entry.id());
             // Clicking the body of a row opens it — the obvious expectation.
-            if (client != null) {
-                client.setScreen(new DisruptionEditScreen(entry, this));
+            case H_EDIT, H_ROW -> client.setScreen(new DisruptionEditScreen(entry, this));
+            default -> {
             }
-            return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        int listHeight = visibleRows * ROW_HEIGHT;
-        int max = Math.max(0, rows.size() * ROW_HEIGHT - listHeight);
-        if (max > 0 && mouseX >= listLeft && mouseX < listLeft + PANEL_WIDTH
-                && mouseY >= listTop && mouseY < listTop + listHeight) {
-            scroll = Math.max(0, Math.min(max, scroll - (int) (verticalAmount * ROW_HEIGHT / 2)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
@@ -183,68 +118,69 @@ public class DisruptionsScreen extends Screen {
     // -------------------------------------------------------------- drawing
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
-        // Keep the freshly synced list in hand without a full re-init per frame.
+    protected int body(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        // Keep the freshly synced list in hand every frame.
         rows = ClientDisruptions.all();
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY, 0xFFFFFF);
-
-        int right = listLeft + PANEL_WIDTH;
-        int listHeight = visibleRows * ROW_HEIGHT;
-        int bottom = listTop + listHeight;
-        AddonUi.panel(context, listLeft, listTop, right, bottom);
-
-        if (rows.isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer,
-                    Text.translatable("gui.station_announcer.disruptions.none"),
-                    listLeft + PANEL_WIDTH / 2, listTop + listHeight / 2 - 4, AddonUi.TEXT_FAINT);
-        } else {
-            long now = System.currentTimeMillis();
-            int hovered = rowAt(mouseX, mouseY);
-            context.enableScissor(listLeft + 1, listTop + 1, right - 1, bottom - 1);
-            for (int i = 0; i < rows.size(); i++) {
-                int rowY = listTop + i * ROW_HEIGHT - scroll;
-                if (rowY + ROW_HEIGHT < listTop || rowY > bottom) {
-                    continue;
-                }
-                drawRow(context, rows.get(i), rowY, i == hovered, mouseX, mouseY, now);
-            }
-            context.disableScissor();
-            AddonUi.scrollIndicator(context, right, listTop, listHeight, rows.size() * ROW_HEIGHT, scroll);
-        }
-
         int changes = ClientStopChanges.count();
-        context.drawTextWithShadow(textRenderer,
+        context.drawText(textRenderer,
                 changes > 0
                         ? Text.translatable("gui.station_announcer.stop_changes.marker", changes)
                         : Text.translatable("gui.station_announcer.disruptions.summary", rows.size()),
-                listLeft, summaryY, changes > 0 ? MAJOR : AddonUi.TEXT_FAINT);
+                x, y + 1, changes > 0 ? MAJOR : FlatUi.TEXT_FAINT, false);
+        y += 13;
+        if (rows.isEmpty()) {
+            String none = Text.translatable("gui.station_announcer.disruptions.none").getString();
+            context.drawText(textRenderer, none, x + (w - textWidth(none)) / 2, y + 18, FlatUi.TEXT_FAINT, false);
+            return y + 46;
+        }
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < rows.size(); i++) {
+            if (y + ROW_HEIGHT >= 0 && y <= height) {
+                boolean hovered = FlatUi.inside(mouseX, mouseY, x, y, w, ROW_HEIGHT);
+                hit(x, y, w, ROW_HEIGHT, H_ROW, i);
+                drawRow(context, rows.get(i), i, x, y, w, hovered, mouseX, mouseY, now);
+            }
+            y += ROW_HEIGHT;
+        }
+        return y;
     }
 
-    private void drawRow(DrawContext context, ClientDisruptions.Entry entry, int rowY, boolean hovered,
-                         int mouseX, int mouseY, long now) {
-        int right = listLeft + PANEL_WIDTH;
+    @Override
+    protected void footer(DrawContext context, int mouseX, int mouseY, int x, int y, int w) {
+        String fresh = Text.translatable("gui.station_announcer.disruptions.new").getString();
+        int freshWidth = Math.min(textWidth(fresh) + 12, w / 2);
+        button(context, mouseX, mouseY, trim(fresh, freshWidth - 6), x, y, freshWidth, 16,
+                FlatUi.ButtonStyle.FLAT, true, H_NEW, 0);
+        String stops = Text.translatable("gui.station_announcer.stop_changes.button").getString();
+        int stopsWidth = Math.min(textWidth(stops) + 12, w - freshWidth - 4);
+        button(context, mouseX, mouseY, trim(stops, stopsWidth - 6), x + freshWidth + 4, y, stopsWidth, 16,
+                FlatUi.ButtonStyle.FLAT, true, H_STOPS, 0);
+    }
+
+    private void drawRow(DrawContext context, ClientDisruptions.Entry entry, int index, int left, int rowY, int w,
+                         boolean hovered, int mouseX, int mouseY, long now) {
+        int right = left + w;
         boolean live = entry.isActiveAt(now);
         if (hovered) {
-            context.fill(listLeft + 1, rowY, right - 1, rowY + ROW_HEIGHT, AddonUi.ROW_HOVER);
+            context.fill(left, rowY, right, rowY + ROW_HEIGHT, FlatUi.HOVER);
         }
-        context.fill(listLeft + 1, rowY + ROW_HEIGHT - 1, right - 1, rowY + ROW_HEIGHT, AddonUi.ROW_DIVIDER);
+        context.fill(left, rowY + ROW_HEIGHT - 1, right, rowY + ROW_HEIGHT, FlatUi.BORDER);
         // A severity spine down the left edge, so the board reads at a glance.
-        context.fill(listLeft + 1, rowY, listLeft + 4, rowY + ROW_HEIGHT - 1,
+        context.fill(left, rowY, left + 3, rowY + ROW_HEIGHT - 1,
                 live ? severityColor(entry.severity()) : 0xFF3A3A45);
 
-        int textLeft = listLeft + 8;
-        int textRight = actionsLeft() - 6;
+        int textLeft = left + 7;
+        int actionsLeft = right - ACTIONS_WIDTH;
+        int textRight = actionsLeft - 6;
 
         // Line 1: severity badge + message preview.
         int x = textLeft;
         x += AddonUi.chip(context, textRenderer,
                 Text.translatable(severityKey(entry.severity())).getString(),
                 x, rowY + 3, live ? severityColor(entry.severity()) : 0xFF4A4A55) + 5;
-        context.drawTextWithShadow(textRenderer,
+        context.drawText(textRenderer,
                 textRenderer.trimToWidth(entry.message(), Math.max(10, textRight - x)),
-                x, rowY + 4, live ? AddonUi.TEXT : AddonUi.TEXT_FAINT);
+                x, rowY + 4, live ? FlatUi.TEXT : FlatUi.TEXT_FAINT, false);
 
         // Line 2: the affected lines as colour chips, then the time window.
         String window = window(entry, now);
@@ -253,46 +189,50 @@ public class DisruptionsScreen extends Screen {
         int chipX = textLeft;
         List<LineChip> chips = lineChips(entry);
         if (chips.isEmpty()) {
-            context.drawTextWithShadow(textRenderer,
+            context.drawText(textRenderer,
                     Text.translatable("gui.station_announcer.disruptions.no_lines"),
-                    chipX, rowY + 18, AddonUi.TEXT_FAINT);
+                    chipX, rowY + 18, FlatUi.TEXT_FAINT, false);
         } else {
             for (int i = 0; i < chips.size(); i++) {
                 LineChip chip = chips.get(i);
                 int chipWidth = textRenderer.getWidth(chip.label()) + 8;
                 if (chipX + chipWidth > chipLimit) {
-                    context.drawTextWithShadow(textRenderer, "+" + (chips.size() - i), chipX, rowY + 18, AddonUi.TEXT_FAINT);
+                    context.drawText(textRenderer, "+" + (chips.size() - i), chipX, rowY + 18, FlatUi.TEXT_FAINT, false);
                     break;
                 }
                 chipX += AddonUi.chip(context, textRenderer, chip.label(), chipX, rowY + 16, chip.color()) + 3;
             }
         }
         if (!window.isEmpty()) {
-            context.drawTextWithShadow(textRenderer, window, textRight - windowWidth + 4, rowY + 18, AddonUi.TEXT_FAINT);
+            context.drawText(textRenderer, window, textRight - windowWidth + 4, rowY + 18, FlatUi.TEXT_FAINT, false);
         }
 
         // Inline actions.
-        int actionX = actionsLeft();
+        int actionX = actionsLeft;
         int actionY = rowY + (ROW_HEIGHT - 14) / 2;
         AddonUi.inlineButton(context, textRenderer,
                 Text.translatable(entry.active()
                         ? "gui.station_announcer.disruptions.on"
                         : "gui.station_announcer.disruptions.off").getString(),
                 actionX, actionY, TOGGLE_WIDTH, 14, mouseX, mouseY,
-                entry.active() ? AddonUi.OK : AddonUi.TEXT_FAINT);
+                entry.active() ? FlatUi.OK : FlatUi.TEXT_FAINT);
+        hit(actionX, rowY, TOGGLE_WIDTH, ROW_HEIGHT, H_TOGGLE, index);
         actionX += TOGGLE_WIDTH + 4;
         AddonUi.inlineButton(context, textRenderer,
                 Text.translatable("gui.station_announcer.disruptions.edit").getString(),
-                actionX, actionY, EDIT_WIDTH, 14, mouseX, mouseY, AddonUi.TEXT);
+                actionX, actionY, EDIT_WIDTH, 14, mouseX, mouseY, FlatUi.TEXT);
+        hit(actionX, rowY, EDIT_WIDTH, ROW_HEIGHT, H_EDIT, index);
         actionX += EDIT_WIDTH + 4;
         int posterCount = ClientPosters.forDisruption(entry.id()).size();
         AddonUi.inlineButton(context, textRenderer,
                 Text.translatable("gui.station_announcer.disruptions.posters").getString()
                         + (posterCount > 0 ? " " + posterCount : ""),
-                actionX, actionY, POSTERS_WIDTH, 14, mouseX, mouseY, posterCount > 0 ? AddonUi.TEXT : AddonUi.TEXT_DIM);
+                actionX, actionY, POSTERS_WIDTH, 14, mouseX, mouseY, posterCount > 0 ? FlatUi.TEXT : FlatUi.TEXT_DIM);
+        hit(actionX, rowY, POSTERS_WIDTH, ROW_HEIGHT, H_POSTERS, index);
         actionX += POSTERS_WIDTH + 4;
         AddonUi.inlineButton(context, textRenderer, "x",
-                actionX, actionY, DELETE_WIDTH, 14, mouseX, mouseY, AddonUi.DANGER);
+                actionX, actionY, DELETE_WIDTH, 14, mouseX, mouseY, FlatUi.DANGER);
+        hit(actionX, rowY, DELETE_WIDTH, ROW_HEIGHT, H_DELETE, index);
     }
 
     /** One affected line as it appears on a row. */
@@ -367,11 +307,6 @@ public class DisruptionsScreen extends Screen {
             case 1 -> "gui.station_announcer.disruptions.severity.minor";
             default -> "gui.station_announcer.disruptions.severity.info";
         };
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 
     // ------------------------------------------------------------- packets

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "C": {
+      "item": "station_announcer:platform_concrete_floor_4"
+    }
+  },
+  "pattern": [
+    "CCC"
+  ],
+  "result": {
+    "item": "station_announcer:platform_concrete_floor_4_slab",
+    "count": 6
+  }
+}
