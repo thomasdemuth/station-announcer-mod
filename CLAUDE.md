@@ -104,6 +104,10 @@ Thomas: "now do the curve and switch speeds", then render/UI/signal reports. (3.
   train coming; yellow = next signal SHOWS red; next-signal search 1.5 km (was 400 m: long gaps never went yellow); timers step red → yellow (2.5 s) →
   green and go red as soon as the train they cleared for is in the block; a dwelling train no longer pre-sets switches past a red (single-track
   deadlock, e.g. Sahara); SignalScreen sized to its content, wrapped text.
+- 3.4.42 (built, deployed): Thomas saw diverging sleepers still crossing the last long bearers. The turnout now draws its exits
+  `CLEARANCE_EXTRA` 3 m past the bearers' end (MTR drew those first own sleepers) and skips any diverging sleeper whose footprint
+  overlaps a bearer of its own or a nearby turnout (`hitsBearer`, SAT on XZ rectangles, gap 0.1; `RailObjModel.sleeperHalfDepth`).
+  Scratch-client screenshots `tools/previews/turnout_bearers_no_cross[_top].png`.
 - Not done: binding still picks the nearest rail (a signal between tracks can bind the wrong one — the overlay shows it, Pick fixes it); 151 short
   overspeed ticks remain at curve entries; switch screen "Set now" / orb click not clicked by hand.
 

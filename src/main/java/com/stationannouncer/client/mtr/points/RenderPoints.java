@@ -53,6 +53,11 @@ public final class RenderPoints {
 	// Extra room between two routes' own sleepers before they may both be drawn (they must not cross)
 	private static final double SEPARATE_SLEEPERS_GAP = 0.35;
 	// Turnouts this close may share sleepers (crossovers, ladders)
+	// How far past the point where a diverging route gets its own sleepers the turnout keeps drawing it, so its first own
+	// sleepers can be left out where they would cross the last long bearers (MTR would draw them regardless)
+	private static final double CLEARANCE_EXTRA = 3;
+	// Room kept between a diverging route's own sleeper and a bearer
+	private static final double SLEEPER_GAP = 0.1;
 	private static final double NEIGHBOUR_RANGE = 60;
 	/**
 	 * How far an open blade swings away at its tip, and how long its tip takes to reach full thickness (as in Real Train Mod).
@@ -250,6 +255,11 @@ public final class RenderPoints {
 		private final double separateSpread;
 		// Other turnouts' straight routes nearby, in this turnout's frame: {along, lateral} sorted by along
 		private final ObjectArrayList<double[][]> neighbours = new ObjectArrayList<>();
+		private final ObjectArrayList<Turnout> nearby = new ObjectArrayList<>();
+		/**
+		 * The straight route's lengthened bearers in world XZ: {centreX, centreZ, lengthwiseX, lengthwiseZ, halfLength, halfDepth}
+		 */
+		private ObjectArrayList<double[]> bearerBoxes;
 		/**
 		 * Blades start this far from the toe; before that only the rails that don't move are drawn.
 		 */
@@ -329,7 +339,7 @@ public final class RenderPoints {
 					longest = Math.max(longest, findSpreadDistance(exit, separateSpread));
 				}
 			}
-			turnoutLength = Math.max(2, longest);
+			turnoutLength = Math.max(2, longest + CLEARANCE_EXTRA);
 			bladeTip = BLADE_TIP;
 
 			// The point machine goes on the side away from the first diverging route, unless something is in the way there
@@ -586,6 +596,7 @@ public final class RenderPoints {
 		 * Another turnout's straight route, turned into this turnout's frame
 		 */
 		private void addNeighbour(Turnout other) {
+			nearby.add(other);
 			final ObjectArrayList<double[]> line = other.centreLines.get(other.mainExit);
 			final double[][] points = new double[line.size()][];
 			for (int i = 0; i < line.size(); i++) {
@@ -713,6 +724,77 @@ public final class RenderPoints {
 			return lengths[exit];
 		}
 
+		private ObjectArrayList<double[]> getBearerBoxes() {
+			if (bearerBoxes == null) {
+				bearerBoxes = new ObjectArrayList<>();
+				final RailObjModel model = models.get(mainExit);
+				if (model == null) {
+					return bearerBoxes;
+				}
+				points.exits.get(mainExit).railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
+					final double centreX = (x1 + x3) / 2;
+					final double centreZ = (z1 + z3) / 2;
+					if (!contains(centreX, centreZ)) {
+						return;
+					}
+					final double lengthX = x3 - x1;
+					final double lengthZ = z3 - z1;
+					final double length = Math.max(1E-6, Math.sqrt(lengthX * lengthX + lengthZ * lengthZ));
+					final double segmentSx = -lengthZ / length;
+					final double segmentSz = lengthX / length;
+					final double localToTurnoutSide = segmentSx * sx + segmentSz * sz >= 0 ? 1 : -1;
+					final double centreAlong = (centreX - nodeX) * fx + (centreZ - nodeZ) * fz;
+					final double reachPositive = getBearerReach(1, centreAlong);
+					final double reachNegative = getBearerReach(-1, centreAlong);
+					if (reachPositive <= 0 && reachNegative <= 0) {
+						return;
+					}
+					// Same mapping as the stretched corners in render(): the model's +x end reaches towards localToTurnoutSide
+					final double plus = model.sleeperHalfWidth + (localToTurnoutSide > 0 ? reachPositive : reachNegative);
+					final double minus = model.sleeperHalfWidth + (localToTurnoutSide > 0 ? reachNegative : reachPositive);
+					final double shift = (plus - minus) / 2;
+					bearerBoxes.add(new double[]{centreX + segmentSx * shift, centreZ + segmentSz * shift, segmentSx, segmentSz, (plus + minus) / 2, model.sleeperHalfDepth});
+				}, 0.5, 0, 0);
+			}
+			return bearerBoxes;
+		}
+
+		/**
+		 * Whether a sleeper centred here, lying along (ux, uz), would cross a long bearer of this turnout or a turnout near it
+		 */
+		private boolean hitsBearer(double centreX, double centreZ, double ux, double uz, double halfLength, double halfDepth) {
+			for (final double[] box : getBearerBoxes()) {
+				if (overlaps(box, centreX, centreZ, ux, uz, halfLength, halfDepth)) {
+					return true;
+				}
+			}
+			for (final Turnout other : nearby) {
+				for (final double[] box : other.getBearerBoxes()) {
+					if (overlaps(box, centreX, centreZ, ux, uz, halfLength, halfDepth)) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		/**
+		 * Separating-axis test of two rectangles in the XZ plane
+		 */
+		private static boolean overlaps(double[] box, double centreX, double centreZ, double ux, double uz, double halfLength, double halfDepth) {
+			final double dx = centreX - box[0];
+			final double dz = centreZ - box[1];
+			final double[][] axes = {{box[2], box[3]}, {-box[3], box[2]}, {ux, uz}, {-uz, ux}};
+			for (final double[] axis : axes) {
+				final double radiusBox = box[4] * Math.abs(box[2] * axis[0] + box[3] * axis[1]) + box[5] * Math.abs(-box[3] * axis[0] + box[2] * axis[1]);
+				final double radiusOther = halfLength * Math.abs(ux * axis[0] + uz * axis[1]) + halfDepth * Math.abs(-uz * axis[0] + ux * axis[1]);
+				if (Math.abs(dx * axis[0] + dz * axis[1]) > radiusBox + radiusOther + SLEEPER_GAP) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		private boolean contains(double x, double z) {
 			final double along = (x - nodeX) * fx + (z - nodeZ) * fz;
 			return along > -0.3 && along < turnoutLength;
@@ -786,7 +868,9 @@ public final class RenderPoints {
 						// bearers square to it, reaching under every track beside it; only after that does each route get its own
 						if (straight || !isUnderBearers(exitIndex, centreAlong) && !isOnNeighbour(exitIndex, centreAlong)
 								// bearers cut short by a crossover's other track: still too close for sleepers of its own
-								&& getSpread(exitIndex, centreAlong) >= separateSpread) {
+								&& getSpread(exitIndex, centreAlong) >= separateSpread
+								// its first own sleepers would cross the last long bearers (here or of a turnout beside it)
+								&& !hitsBearer(centreX, centreZ, segmentSx, segmentSz, model.sleeperHalfWidth, model.sleeperHalfDepth)) {
 							final double lift = straight ? 0 : 0.003;
 							final double reachPositive = straight ? getBearerReach(1, centreAlong) : 0;
 							final double reachNegative = straight ? getBearerReach(-1, centreAlong) : 0;

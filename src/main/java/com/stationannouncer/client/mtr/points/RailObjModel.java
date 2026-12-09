@@ -42,6 +42,8 @@ public final class RailObjModel {
 	public final double yOffset;
 	/** Half the sleeper's length (largest |x| of its faces); a bearer is lengthened only at these ends. */
 	public double sleeperHalfWidth = 1.25;
+	/** Half the sleeper's size along the track (its own width) */
+	public double sleeperHalfDepth = 0.15;
 
 	private static final Object2ObjectOpenHashMap<String, RailObjModel> CACHE = new Object2ObjectOpenHashMap<>();
 	private static final RailObjModel NONE = new RailObjModel(new Identifier("minecraft", "missing"), 0);
@@ -170,8 +172,13 @@ public final class RailObjModel {
 			}
 
 			double halfWidth = 0;
+			double halfDepth = 0;
 			for (final Face face : railObjModel.sleeper) {
 				halfWidth = Math.max(halfWidth, face.maxAbsX());
+				halfDepth = Math.max(halfDepth, face.maxAbsZ());
+			}
+			if (halfDepth > 0.02 && halfDepth < 1) {
+				railObjModel.sleeperHalfDepth = halfDepth;
 			}
 			if (halfWidth > 0.5) {
 				railObjModel.sleeperHalfWidth = halfWidth;
@@ -295,6 +302,14 @@ public final class RailObjModel {
 				used[best] = true;
 				corners[i] = positions[best];
 			}
+		}
+
+		double maxAbsZ() {
+			double max = 0;
+			for (final double[] corner : corners) {
+				max = Math.max(max, Math.abs(corner[2]));
+			}
+			return max;
 		}
 
 		double maxAbsX() {
