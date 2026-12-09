@@ -54,10 +54,12 @@ public final class RenderPoints {
 	private static final double SEPARATE_SLEEPERS_GAP = 0.35;
 	// Turnouts this close may share sleepers (crossovers, ladders)
 	// How far past the point where a diverging route gets its own sleepers the turnout keeps drawing it, so its first own
-	// sleepers can be left out where they would cross the last long bearers (MTR would draw them regardless)
+	// sleepers can be cut short where they would cross the last long bearers (MTR would draw them whole)
 	private static final double CLEARANCE_EXTRA = 3;
-	// Room kept between a diverging route's own sleeper and a bearer
-	private static final double SLEEPER_GAP = 0.1;
+	// A diverging route's sleeper cut short by a bearer stops this far from it
+	private static final double SLEEPER_GAP = 0.01;
+	// A sleeper is never cut shorter than this from its track centre: it still carries its rail
+	private static final double MIN_SLEEPER_REACH = 0.752 + 0.12;
 	private static final double NEIGHBOUR_RANGE = 60;
 	/**
 	 * How far an open blade swings away at its tip, and how long its tip takes to reach full thickness (as in Real Train Mod).
@@ -760,6 +762,32 @@ public final class RenderPoints {
 		}
 
 		/**
+		 * How far a diverging route's sleeper may reach towards {@code side} (model x) before it would run into a long bearer:
+		 * its own half length unless a bearer is in the way, then cut to butt against it, never shorter than its rail needs
+		 */
+		private double getSleeperReach(double centreX, double centreZ, double ux, double uz, int side, RailObjModel model) {
+			final double halfWidth = model.sleeperHalfWidth;
+			final double halfDepth = model.sleeperHalfDepth;
+			if (!hitsBearer(centreX + ux * side * halfWidth / 2, centreZ + uz * side * halfWidth / 2, ux, uz, halfWidth / 2, halfDepth)) {
+				return halfWidth;
+			}
+			double low = Math.min(MIN_SLEEPER_REACH, halfWidth);
+			double high = halfWidth;
+			if (hitsBearer(centreX + ux * side * low / 2, centreZ + uz * side * low / 2, ux, uz, low / 2, halfDepth)) {
+				return low;
+			}
+			for (int i = 0; i < 12; i++) {
+				final double middle = (low + high) / 2;
+				if (hitsBearer(centreX + ux * side * middle / 2, centreZ + uz * side * middle / 2, ux, uz, middle / 2, halfDepth)) {
+					high = middle;
+				} else {
+					low = middle;
+				}
+			}
+			return low;
+		}
+
+		/**
 		 * Whether a sleeper centred here, lying along (ux, uz), would cross a long bearer of this turnout or a turnout near it
 		 */
 		private boolean hitsBearer(double centreX, double centreZ, double ux, double uz, double halfLength, double halfDepth) {
@@ -868,24 +896,33 @@ public final class RenderPoints {
 						// bearers square to it, reaching under every track beside it; only after that does each route get its own
 						if (straight || !isUnderBearers(exitIndex, centreAlong) && !isOnNeighbour(exitIndex, centreAlong)
 								// bearers cut short by a crossover's other track: still too close for sleepers of its own
-								&& getSpread(exitIndex, centreAlong) >= separateSpread
-								// its first own sleepers would cross the last long bearers (here or of a turnout beside it)
-								&& !hitsBearer(centreX, centreZ, segmentSx, segmentSz, model.sleeperHalfWidth, model.sleeperHalfDepth)) {
+								&& getSpread(exitIndex, centreAlong) >= separateSpread) {
 							final double lift = straight ? 0 : 0.003;
 							final double reachPositive = straight ? getBearerReach(1, centreAlong) : 0;
 							final double reachNegative = straight ? getBearerReach(-1, centreAlong) : 0;
-							model.sleeper.forEach(face -> face.draw(graphicsHolder, offset, corner -> {
-								final double[] stretched = corner.clone();
-								// Only the sleeper's own ends are lengthened: plates and fastenings stay under their rails, and
-								// the top (pads painted on it) keeps its size; sleeperEnds covers the lengthened part
-								if (straight && !face.top && Math.abs(corner[0]) >= model.sleeperHalfWidth - 0.03) {
-									final double cornerSide = Math.signum(corner[0]);
-									stretched[0] += cornerSide * (cornerSide * localToTurnoutSide > 0 ? reachPositive : reachNegative);
+							// A diverging route's first own sleepers are cut short where they would run into the last long bearers
+							// (here or of a turnout beside it), so they butt against them with no gap and no crossing
+							final double clipPlus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, segmentSx, segmentSz, 1, model);
+							final double clipMinus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, segmentSx, segmentSz, -1, model);
+							model.sleeper.forEach(face -> {
+								final RailObjModel.CornerTransform transform = corner -> {
+									final double[] stretched = corner.clone();
+									// Only the sleeper's own ends are lengthened: plates and fastenings stay under their rails, and
+									// the top (pads painted on it) keeps its size; sleeperEnds covers the lengthened part
+									if (straight && !face.top && Math.abs(corner[0]) >= model.sleeperHalfWidth - 0.03) {
+										final double cornerSide = Math.signum(corner[0]);
+										stretched[0] += cornerSide * (cornerSide * localToTurnoutSide > 0 ? reachPositive : reachNegative);
+									}
+									final double[] placed = place(centreX, centreY, centreZ, segmentFx, segmentFz, segmentSx, segmentSz, slope, stretched, 0);
+									placed[1] += lift;
+									return placed;
+								};
+								if (straight || clipPlus >= model.sleeperHalfWidth && clipMinus >= model.sleeperHalfWidth) {
+									face.draw(graphicsHolder, offset, transform, light);
+								} else {
+									face.drawClipped(graphicsHolder, offset, transform, light, -clipMinus, clipPlus);
 								}
-								final double[] placed = place(centreX, centreY, centreZ, segmentFx, segmentFz, segmentSx, segmentSz, slope, stretched, 0);
-								placed[1] += lift;
-								return placed;
-							}, light));
+							});
 							if (straight && (reachPositive > 0 || reachNegative > 0)) {
 								model.sleeperEnds.forEach(face -> face.draw(graphicsHolder, offset, corner -> {
 									final double[] stretched = corner.clone();

@@ -329,6 +329,83 @@ public final class RailObjModel {
 			drawQuad(graphicsHolder, offset, transform.apply(corners[0]), transform.apply(corners[1]), transform.apply(corners[2]), transform.apply(corners[3]), u1, v1, u2, v2, light);
 		}
 
+		/**
+		 * Draw this face cut off at {@code minX} and {@code maxX} across the track (model x). The cut part is left out, not
+		 * squashed: the UV rectangle is cut by the same amount, so the texture stays where it was. A face lying wholly past a
+		 * cut (the sleeper's end) is moved onto the cut.
+		 */
+		public void drawClipped(GraphicsHolder graphicsHolder, Vector3d offset, CornerTransform transform, int light, double minX, double maxX) {
+			final double[][] clipped = {corners[0].clone(), corners[1].clone(), corners[2].clone(), corners[3].clone()};
+			// Corner slots map to (u1, v2), (u2, v2), (u2, v1), (u1, v1)
+			final float[] uv = {u1, v1, u2, v2};
+			if (!clip(clipped, uv, maxX, 1) || !clip(clipped, uv, minX, -1)) {
+				return;
+			}
+			drawQuad(graphicsHolder, offset, transform.apply(clipped[0]), transform.apply(clipped[1]), transform.apply(clipped[2]), transform.apply(clipped[3]), uv[0], uv[1], uv[2], uv[3], light);
+		}
+
+		/**
+		 * @return false if the face is cut away entirely
+		 */
+		private static boolean clip(double[][] corners, float[] uv, double limit, int side) {
+			final boolean[] outside = new boolean[4];
+			int count = 0;
+			double lowX = Double.MAX_VALUE, highX = -Double.MAX_VALUE;
+			for (int i = 0; i < 4; i++) {
+				outside[i] = (corners[i][0] - limit) * side > 1E-5;
+				count += outside[i] ? 1 : 0;
+				lowX = Math.min(lowX, corners[i][0]);
+				highX = Math.max(highX, corners[i][0]);
+			}
+			if (count == 0) {
+				return true;
+			}
+			if (count == 4) {
+				// An end face standing across the sleeper moves with the cut; anything else past it is gone
+				if (highX - lowX < 1E-4) {
+					for (final double[] corner : corners) {
+						corner[0] = limit;
+					}
+					return true;
+				}
+				return false;
+			}
+			// Slot pairs along each UV edge: {outer, partner, uv index changed}
+			final int[][] edges = {{1, 0, 2}, {2, 3, 2}, {0, 1, 0}, {3, 2, 0}, {0, 3, 3}, {1, 2, 3}, {3, 0, 1}, {2, 1, 1}};
+			if (count == 2) {
+				for (int pair = 0; pair < 4; pair++) {
+					final int[] first = edges[pair * 2];
+					final int[] second = edges[pair * 2 + 1];
+					if (outside[first[0]] && outside[second[0]] && !outside[first[1]] && !outside[second[1]]) {
+						final double[] outer = corners[first[0]];
+						final double[] partner = corners[first[1]];
+						final double span = outer[0] - partner[0];
+						final double t = Math.abs(span) < 1E-6 ? 1 : (limit - partner[0]) / span;
+						// u1/u2 or v1/v2: the partner side keeps its value, the outer side moves towards it
+						final int changed = first[2];
+						final int kept = changed == 0 ? 2 : changed == 2 ? 0 : changed == 1 ? 3 : 1;
+						uv[changed] = (float) (uv[kept] + (uv[changed] - uv[kept]) * t);
+						for (final int slot : new int[]{first[0], second[0]}) {
+							final double[] corner = corners[slot];
+							final double[] from = corners[slot == first[0] ? first[1] : second[1]];
+							final double s = Math.abs(corner[0] - from[0]) < 1E-6 ? 1 : (limit - from[0]) / (corner[0] - from[0]);
+							corner[1] = from[1] + (corner[1] - from[1]) * s;
+							corner[2] = from[2] + (corner[2] - from[2]) * s;
+							corner[0] = limit;
+						}
+						return true;
+					}
+				}
+			}
+			// Not a face cut cleanly by the plane: pull the corners in
+			for (final double[] corner : corners) {
+				if ((corner[0] - limit) * side > 0) {
+					corner[0] = limit;
+				}
+			}
+			return true;
+		}
+
 		private static Direction getDirection(double x, double y, double z) {
 			final double absX = Math.abs(x), absY = Math.abs(y), absZ = Math.abs(z);
 			if (absY >= absX && absY >= absZ) {

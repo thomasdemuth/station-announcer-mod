@@ -104,10 +104,11 @@ Thomas: "now do the curve and switch speeds", then render/UI/signal reports. (3.
   train coming; yellow = next signal SHOWS red; next-signal search 1.5 km (was 400 m: long gaps never went yellow); timers step red → yellow (2.5 s) →
   green and go red as soon as the train they cleared for is in the block; a dwelling train no longer pre-sets switches past a red (single-track
   deadlock, e.g. Sahara); SignalScreen sized to its content, wrapped text.
-- 3.4.42 (built, deployed): Thomas saw diverging sleepers still crossing the last long bearers. The turnout now draws its exits
-  `CLEARANCE_EXTRA` 3 m past the bearers' end (MTR drew those first own sleepers) and skips any diverging sleeper whose footprint
-  overlaps a bearer of its own or a nearby turnout (`hitsBearer`, SAT on XZ rectangles, gap 0.1; `RailObjModel.sleeperHalfDepth`).
-  Scratch-client screenshots `tools/previews/turnout_bearers_no_cross[_top].png`.
+- 3.4.42/3.4.43 (built, deployed): Thomas saw diverging sleepers still crossing the last long bearers. The turnout now draws its exits
+  `CLEARANCE_EXTRA` 3 m past the bearers' end (MTR drew those first own sleepers). 3.4.42 DROPPED colliding diverging sleepers —
+  Thomas: "the sleepers shouldn't have a gap like that" — so 3.4.43 CUTS them short instead (`getSleeperReach`: binary search against
+  bearer boxes of this + nearby turnouts, SAT on XZ rectangles, butt gap 0.01, never under rail centre + 0.12; `Face.drawClipped`
+  clips the quad AND its UV rect, end caps move onto the cut). Scratch-client screenshots `tools/previews/turnout_bearers_no_cross[_top].png`.
 - Not done: binding still picks the nearest rail (a signal between tracks can bind the wrong one — the overlay shows it, Pick fixes it); 151 short
   overspeed ticks remain at curve entries; switch screen "Set now" / orb click not clicked by hand.
 
@@ -252,7 +253,9 @@ block of OURS off the grid in pixels (±16) — offsets in a per-world map (`blo
 (`BlockEntityRenderDispatcherNudgeMixin`). Round 3 (after 3.4.40, NOT built/deployed): the whole fare line is snug (turnstiles, HEET, cap, dividing walls, doors, fare
 machine, trash can settle onto slab floors; upper cells follow via `Snug.drop`), multi-cell things nudge as one (`block/Cells`),
 all shape moving is in `block/Placement` + the mixin (which also answers `exceedsCube` for movable blocks). Walking through a
-moved turnstile is NOT tested. Phase 3 (free-form shape block, profile extruder) is not started.
+moved turnstile is NOT tested. Round 4 (NOT built): Nudge takes ANY mod's
+block except air, fluids, full opaque cubes (`SnugModel` wraps every such model; `Nudge.mark` flags `exceedsCube` per nudged
+kind). Open: neighbours still cull faces against a moved block (holes); cost of wrapping every model not measured. Phase 3 (free-form shape block, profile extruder) is not started.
 
 ### CONCRETE UNDERSIDES (2026-12-07) — generators re-run + whole-tree javac + offline preview; NOT built/deployed, not seen in a client, uncommitted
 
