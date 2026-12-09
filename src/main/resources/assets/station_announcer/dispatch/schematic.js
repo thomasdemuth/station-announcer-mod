@@ -746,9 +746,26 @@ function buildCurves(graph, opt) {
 		if (th < 0.01) continue;
 		// half the piece when its other end bends too (a 2-way node or an eased junction)
 		const busy = (e) => inc.get(other(e, nid)).length === 2 || jt.has(other(e, nid) + "|" + subIdx.get(e));
-		const lim1 = busy(es[0]) ? 0.5 : 0.85;
-		const lim2 = busy(es[1]) ? 0.5 : 0.85;
 		const tt = Math.tan(th / 2);
+		// a piece shared by two bends goes to them by how sharp each is, not half and half:
+		// a right angle 56 blocks from a slight bend got a 28-block radius (Kransfield's 2)
+		const ttAt = (m) => {
+			const ms = inc.get(m);
+			if (!ms || ms.length !== 2) return null;
+			const Pm = N.get(m).p, A = N.get(other(ms[0], m)).p, B = N.get(other(ms[1], m)).p;
+			const la = dist(Pm, A), lb = dist(Pm, B);
+			if (la < 1e-6 || lb < 1e-6) return null;
+			const cc = ((Pm[0] - A[0]) * (B[0] - Pm[0]) + (Pm[1] - A[1]) * (B[1] - Pm[1])) / (la * lb);
+			return Math.tan(Math.acos(Math.max(-1, Math.min(1, cc))) / 2);
+		};
+		const share = (e) => {
+			if (!busy(e)) return 0.85;
+			const to = ttAt(other(e, nid));
+			if (to == null) return 0.5;
+			return Math.max(0.15, Math.min(0.85, tt / ((tt + to) || 1)));
+		};
+		const lim1 = share(es[0]);
+		const lim2 = share(es[1]);
 		// a gentle bend is a long gentle curve, never a kink
 		const t = Math.min(Math.max(opt.radius * tt, opt.gentle * Math.min(l1, l2)), l1 * lim1, l2 * lim2);
 		const R = t / tt;
@@ -1029,7 +1046,17 @@ function layout(parts, segs, options) {
 			const pts = corridorPath(pc.from, pc.to, e);
 			// lane order in THIS segment's direction of travel
 			const o = pc.from === e.a ? e.order : e.order.slice().reverse();
-			for (let i = out.length ? 1 : 0; i < pts.length; i++) { out.push(pts[i]); ord.push(o); }
+			// straight runs are only their two end points (70-220 px apart on the sheet); the
+			// lane slots, ramps and end joins work per point, so a lane change was spread over
+			// the whole chord as a long diagonal (Valley Lake, 187 St, Albany): densify them
+			const STEP = 8 * k;
+			for (let i = out.length ? 1 : 0; i < pts.length; i++) {
+				if (out.length) {
+					const a = out[out.length - 1], b = pts[i], n = Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP);
+					for (let m = 1; m < n; m++) { out.push([a[0] + (b[0] - a[0]) * m / n, a[1] + (b[1] - a[1]) * m / n]); ord.push(o); }
+				}
+				out.push(pts[i]); ord.push(o);
+			}
 		}
 		// pieces run seg.a -> seg.b in buildGraph's orientation
 		segPaths.set(s.id, out);

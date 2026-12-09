@@ -208,6 +208,28 @@ Thomas: street names from "both — with integration with city builder tools". T
   at it from below-left — with its letters and badge rotated too; interchanges stay upright (Albany, Kalamazoo). The block's corner
   sits on the dot's diagonal far enough out to clear the line. No 60° at all; bullet rows are placed after the names and step aside
   (Fey River's 1·2·◆2). 45 names rotated on Baker City. Preview `tools/previews/hertz_30deg_names.png`.
+- Export overnight polish (2026-12-08 night, Thomas: "define everything my map and the hertz map has… find every ugly point or code
+  that might make lines break"): a 23-check grader (`tools/mapgrade/grade.py FILE.svg [--list]`, rubric.md; renders from `buildAiDocument("hertz").toSVG()`) went from 12 to 20/23 on the frozen live data. Fixes:
+  `assignLocalSlots` rows must be mutual and beside, not past the other line's end, unless the same colour runs on (no pinch at stops;
+  Albany's 1/2 X gone); a partial corridor order keeps its known pair; `holdLoneLanes` (a lone lane keeps its offset); `schematic.js`
+  densifies straight runs (8 blocks) and shares a piece between two bends by sharpness (Kransfield kink); `aiDotsOnLanes` centres
+  capsules; `aiMergeHubs` crossing parts merge at the lines' meeting point sized to the lanes (Kalamazoo, Ebisu); terminal squares
+  reserved before labels and searched round a merged circle (none fit at Albany, like the PDF); unserved stations left off;
+  `routeIsSecondary` reads a "Monorail"/tram NAME on the sheet even with MTR type normal (export only); a light rail / cable stop whose
+  name starts (or is started by) a subway station's within 160 blocks ("Harold" / Harold Washington Library) prints no name of its own
+  (`schem.alias`, export only; never ferries — snapping them onto the subway dot dragged the Canarsie ferries along the C);
+  labels: half-step rings, leaders +80 cost, 30° names may also FALL (k 2), letters at the dot's end, padded boxes over both rows.
+  Left: Morgan 3 under the 1/2, Barnfield swap just outside the capsule, JKP leader, Sherwood two circles,
+  Route 19 over the D. Previews `tools/previews/hertz_night_before_after.png`, `hertz_night_after_full.png`. Dev-page renders only.
+- Export Albany light-rail knot (2026-12-09): subway lines are ~30 blocks wide on the sheet, so light rail beside them landed on them.
+  `applySchematic` (export only, `SCHEM_SHEET` = sheet scale + lane step set by `buildAiDocument`) → `bgClearance`: a light-rail stop
+  inside a main corridor moves to the nearest clear spot whose links cross the fewest main lines, ≥1.3 lanes from other stops (not
+  stops at a subway glyph, of a station with a subway part, or of ONE line riding along the main line — Route 19 keeps its lane); a
+  short link whose stop is drawn far from its track's end is drawn straight when that crosses no more main lines (not links touching
+  a ride-alongside stop). Background lanes now ramp like main lanes on the schematic (a 5-sample window flipped them). Background
+  labels try 6 rings and never sit nearer another stop of their own line. Tried and REMOVED: pushing every point of a light-rail line
+  off the corridors (zigzags), trimming a line to where it passes the glyph (no gain, bent Route 19), stronger simplification (Route 19
+  zigzag). Preview `tools/previews/hertz_albany_light_rail.png`. Dev-page renders only.
 
 ### MAP+ ROUND 2: BACKGROUND MODES EVERYWHERE, LANE FIXES, DIAMOND ROWS, PLACE TEXT, APM/BUS ROUTE KINDS (2026-12-08) — dev-page renders (run/mapdev) + whole-tree javac; route screen never opened in a client; NOT built/deployed, uncommitted
 

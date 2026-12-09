@@ -2136,6 +2136,101 @@ function smoothLightly(pts, passes = 1) {
  * itself at every station whose platforms sit laterally off the through track
  * (the "line goes back on itself" play-test report).
  */
+/**
+ * Export only: a main line is ~30 blocks wide on the sheet, so light rail running close
+ * beside one in the world lands ON it (Albany's light rail stops and tracks sat under the
+ * 1/2 and the A/D). `push(p)` moves a point out of every main corridor to the side it is
+ * on (a clear spot whose links cross the fewest main lines); `crossings` /
+ * `pathCrossings` count the main lines a link goes over. Points near a main station's glyph are left alone: lines run into the glyph there.
+ */
+function bgClearance(drawn, R, isBgPart) {
+	const k = 1 / SCHEM_SHEET.scale;                 // blocks per px
+	const unit = SCHEM_SHEET.lane * k, margin = (SCHEM_SHEET.width * 0.5 + 5) * k;
+	const mains = [];
+	for (const s of drawn) {
+		if (s.secondary) continue;
+		const q = R.segPaths.get(s.id);
+		if (q && q.length >= 2) mains.push({ q, bb: bboxOf(q) });
+	}
+	const hubs = [];
+	for (const [id] of state.parts) if (!isBgPart(id)) { const p = drawnPartPos(id); if (p) hubs.push(p); }
+	const reach = unit * 4;
+	const near = (p) => {
+		const out = [];
+		for (const m of mains) {
+			if (p[0] < m.bb[0] - reach || p[0] > m.bb[2] + reach || p[1] < m.bb[1] - reach || p[1] > m.bb[3] + reach) continue;
+			const r = nearestOnPolylineAt(p, m.q);
+			if (r.dist < reach) out.push(Object.assign(r, { m }));
+		}
+		return out;
+	};
+	const atHub = (p, r = 2.2) => hubs.some((h) => Math.hypot(h[0] - p[0], h[1] - p[1]) < unit * r);
+	// how far p is inside the main corridors (0 = clear), lanes counted where p is
+	const inside = (p) => {
+		const hits = near(p);
+		let worst = 0;
+		for (const h of hits) {
+			const lanes = hits.filter((o) => Math.abs(o.dist - h.dist) < unit * 0.6).length;
+			worst = Math.max(worst, lanes * unit * 0.5 + margin - h.dist);
+		}
+		return worst;
+	};
+	// main corridors a straight line a-b goes into (ends and glyphs excepted)
+	const crossings = (a, b) => {
+		const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(4, Math.ceil(L / (unit * 0.25)));
+		let c = 0, was = false;
+		for (let i = 1; i < n; i++) {
+			const q = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n];
+			const now = !atHub(q, 1.1) && inside(q) > 0;
+			if (now && !was) c++;
+			was = now;
+		}
+		return c;
+	};
+	// a stop inside a corridor goes to a clear spot round it (a stop wedged between two
+	// lines pushed out of one landed on the other): the nearest one whose links to the
+	// stops it is joined to cross the fewest main lines
+	const push = (p, nbrs, others) => {
+		const crowded = (q) => (others || []).some((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) < unit * 1.3);
+		if (atHub(p) || (inside(p) <= 0 && !crowded(p))) return null;
+		const step = unit * 0.25;
+		let best = null, firstR = Infinity;
+		for (let r = step; r <= unit * 6 && r <= firstR + unit * 2.5; r += step) {
+			for (let a = 0; a < 24; a++) {
+				const th = a / 24 * Math.PI * 2, q = [p[0] + Math.cos(th) * r, p[1] + Math.sin(th) * r];
+				if (inside(q) > 0 || atHub(q) || crowded(q)) continue;
+				firstR = Math.min(firstR, r);
+				let cost = r / unit;
+				for (const nb of nbrs || []) cost += 3 * crossings(q, nb);
+				if (!best || cost < best.cost) best = { q, cost };
+			}
+		}
+		return best ? best.q : null;
+	};
+	// main corridors a drawn path goes into
+	const pathCrossings = (pts) => {
+		let c = 0, was = false;
+		for (let i = 1; i < pts.length - 1; i++) {
+			const now = !atHub(pts[i], 1.1) && inside(pts[i]) > 0;
+			if (now && !was) c++;
+			was = now;
+		}
+		return c;
+	};
+	// true when every direction in dirs runs along the nearest main line at p
+	const along = (p, dirs) => {
+		if (!dirs.length) return false;
+		const hits = near(p);
+		if (!hits.length) return false;
+		hits.sort((x, y) => x.dist - y.dist);
+		const q = hits[0].m.q, i = clamp(Math.floor(hits[0].index), 0, q.length - 2);
+		const tx = q[i + 1][0] - q[i][0], tz = q[i + 1][1] - q[i][1], tl = Math.hypot(tx, tz) || 1;
+		return dirs.every((d) => Math.abs(d[0] * tx + d[1] * tz) / tl > 0.85);
+	};
+	return { push, crossings, pathCrossings, along, unit };
+}
+
+
 function snapEnds(pts, a, b) {
 	const n = pts.length;
 	if (n < 2) return pts;
@@ -2961,6 +3056,8 @@ function straightenSegments(all) {
 
 /** True while an export of a schematic look rebuilds the geometry. */
 let SCHEM_FORCE = false;
+/** While an export lays the map out: its scale (px per block) and a main line's lane step in px. */
+let SCHEM_SHEET = null;
 const SECONDARY_NAME = /light\s*rail|\blrt\b|monorail|tram|streetcar|people\s*mover/i;
 
 function schemWanted() {
@@ -2971,7 +3068,11 @@ function schemWanted() {
 function routeIsSecondary(rt) {
 	if (rt.mode && rt.mode !== "train") return true;
 	// apm / bus: route kinds set on the route screen (RouteKinds)
-	if (rt.routeType) return rt.routeType === "light_rail" || rt.routeType === "apm" || rt.routeType === "bus";
+	if (rt.routeType === "light_rail" || rt.routeType === "apm" || rt.routeType === "bus") return true;
+	// every route the server sends carries MTR's type, "normal" by default: on the printed
+	// sheet a route NAMED like a monorail / tram is still a background line ("Monorail"
+	// was a main line with terminal squares in the water); the live map keeps the type
+	if (rt.routeType && (rt.routeType !== "normal" || !SCHEM_FORCE)) return false;
 	return SECONDARY_NAME.test(firstLang(String(rt.name || "")));
 }
 
@@ -3030,6 +3131,7 @@ function applySchematic(all) {
 		partHexes.get(id).add(s.hex);
 	}
 	const isBgPart = (id) => partHexes.has(id) && [...partHexes.get(id)].every((h) => bg.has(h));
+	const atGlyph = new Set();                // background parts drawn at their subway glyph
 	for (const [id, rec] of state.parts) {
 		if (!isBgPart(id)) continue;
 		let best = null, bd = 160;
@@ -3039,7 +3141,68 @@ function applySchematic(all) {
 			if (d < bd) { bd = d; best = oid; }
 		}
 		const to = best && drawnPartPos(best);
-		if (to) state.schem.pos.set(id, to);
+		if (to) { state.schem.pos.set(id, to); atGlyph.add(id); }
+	}
+	// on the printed sheet a light rail / cable car stop that is ANOTHER station named as the
+	// start of a subway station's name close by, or the other way round ("Harold" beside
+	// "Harold Washington Library", "Snowy Peaks Subway Interchange") is that
+	// station's stop: it keeps its own square where its line runs (moving it onto the subway
+	// dot bent the line into a spike) but prints no second name. Only light rail: a ferry
+	// pier ("Canarsie Island", "Dyckman Pools") is a place of its own.
+	const nameKey = (st) => firstLang(String((st && st.name) || "")).toLowerCase().replace(/[^a-z0-9 ]+/g, "").trim();
+	const startsName = (bgSt, mainSt) => {
+		const x = nameKey(bgSt), y = nameKey(mainSt);
+		return !!x && !!y && (x === y || y.startsWith(x + " ") || x.startsWith(y + " "));
+	};
+	const boatPart = new Set();
+	for (const s of drawn) if (s.mode === "boat") { boatPart.add(s.partA); boatPart.add(s.partB); }
+	state.schem.alias = new Map();            // bg station id -> station whose name it starts
+	if (SCHEM_FORCE) for (const [id, rec] of state.parts) {
+		if (!isBgPart(id) || boatPart.has(id)) continue;
+		for (const [oid, orec] of state.parts) {
+			if (orec.station.id === rec.station.id || !partHexes.has(oid) || isBgPart(oid) || !startsName(rec.station, orec.station)) continue;
+			if (Math.hypot(orec.part.x - rec.part.x, orec.part.z - rec.part.z) < 160) { state.schem.alias.set(rec.station.id, orec.station.id); break; }
+		}
+	}
+	const clear = SCHEM_FORCE && SCHEM_SHEET ? bgClearance(drawn, R, isBgPart) : null;
+	const alongside = new Set();              // stops left on a line that rides beside a main line
+	const nbrOf = new Map();
+	for (const s of drawn) {
+		if (!s.secondary || s.mode === "boat") continue;
+		for (const [x, y] of [[s.partA, s.partB], [s.partB, s.partA]]) {
+			if (!nbrOf.has(x)) nbrOf.set(x, new Set());
+			nbrOf.get(x).add(y);
+		}
+	}
+	if (clear) {
+		// a stop of a station that also has a subway part keeps its place beside it (moving it
+		// drew a stray transfer stub at Kamiezoo)
+		const mainStation = new Set();
+		for (const [id, rec] of state.parts) if (partHexes.has(id) && !isBgPart(id)) mainStation.add(rec.station.id);
+		const free = [...state.parts.keys()].filter((id) => isBgPart(id) && !atGlyph.has(id) && !boatPart.has(id) && !mainStation.has(state.parts.get(id).station.id));
+		// directions a part's background lines leave it in, on the sheet
+		const leaving = new Map();
+		for (const s of drawn) {
+			if (!s.secondary || s.mode === "boat") continue;
+			const w = resamplePolyline(s.drawPts, 24).map((p) => R.warp(p[0], p[1]));
+			for (const [id, i0, i1] of [[s.partA, 0, 2], [s.partB, w.length - 1, w.length - 3]]) {
+				const dx = w[i1][0] - w[i0][0], dz = w[i1][1] - w[i0][1], l = Math.hypot(dx, dz);
+				if (l < 1e-6) continue;
+				if (!leaving.has(id)) leaving.set(id, []);
+				leaving.get(id).push([dx / l, dz / l]);
+			}
+		}
+		for (const id of free) {
+			// a stop of ONE line that runs ALONG the main line it sits on stays on its own line
+			// beside it (Route 19's stops beside the D); where two light rail lines meet the
+			// stop is moved (Daisy Lane sat on the 1)
+			const p0 = drawnPartPos(id);
+			if (p0 && (partHexes.get(id) || new Set()).size <= 1 && clear.along(p0, leaving.get(id) || [])) { alongside.add(id); continue; }
+			const nbrs = [...(nbrOf.get(id) || [])].map((o) => drawnPartPos(o)).filter(Boolean);
+			const others = free.filter((o) => o !== id && state.parts.get(o).station.id !== state.parts.get(id).station.id).map((o) => drawnPartPos(o)).filter(Boolean);
+			const p = drawnPartPos(id), q = p && clear.push(p, nbrs, others);
+			if (q) state.schem.pos.set(id, q);
+		}
 	}
 	for (const s of drawn) {
 		const raw = s.drawPts;
@@ -3060,7 +3223,18 @@ function applySchematic(all) {
 				pts = resamplePolyline(smoothLightly(resamplePolyline(keep.map((i) => pts[i]), 40), boat ? 6 : 5), 60);
 			}
 			const a = drawnPartPos(s.partA), b = drawnPartPos(s.partB);
+			const moved = a && b ? Math.max(Math.hypot(pts[0][0] - a[0], pts[0][1] - a[1]), Math.hypot(pts[pts.length - 1][0] - b[0], pts[pts.length - 1][1] - b[1])) : 0;
 			if (a && b) snapEnds(pts, a, b);
+			// a short light rail link whose stop is drawn far from where its track ends (at a
+			// subway glyph, or moved off a main line) is a straight line on the sheet when that
+			// crosses no more main lines: snapping a tiny wiggly link that far left hooks
+			// (Albany). A link whose stops sit where its track is, or that rides beside a main
+			// line, keeps its real curve (Route 19 into Kalamazoo).
+			const chord = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+			if (clear && a && b && s.mode !== "boat" && !alongside.has(s.partA) && !alongside.has(s.partB) && chord < clear.unit * 6 && moved > Math.max(chord * 0.25, clear.unit * 0.6)
+				&& clear.crossings(a, b) <= clear.pathCrossings(pts)) {
+				pts = resamplePolyline([a, b], pts.length);
+			}
 		}
 		s.rawDraw = raw;
 		s.rawBbox = bboxOf(raw);
@@ -3520,6 +3694,8 @@ function assignLocalSlots(drawn) {
 		}
 	}
 	const reach = Math.ceil((SLOT_TOL + SAMPLE_STEP) / GRID_CELL);
+	const byHex = new Map();
+	for (const s of drawn) { if (!byHex.has(s.hex)) byHex.set(s.hex, []); byHex.get(s.hex).push(s); }
 	for (const s of drawn) {
 		const pts = s.drawPts || s.pts;
 		const raw = new Array(pts.length), rows = new Array(pts.length);
@@ -3546,8 +3722,46 @@ function assignLocalSlots(drawn) {
 						// beside means beside along the way too: two lines that only TOUCH at a
 						// station (one arriving, the other leaving the other way) are not a row
 						// (West Town's 1 and 2 swapped sides under the capsule over that)
-						if (pointPolylineDist(p, o.seg.drawPts || o.seg.pts) <= SLOT_TOL
-							&& pointPolylineDist(inwardProbe(pts, i, SLOT_TOL * 3), o.seg.drawPts || o.seg.pts) <= SLOT_TOL * 1.5) {
+						// ...and the probe a little way in must lie BESIDE the other line, not past
+						// its end (Albany's B starts at the Top level 31 blocks off and joined the
+						// 1/2's row there, crossing them over)
+						const qq = o.seg.drawPts || o.seg.pts;
+						const probe = inwardProbe(pts, i, SLOT_TOL * 3);
+						// past the other line's end is fine where the same colour runs on in its next
+						// segment (a point just past Fey River probed back across the station: the 2
+						// dropped out of the 1's row there, a pinch at every stop); where the other
+						// line really parts away (the L and 2 out of LavaLand) the row ends
+						const sameColourOn = () => (byHex.get(o.seg.hex) || []).some((r) => r !== o.seg && pointPolylineDist(probe, r.drawPts || r.pts) <= SLOT_TOL * 1.5);
+						const besideNotPast = () => {
+							let bd = Infinity, bt = 0, bk = 1;
+							for (let k = 1; k < qq.length; k++) {
+								const ax = qq[k - 1][0], az = qq[k - 1][1], ex = qq[k][0] - ax, ez = qq[k][1] - az;
+								const t = clamp(((probe[0] - ax) * ex + (probe[1] - az) * ez) / ((ex * ex + ez * ez) || 1), 0, 1);
+								const dd = (ax + ex * t - probe[0]) ** 2 + (az + ez * t - probe[1]) ** 2;
+								if (dd < bd) { bd = dd; bt = t; bk = k; }
+							}
+							if (Math.sqrt(bd) > SLOT_TOL * 1.5) return sameColourOn();
+							return !((bk === 1 && bt <= 0) || (bk === qq.length - 1 && bt >= 1)) || sameColourOn();
+						};
+						// and the same seen from the other line, so both agree on the row (Albany's
+						// B counted the 1/2 as its row while they did not count it: B drew on the 2)
+						const besideBack = () => {
+							let bj = 0, bd = Infinity;
+							for (let k = 0; k < qq.length; k++) { const dd = (qq[k][0] - p[0]) ** 2 + (qq[k][1] - p[1]) ** 2; if (dd < bd) { bd = dd; bj = k; } }
+							// probed BOTH ways along the other line: a line running through this
+							// station (the 2 at Fey River) is beside the next segment one way only
+							for (const st of [1, -1]) {
+								let k2 = bj, d2 = SLOT_TOL * 3, q2 = qq[bj];
+								while (k2 + st >= 0 && k2 + st < qq.length) {
+									const a2 = qq[k2], b2 = qq[k2 + st], l2 = Math.hypot(b2[0] - a2[0], b2[1] - a2[1]);
+									if (l2 >= d2) { q2 = [a2[0] + (b2[0] - a2[0]) * d2 / l2, a2[1] + (b2[1] - a2[1]) * d2 / l2]; d2 = 0; break; }
+									d2 -= l2; k2 += st; q2 = b2;
+								}
+								if (d2 === 0 && pointPolylineDist(q2, pts) <= SLOT_TOL * 1.5) return true;
+							}
+							return false;
+						};
+						if (pointPolylineDist(p, qq) <= SLOT_TOL && besideNotPast() && besideBack()) {
 							row.set(o.seg.hex, o.seg.colorInt); nbrs.push(o.seg);
 							// which side of this line the other track really runs on (a split
 							// station's lines leave it from opposite ends of the capsule)
@@ -3576,8 +3790,8 @@ function assignLocalSlots(drawn) {
 			// the corridor's crossing-avoiding order, when it knows every colour in this
 			// row; a row of lines the layout did not bundle falls back to colour order,
 			// the one order every ribbon in it agrees on
-			let lo = s.laneOrder && s.laneOrder[i];
-			if (lo) for (const h of row.keys()) if (!lo.includes(h)) { lo = null; break; }
+			let lo = s.laneOrder && s.laneOrder[i], loPart = null;
+			if (lo) for (const h of row.keys()) if (!lo.includes(h)) { loPart = lo; lo = null; break; }
 			// no order of its own for this row: borrow a neighbour's that knows every colour
 			// in it (turned to this ribbon's direction), or the two would pick one lane
 			if (!lo && s.schem && !s.secondary) {
@@ -3592,6 +3806,13 @@ function assignLocalSlots(drawn) {
 					lo = (qb[0] - qa[0]) * tx + (qb[1] - qa[1]) * tz >= 0 ? l2 : l2.slice().reverse();
 					break;
 				}
+			}
+			// still none: keep the part of the corridor's order it knows and put the other
+			// colours on the side their tracks run (the known pair can no longer flip)
+			if (!lo && loPart && s.schem && !s.secondary) {
+				const known = loPart.filter((h) => row.has(h)), lt = [], rt = [];
+				for (const h of row.keys()) if (!known.includes(h)) ((sideOf.get(h) || 0) < 0 ? lt : rt).push(h);
+				if (known.length >= 2 && known.includes(s.hex)) lo = [...lt, ...known, ...rt];
 			}
 			const rank = (h) => lo.indexOf(h);
 			// schematic main lines draw in their own direction (offSign 1), so colour order
@@ -3622,10 +3843,11 @@ function assignLocalSlots(drawn) {
 			raw[i] = before - (order.length - 1) / 2;
 		}
 		const n = raw.length, slots = new Array(n);
-		if (s.schem && !s.secondary) {
+		if (s.schem) {
 			// schematic sheet: a lane change (a line joining, leaving or swapping sides)
 			// slides over SCHEM_LANE_RAMP blocks of line, triangle-weighted, so it reads
-			// as a calm diagonal instead of a jog at the station where it happens
+			// as a calm diagonal instead of a jog at the station where it happens (light
+			// rail too: a 5-sample window let a short link's lane flip back and forth)
 			const cum = [0];
 			for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
 			const ramp = SCHEM_LANE_RAMP * Math.max(0.15, (state.networkBox ? Math.max(state.networkBox.maxX - state.networkBox.minX, state.networkBox.maxZ - state.networkBox.minZ) : 6700) / 6700);
@@ -3650,6 +3872,7 @@ function assignLocalSlots(drawn) {
 		s.count = Math.max(s.count, widest);
 	}
 	joinSchematicLanes(drawn);
+	holdLoneLanes(drawn);
 }
 
 /**
@@ -3659,6 +3882,80 @@ function assignLocalSlots(drawn) {
  * in one frame (offsets are along each ribbon's own left normal), and the move fades
  * out over SCHEM_LANE_RAMP blocks of line.
  */
+/**
+ * Schematic sheet: a line running ALONE between stations keeps the lane it had beside its
+ * partner instead of sliding back to the centre a little after the station (the 1 east of
+ * Valley Lake, the 3 east of 187 St stepped half a lane on a diagonal). A chain of lone
+ * segments of one colour takes the offset of its end that meets a row; when both ends meet
+ * rows it slides evenly along the whole chain.
+ */
+function holdLoneLanes(drawn) {
+	const lone = (s) => s.schem && !s.secondary && s.slots && s.rowsAt && s.rowsAt.every((r) => r <= 1);
+	const at = new Map();                      // part|hex -> lone segments ending there
+	for (const s of drawn) {
+		if (!lone(s)) continue;
+		for (const part of [s.partA, s.partB]) {
+			const k = part + "|" + s.hex;
+			if (!at.has(k)) at.set(k, []);
+			at.get(k).push(s);
+		}
+	}
+	// a part where this colour is in a row too (a non-lone segment of it ends there)
+	const rowAt = new Set();
+	for (const s of drawn) if (s.schem && !s.secondary && s.slots && !lone(s)) { rowAt.add(s.partA + "|" + s.hex); rowAt.add(s.partB + "|" + s.hex); }
+	const done = new Set();
+	for (const s0 of drawn) {
+		if (!lone(s0) || done.has(s0)) continue;
+		// walk the chain both ways through parts where only this colour's two lone segments meet
+		const chain = [{ s: s0, fwd: true }];
+		done.add(s0);
+		const walk = (part, prepend) => {
+			for (;;) {
+				const k = part + "|" + s0.hex;
+				if (rowAt.has(k)) return;
+				const nx = (at.get(k) || []).filter((o) => !done.has(o));
+				if (nx.length !== 1 || (at.get(k) || []).length !== 2) return;
+				const o = nx[0]; done.add(o);
+				const fwd = prepend ? o.partB === part : o.partA === part;
+				if (prepend) chain.unshift({ s: o, fwd }); else chain.push({ s: o, fwd });
+				part = o.partA === part ? o.partB : o.partA;
+			}
+		};
+		walk(s0.partB, false);
+		walk(s0.partA, true);
+		// chain in travel order: each item's slots read along fwd
+		const first = chain[0], last = chain[chain.length - 1];
+		const slotAt = (it, start) => {
+			const sl = it.s.slots, i = (start === it.fwd) ? 0 : sl.length - 1;
+			// the slot is drawn on the ribbon's own normal: reading against travel flips it
+			return sl[i] * (it.fwd ? 1 : -1);
+		};
+		const vA = slotAt(first, true), vB = slotAt(last, false);
+		const endA = first.fwd ? first.s.partA : first.s.partB, endB = last.fwd ? last.s.partB : last.s.partA;
+		const joinA = rowAt.has(endA + "|" + s0.hex), joinB = rowAt.has(endB + "|" + s0.hex);
+		if (!joinA && !joinB) continue;
+		// lengths along the chain
+		let total = 0;
+		const lens = chain.map((it) => {
+			const p = it.s.drawPts || it.s.pts, c = [0];
+			for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+			total += c[c.length - 1];
+			return c;
+		});
+		if (total < 1) continue;
+		let acc = 0;
+		chain.forEach((it, ci) => {
+			const c = lens[ci], L = c[c.length - 1], sl = it.s.slots;
+			for (let i = 0; i < sl.length; i++) {
+				const along = acc + (it.fwd ? c[i] : L - c[i]);
+				const v = joinA && joinB ? vA + (vB - vA) * along / total : joinA ? vA : vB;
+				sl[i] = v * (it.fwd ? 1 : -1);
+			}
+			acc += L;
+		});
+	}
+}
+
 function joinSchematicLanes(drawn) {
 	const ends = new Map();
 	for (const s of drawn) {
@@ -4407,7 +4704,15 @@ async function buildAiDocument(lookKey) {
 	const relayout = !!look.schematic && !state.schem && typeof window !== "undefined" && !!window.Schematic;
 	// the 2026 MTA look: every line dead straight at 0 / 45 / 90 degrees (mtamap.js)
 	const mta = look.layout === "mta" && !relayout && typeof window !== "undefined" && !!window.MtaMap;
-	if (relayout) { SCHEM_FORCE = true; prepareGeometry(); }
+	if (relayout) {
+		// the layout needs the sheet's line width to keep light rail off the subway lines
+		const sv = state.view, se = AI_EXPORT;
+		state.view = Object.assign({}, sv, { scale }); AI_EXPORT = { look };
+		const w = ribbonWidth();
+		state.view = sv; AI_EXPORT = se;
+		SCHEM_SHEET = { scale, lane: w + Math.max(0.6, w * 0.16), width: w };
+		SCHEM_FORCE = true; prepareGeometry();
+	}
 	if (mta) { window.MtaMap.active = true; window.MtaMap.begin(); prepareGeometry(); }
 	const saved = { view: state.view, palette: PALETTE, selection: state.selection };
 	const measure = document.createElement("canvas").getContext("2d");
@@ -4472,7 +4777,7 @@ async function buildAiDocument(lookKey) {
 		AI_WATER = null;
 		aiPartNames = null;
 		aiBulletOwner = "";
-		if (relayout) { SCHEM_FORCE = false; prepareGeometry(); }
+		if (relayout) { SCHEM_FORCE = false; SCHEM_SHEET = null; prepareGeometry(); }
 		if (mta) { window.MtaMap.active = false; window.MtaMap.end(); state.schem = null; prepareGeometry(); }
 		invalidateStatic();              // hit boxes and label obstacles were the page's
 	}
@@ -4513,6 +4818,34 @@ function aiDotsOnLanes() {
 	for (const gl of state.glyphs) {
 		// one subway line (a background line calling here too still counts as one)
 		const own = gl.bg ? [] : gl.colors.filter((h) => !bgHexSet().has(h));
+		// a capsule of 2+ lines sits across ITS lanes, not on the corridor centre: when the
+		// row's lanes all lie to one side (Barnfield's 3/4) it hung beside them
+		if (own.length >= 2 && gl.capsule && !gl.mergeR) {
+			const per = [];
+			for (const h of own) {
+				const list = ends.get(gl.partId + "|" + h);
+				if (!list || !list.length) continue;
+				let x = 0, y = 0;
+				for (const p of list) { x += p[0]; y += p[1]; }
+				per.push([x / list.length, y / list.length]);
+			}
+			if (per.length < 2) continue;
+			let a = per[0], b = per[1], far = -1;
+			for (const p of per) for (const q of per) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > far) { far = d; a = p; b = q; } }
+			const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+			const [sx, sy] = worldToScreen(gl.x, gl.z);
+			if (Math.hypot(cx - sx, cy - sy) > unit * 3 || far > unit * (own.length + 1)) continue;
+			// across the lanes: the capsule's long axis runs from lane a to lane b
+			if (far > unit * 0.5) gl.dir = [(b[1] - a[1]) / far, -(b[0] - a[0]) / far];
+			const ox = gl.x, oz = gl.z;
+			[gl.x, gl.z] = screenToWorld(cx, cy);
+			for (const o of state.glyphs) if (o.bg && o.stationId === gl.stationId && Math.hypot(o.x - ox, o.z - oz) < 0.5) { o.x = gl.x; o.z = gl.z; }
+			for (const w of state.walks) {
+				if (Math.hypot(w.ax - ox, w.az - oz) < 0.5) { w.ax = gl.x; w.az = gl.z; }
+				if (Math.hypot(w.bx - ox, w.bz - oz) < 0.5) { w.bx = gl.x; w.bz = gl.z; }
+			}
+			continue;
+		}
 		if (own.length !== 1) continue;
 		const list = ends.get(gl.partId + "|" + own[0]);
 		if (!list || !list.length) continue;
@@ -4555,7 +4888,13 @@ function aiMergeHubs() {
 		const find = (i) => group[i] === i ? i : (group[i] = find(group[i]));
 		for (let i = 0; i < sc.length; i++) for (let j = i + 1; j < sc.length; j++) {
 			const d = Math.hypot(sc[i].p[0] - sc[j].p[0], sc[i].p[1] - sc[j].p[1]);
-			if (d < Math.max(sc[i].r, sc[j].r) + Math.min(sc[i].r, sc[j].r) * 0.5) group[find(i)] = find(j);
+			// overlapping glyphs merge; so do parts nearly touching when the station has 3+
+			// (Kalamazoo's 4 / 19 / A-D dots and their zigzag of bars: one circle on the PDF)
+			// ...and two parts whose lines CROSS there (Kalamazoo: the 4 across the A/D)
+			const di = sc[i].gl.dir, dj = sc[j].gl.dir;
+			const crossing = !!(di && dj) && Math.abs(di[0] * dj[1] - di[1] * dj[0]) > 0.5;
+			const lim = crossing ? sc[i].r + sc[j].r + w * 2.6 : sc.length >= 3 ? sc[i].r + sc[j].r + w * 1.6 : Math.max(sc[i].r, sc[j].r) + Math.min(sc[i].r, sc[j].r) * 0.5;
+			if (d < lim) { group[find(i)] = find(j); if (crossing) sc[i].cross = sc[j].cross = true; }
 		}
 		const clusters = new Map();
 		sc.forEach((e, i) => { const k = find(i); if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(e); });
@@ -4566,8 +4905,46 @@ function aiMergeHubs() {
 			x /= wt; y /= wt;
 			let R = 0;
 			for (const e of c) R = Math.max(R, Math.hypot(e.p[0] - x, e.p[1] - y) + e.r);
+			// parts on crossing lines: ONE circle where their lines meet (least-squares
+			// meeting point of every part's line), just big enough for the lanes through it —
+			// a circle round all the dots was as big as Albany's (Ebisu, Kalamazoo)
+			const lined = c.filter((e) => e.gl.dir && Number.isFinite(e.gl.dir[0]));
+			if (lined.length >= 2 && lined.some((e) => e.cross || c.length >= 3)) {
+				let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+				for (const e of lined) {
+					const [dx, dy] = e.gl.dir, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+					const m11 = 1 - ux * ux, m12 = -ux * uy, m22 = 1 - uy * uy;
+					a11 += m11; a12 += m12; a22 += m22;
+					b1 += m11 * e.p[0] + m12 * e.p[1]; b2 += m12 * e.p[0] + m22 * e.p[1];
+				}
+				const det = a11 * a22 - a12 * a12;
+				if (det > 0.15 * lined.length * lined.length / 4) {
+					const ix = (b1 * a22 - b2 * a12) / det, iy = (a11 * b2 - a12 * b1) / det;
+					const gap = Math.max(0.6, w * 0.16), r0 = 6 * s;
+					let R2 = r0 * 1.45;
+					for (const e of lined) {
+						const [dx, dy] = e.gl.dir, l = Math.hypot(dx, dy) || 1;
+						const off = Math.abs(-(dy / l) * (ix - e.p[0]) + (dx / l) * (iy - e.p[1]));
+						// lanes side by side here: the widest row arriving (1/2/C/E at Albany is two
+						// rows of two crossing, not four abreast)
+						const nc = (e.gl.colors || []).filter((h) => !bgHexSet().has(h)).length;
+						const n = Math.max(1, nc <= 2 ? nc : Math.min(nc, Math.max(2, e.gl.spread || 2)));
+						R2 = Math.max(R2, off + (n - 1) / 2 * (w + gap) + w / 2 + 3 * s);
+					}
+					// the circle may sit a little off the parts' own dots: the PDF puts Ebisu's
+					// capsule right on the 3 x B/D crossing
+					const reach = Math.max(...c.map((e) => Math.hypot(e.p[0] - ix, e.p[1] - iy)));
+					if (Number.isFinite(ix) && reach < R2 + w * 5 && R2 < R) { x = ix; y = iy; R = R2; }
+				}
+			}
 			const head = c.reduce((a, b) => (b.r > a.r ? b : a));
+			const old = c.map((e) => [e.gl.x, e.gl.z]);
 			[head.gl.x, head.gl.z] = screenToWorld(x, y);
+			// the bars between the merged parts shrink to nothing (Kalamazoo's bar poked out)
+			for (const wk of state.walks) {
+				if (old.some((o) => Math.hypot(wk.ax - o[0], wk.az - o[1]) < 0.5)) { wk.ax = head.gl.x; wk.az = head.gl.z; }
+				if (old.some((o) => Math.hypot(wk.bx - o[0], wk.bz - o[1]) < 0.5)) { wk.bx = head.gl.x; wk.bz = head.gl.z; }
+			}
 			head.gl.mergeR = R;
 			for (const e of c) if (e !== head) e.gl.mergedInto = head.gl;
 		}
@@ -4629,12 +5006,23 @@ function aiDrawLabels(g, look, W, H) {
 		return n;
 	};
 	const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-	const dots = state.glyphs.map((gl) => {
+	// a light rail stop whose name starts a subway station's beside it (applySchematic's
+	// alias) is that station's stop: its square stays an obstacle, it prints no name
+	const aliasOf = (state.schem && state.schem.alias) || new Map();
+	const dots = state.glyphs.filter((gl) => (gl.colors || []).length).map((gl) => {
 		const [x, y] = worldToScreen(gl.x, gl.z);
 		const r = (gl.bg ? (gl.drawR || 3) : Math.max(6 * uiScale(), gl.drawR || 0)) + 1.5;
 		return { gl, x, y, r, box: [x - r, y - r, x + r, y + r] };
 	});
 	const placed = [];
+	// the spot straight past each line end is the terminal square's (drawn later): no name there
+	const reserved = new Set();
+	if (look.lineBullets && !state.prefs.hideBullets)
+		for (const sp of aiTerminalSpots(look)) {
+			const b = aiTerminalBox(look, sp);
+			if (lineHits(b) || dots.some((o) => o.gl !== sp.gl && hit(b, o.box))) continue;
+			placed.push(b); reserved.add(b);
+		}
 	const colorInt = (hex) => { const l = state.lines.get(hex); return l ? l.colorInt : 0; };
 	const order = dots.slice().sort((a, b) => (!!a.gl.bg !== !!b.gl.bg ? (a.gl.bg ? 1 : -1)
 		: a.gl.main !== b.gl.main ? (a.gl.main ? -1 : 1) : b.gl.weight - a.gl.weight));
@@ -4678,7 +5066,7 @@ function aiDrawLabels(g, look, W, H) {
 	}
 	for (const d of order) {
 		const gl = d.gl;
-		if (nameDot.get(gl.stationId) !== gl) continue;
+		if (nameDot.get(gl.stationId) !== gl || aliasOf.has(gl.stationId)) continue;
 		// a station is a background stop only when every part of it is
 		const lbg = !!gl.bg && [...(stationHexes.get(gl.stationId) || [])].every((h) => bgHex.has(h));
 		const size = (lbg ? 10 : gl.weight >= 3 ? 16 : 14.5) * s * labelScale();
@@ -4748,10 +5136,12 @@ function aiDrawLabels(g, look, W, H) {
 		const rotPref = rotOk && flat && !gl.capsule && !gl.mergeR && gl.weight < 3
 			&& hexes.filter((h) => !bgHex.has(h)).length <= 1;
 		// a background stop's name sits right by its dot or not at all (no leader lines)
-		for (let ring = 0; ring < (lbg ? 2 : 14) && !(best && best.cost < 6); ring++) {
-			const dist0 = d.r + pad + ring * size * 0.8;
+		// half-steps out (a name beside a two-lane row needs just past the far lane, not a whole
+		// step further: Muck Shower hung on a leader, Fey River lost its 30-degree name)
+		for (let ring = 0; ring < (lbg ? 6 : 28) && !(best && best.cost < 6 && (!rotPref || best.rot || ring > 4)); ring++) {
+			const dist0 = d.r + pad + ring * size * 0.4;
 			for (let vi = 0; vi < variants.length; vi++) {
-			const { bw, bh } = dims(vi);
+			const { bw, bh, h1 } = dims(vi);
 			for (const an of anchors) {
 			const aDist = dist0 - d.r + an.r;
 			for (const [dx, dy, pref1] of DIRS) {
@@ -4764,35 +5154,66 @@ function aiDrawLabels(g, look, W, H) {
 				if (box[0] < 6 || box[1] < 6 || box[2] > W - 6 || box[3] > H - 6) hard++;
 				for (const p of placed) if (hit(box, p)) hard++;
 				for (const o of dots) if (o !== an && hit(box, o.box)) hard++;
+				// a light rail stop's name never sits nearer another stop of its own line than its
+				// own dot (Jefferson Avenue's name read as Washington Avenue's)
+				if (lbg && AI_EXPORT && AI_EXPORT.look.lineBullets) {
+					const bd = (o) => Math.hypot(Math.max(box[0] - o.x, 0, o.x - box[2]), Math.max(box[1] - o.y, 0, o.y - box[3]));
+					const own = bd(an), mine = stationHexes.get(gl.stationId) || new Set();
+					for (const o of dots) {
+						if (o === an || o.gl.stationId === gl.stationId || bd(o) >= own - 1) continue;
+						if ([...(stationHexes.get(o.gl.stationId) || [])].some((h) => mine.has(h))) { hard++; break; }
+					}
+				}
 				// a printed label stays by its dot: crossing a line costs less than a long leader
-				const cost = hard * 1000 + lineHits(box) * 3 + pref + ring * (AI_EXPORT && AI_EXPORT.look.lineBullets ? 16 : 7) + vi * 5;
+				// a leader line (ring 6+) is the hand map's last resort: a name crossing a thin
+				// line by its dot reads better than one hung off a long hairline
+				const cost = hard * 1000 + lineHits(box) * 3 + pref + ring * (AI_EXPORT && AI_EXPORT.look.lineBullets ? 8 : 3.5) + vi * 5
+					+ (ring >= 6 && AI_EXPORT && AI_EXPORT.look.lineBullets ? 80 : 0);
 				if (!best || cost < best.cost) best = { cost, hard, box, x0, y0, dx, ring, vi, an };
 			}
 			}
 			// the hand map's answer to an east-west line: the name set at 30 degrees, rising
 			// from the dot above the line or rising INTO it from below. Never 60 (Thomas: "60
 			// is unpleasurable") — the bullet rows are placed after the names and step aside.
-			if (rotOk && ring <= 2) {
+			if (rotOk && ring <= 4) {
 				for (const [deg, extra] of [[30, 0]]) {
 				const th = deg * Math.PI / 180;
 				const ux = Math.cos(th), uy = -Math.sin(th), vx = Math.sin(th), vy = Math.cos(th);
 				// clear of its own glyph (a capsule reaches further than its radius)
-				const off = d.r * (gl.capsule ? 1.9 : 1) + pad * 0.6 + ring * size * 0.5;
+				const off = d.r * (gl.capsule ? 1.9 : 1) + pad * 0.6 + ring * size * 0.25;
 				// a plain stop on the run prefers it; anything else only where the upright
 				// names would need a far ring or a leader
-				for (const [k, pref0] of rotPref ? [[0, -1], [1, 1.5]] : [[0, 30], [1, 33]]) {
+				// k 2: FALLING at 30 degrees from the dot, below the line (the PDF's "John Kennedy
+				// Peninsula", "Redwood Forest"), the letters under its start by the dot
+				for (const [k, pref0] of rotPref ? [[0, -1], [1, 1.5], [2, -0.5]] : [[0, 30], [1, 33], [2, 34]]) {
 					const pref = pref0 + extra;
+					const thk = k === 2 ? -th : th;
+					const ux = Math.cos(thk), uy = -Math.sin(thk), vx = Math.sin(thk), vy = Math.cos(thk);
 					// k 0: the block's lower-left corner sits on the dot's diagonal, far enough
 					// out to clear the line (the small service letters under the name touched it);
 					// k 1: its upper-right corner, the name ending at the dot from below-left
-					const offL = Math.max(off, (d.r + 1.5) / Math.sin(th) + ring * size * 0.5);
-					const ox = k === 0 ? d.x + ux * offL - vx * bh : d.x - ux * (offL + bw);
-					const oy = k === 0 ? d.y + uy * offL - vy * bh : d.y - uy * (offL + bw);
+					const offL = Math.max(off, (d.r + 1.5) / Math.sin(th) + ring * size * 0.25);
+					const ox = k === 0 ? d.x + ux * offL - vx * bh : k === 2 ? d.x + ux * offL : d.x - ux * (offL + bw);
+					const oy = k === 0 ? d.y + uy * offL - vy * bh : k === 2 ? d.y + uy * offL : d.y - uy * (offL + bw);
+					// small squares along BOTH rows of the block (the name, then the letters
+					// under it): one row of boxes down the middle missed the letters, which
+					// then sat on the next lane (Fey River) or a terminal square (Armory)
 					const boxes = [];
-					const side = bh * 0.8;
-					for (let t = bh * 0.4; t <= bw - bh * 0.4 + 1e-6; t += bh * 0.5) {
-						const cx = ox + ux * t + vx * bh / 2, cy = oy + uy * t + vy * bh / 2;
-						boxes.push([cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2]);
+					const rows2 = h2 && h1 ? [[h1 / 2, h1 * 0.95], [h1 + (bh - h1) / 2, (bh - h1) + 2]] : [[bh / 2, bh * 0.9]];
+					for (const [vo, side] of rows2) {
+						// the letters row sits at the dot's end of the name: under its start when
+						// the name rises from the dot, under its END when it ends at the dot (k 1)
+						const second = vo > bh * 0.6, rowLen = second ? w2 + 2 : bw, rowAt = second && k === 1 ? bw - w2 - 2 : 0;
+						// evenly from end to end, both ends always covered (stepping from the start
+						// stopped short of the badge at the row's end)
+						const t1 = Math.max(side / 2, rowLen - side / 2), nB = Math.max(1, Math.ceil((t1 - side / 2) / (side * 0.6)) + 1);
+						for (let q = 0; q < nB; q++) {
+							const t = rowAt + (nB === 1 ? side / 2 : side / 2 + (t1 - side / 2) * q / (nB - 1));
+							const cx = ox + ux * t + vx * vo, cy = oy + uy * t + vy * vo;
+							// padded like an upright block (2 / 1.5): a place name stopped 1 px short
+							// of the rotated badge's corner and touched it (Towpath at Atlantic)
+							boxes.push([cx - side / 2 - 2, cy - side / 2 - 1.5, cx + side / 2 + 2, cy + side / 2 + 1.5]);
+						}
 					}
 					let hard = 0, lh = 0;
 					for (const b of boxes) {
@@ -4801,10 +5222,10 @@ function aiDrawLabels(g, look, W, H) {
 						for (const o of dots) if (o !== d && hit(b, o.box)) hard++;
 						lh += lineHits(b);
 					}
-					const cost = hard * 1000 + lh * 3 + pref + ring * 16 + vi * 5;
+					const cost = hard * 1000 + lh * 3 + pref + ring * 8 + vi * 5;
 					if (!best || cost < best.cost) {
 						const bb = boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
-						best = { cost, hard, box: bb, boxes, x0: 0, y0: 0, dx: 1, ring: 0, vi, rot: [ox, oy, th] };
+						best = { cost, hard, box: bb, boxes, x0: 0, y0: 0, dx: k === 1 ? -1 : 1, ring: 0, vi, rot: [ox, oy, thk] };
 					}
 				}
 				}
@@ -4820,7 +5241,7 @@ function aiDrawLabels(g, look, W, H) {
 		const align = best.dx > 0.1 ? "left" : best.dx < -0.1 ? "right" : "center";
 		const edge = (wd) => align === "left" ? best.x0 : align === "right" ? best.x0 + bw - wd : best.x0 + (bw - wd) / 2;
 		const label = aiGlyphName(gl);
-		if (best.ring >= 3) {
+		if (best.ring >= 6) {
 			const an = best.an || d;
 			const tx = clamp(an.x, best.box[0], best.box[2]), ty = clamp(an.y, best.box[1], best.box[3]);
 			const l = Math.hypot(tx - an.x, ty - an.y) || 1;
@@ -4866,7 +5287,7 @@ function aiDrawLabels(g, look, W, H) {
 		}
 		if (best.rot) g.restore();
 	}
-	return { placed, dots: dots.map((o) => o.box), lineHits };
+	return { placed: placed.filter((b) => !reserved.has(b)), dots: dots.map((o) => o.box), lineHits };
 }
 
 /**
@@ -4878,6 +5299,80 @@ function aiDrawLabels(g, look, W, H) {
  * until every service has one every `spacing` of the sheet. Background lines
  * (light rail, cable, ferry) get neither, as on the hand map.
  */
+/**
+ * The line ends of the export: per terminal part its end squares and the way out along
+ * its line. Shared by the labels (which keep the spot straight past the end free, the
+ * PDF's place for the square: Deep Canyon's 1 above it, Armory's 1 right of it) and the
+ * line marks that draw the squares there.
+ */
+function aiTerminalSpots(look) {
+	const s = uiScale() * (look.labelScale || 1);
+	const w = ribbonWidth();
+	const R = Math.max(w * 1.15, 6.5 * s);
+	const colorInt = (hex) => { const l = state.lines.get(hex); return l ? l.colorInt : 0; };
+	const byOrder = (a, b) => compareServiceLabels(a.label, b.label) || colorInt(a.hex) - colorInt(b.hex);
+	const mainRoute = (rt) => rt && !rt.hidden && !routeIsSecondary(rt) && (rt.mode || "train") !== "boat";
+	const ends = new Map();                   // partId -> [{hex, label}]
+	for (const rt of visibleRoutes()) {
+		if (!mainRoute(rt) || !rt.platforms || rt.platforms.length < 2) continue;
+		const a = partOfPlatform(rt.platforms[0]), b = partOfPlatform(rt.platforms[rt.platforms.length - 1]);
+		if (!a || !b || a === b) continue;    // a loop has no end
+		const label = routeServiceLabel(rt);
+		if (!label) continue;
+		for (const part of [a, b]) {
+			if (!ends.has(part)) ends.set(part, []);
+			const list = ends.get(part);
+			if (!list.some((m) => bulletText(m.label) === bulletText(label))) list.push({ hex: rt.hex, label });
+		}
+	}
+	const out = [];
+	for (const [part, marks0] of ends) {
+		const gl = state.glyphs.find((x) => x.partId === part);
+		if (!gl) continue;
+		// a short-turn (a service ending where its line runs on) gets no end square
+		const marks = marks0.filter((m) => gl.terminals && gl.terminals.has(m.hex));
+		if (!marks.length) continue;
+		marks.sort(byOrder);
+		// a part drawn inside another's circle (aiMergeHubs) ends its lines at THAT circle:
+		// the squares go round it (Albany's A/B/D ends were searched for inside it, never placed)
+		const head = gl.mergedInto || gl;
+		const [gx, gy] = worldToScreen(head.x, head.z);
+		// the way out of the station along its line: the squares want to sit where the
+		// line would go on — measured on the line's OWN drawn lane, near the end
+		let ox = 0, oy = 0;
+		for (const rb of state.ribbons) {
+			if (rb.secondary || (rb.partA !== part && rb.partB !== part) || !marks.some((m) => m.hex === rb.hex)) continue;
+			const sp = toScreenPathIdx(rb.drawPts || rb.pts, rb.octi ? rb.octCorner : null).pts;
+			if (sp.length < 2) continue;
+			const path = rb.partA === part ? sp : sp.slice().reverse();
+			let d = 0, k = 1;
+			while (k < path.length - 1 && d + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]) < R * 4) { d += Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]); k++; }
+			const l = Math.hypot(path[0][0] - path[k][0], path[0][1] - path[k][1]) || 1;
+			ox += (path[0][0] - path[k][0]) / l; oy += (path[0][1] - path[k][1]) / l;
+		}
+		const ol = Math.hypot(ox, oy);
+		const base = ol > 0.2 ? Math.atan2(oy, ox) : Math.PI / 2;
+		// two parts merged into one circle share one row per side
+		const same = out.find((o) => o.gl === head && Math.abs(Math.atan2(Math.sin(o.base - base), Math.cos(o.base - base))) < Math.PI / 3);
+		if (same) { for (const m of marks) if (!same.marks.some((q) => bulletText(q.label) === bulletText(m.label))) same.marks.push(m); same.marks.sort(byOrder); continue; }
+		out.push({ gl: head, part, marks, base, gx, gy });
+	}
+	return out;
+}
+
+/** The box a terminal row takes straight past its line's end (ring 0, no turn). */
+function aiTerminalBox(look, spot) {
+	const s = uiScale() * (look.labelScale || 1);
+	const w = ribbonWidth();
+	const R = Math.max(w * 1.15, 6.5 * s), Q = R * 1.08, qPitch = Q * 2.25;
+	const rowW = spot.marks.length * qPitch - (qPitch - Q * 2);
+	const gr = Math.max(6 * uiScale(), spot.gl.drawR || 0);
+	const dx = Math.cos(spot.base), dy = Math.sin(spot.base);
+	const dist0 = gr + Q * 0.6 + Math.abs(dx) * rowW / 2 + Math.abs(dy) * Q;
+	const cx = spot.gx + dx * dist0, cy = spot.gy + dy * dist0;
+	return [cx - rowW / 2 - 1.5, cy - Q - 1.5, cx + rowW / 2 + 1.5, cy + Q + 1.5];
+}
+
 function aiDrawLineMarks(g, look, W, H, busy) {
 	const s = uiScale() * (look.labelScale || 1);
 	const w = ribbonWidth(), gap = Math.max(0.6, w * 0.16), unit = w + gap;
@@ -4913,47 +5408,17 @@ function aiDrawLineMarks(g, look, W, H, busy) {
 		return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, tx: (b[0] - a[0]) / l, ty: (b[1] - a[1]) / l };
 	};
 
-	/* --- 1. terminal squares --- */
-	const ends = new Map();                   // partId -> [{hex, label}]
-	for (const rt of visibleRoutes()) {
-		if (!mainRoute(rt) || !rt.platforms || rt.platforms.length < 2) continue;
-		const a = partOfPlatform(rt.platforms[0]), b = partOfPlatform(rt.platforms[rt.platforms.length - 1]);
-		if (!a || !b || a === b) continue;    // a loop has no end
-		const label = routeServiceLabel(rt);
-		if (!label) continue;
-		for (const part of [a, b]) {
-			if (!ends.has(part)) ends.set(part, []);
-			const list = ends.get(part);
-			if (!list.some((m) => bulletText(m.label) === bulletText(label))) list.push({ hex: rt.hex, label });
-		}
-	}
 	const centres = new Map();
 	const centre = (rb) => { let c = centres.get(rb); if (!c) { c = centreOf(rb); centres.set(rb, c); } return c; };
+	/* --- 1. terminal squares --- */
 	const Q = R * 1.08, qPitch = Q * 2.25;
 	const placedAt = new Map();               // label -> [[x, y]] (squares and bullets)
-	for (const [part, marks0] of ends) {
-		const gl = state.glyphs.find((x) => x.partId === part);
-		if (!gl) continue;
-		// a short-turn (a service ending where its line runs on) gets no end square
-		const marks = marks0.filter((m) => gl.terminals && gl.terminals.has(m.hex));
-		if (!marks.length) continue;
-		marks.sort(byOrder);
-		const [gx, gy] = worldToScreen(gl.x, gl.z);
-		// the way out of the station along its line: the squares want to sit where the line would go on
-		let ox = 0, oy = 0;
-		for (const rb of state.ribbons) {
-			if (rb.secondary || (rb.partA !== part && rb.partB !== part) || !marks.some((m) => m.hex === rb.hex)) continue;
-			const c = centre(rb);
-			if (c.len < 1) continue;
-			const p = rb.partA === part ? at(c, Math.min(c.len, R * 4)) : at(c, Math.max(0, c.len - R * 4));
-			const l = Math.hypot(gx - p.x, gy - p.y) || 1;
-			ox += (gx - p.x) / l; oy += (gy - p.y) / l;
-		}
-		const ol = Math.hypot(ox, oy);
-		const base = ol > 0.2 ? Math.atan2(oy, ox) : Math.PI / 2;
+	for (const { gl, marks, base, gx, gy } of aiTerminalSpots(look)) {
 		const rowW = marks.length * qPitch - (qPitch - Q * 2);
 		const gr = Math.max(6 * uiScale(), gl.drawR || 0);
 		let best = null;
+		// (a crowded hub such as Albany may find no room: further out the row floats far
+		// from its circle, worse than none; the PDF prints no squares at Albany either)
 		for (let ring = 0; ring < 4 && !best; ring++) {
 			for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) {
 				const ang = base + k * Math.PI / 4;
@@ -5566,6 +6031,8 @@ function drawGlyphs(g, vp, sel) {
 }
 
 function drawGlyph(g, gl, s, w) {
+	// a printed sheet leaves out a station no line serves (Sprakton: a lone dot, no line)
+	if (g.ai && !(gl.colors || []).length) { gl.drawR = 0; return; }
 	const [sx, sy] = worldToScreen(gl.x, gl.z);
 	if (g.ai) g.ai.to(["Stations"], aiGlyphName(gl));
 	// EXPRESS/LOCAL (feature 1): a stop some service of its own line runs past is a
@@ -5583,7 +6050,10 @@ function drawGlyph(g, gl, s, w) {
 	}
 	if (gl.mergedInto) { gl.drawR = 0; return; }        // drawn inside its station's merged circle
 	const local = isLocalGlyph(gl);
-	const r = (gl.main ? 6 : 5.2) * s * (gl.weight > 3 ? 1.12 : 1) * (local ? 0.78 : 1);
+	let r = (gl.main ? 6 : 5.2) * s * (gl.weight > 3 ? 1.12 : 1) * (local ? 0.78 : 1);
+	// a printed line END: the black dot as wide as the line, so the line's round cap
+	// doesn't show as a coloured ring round it (Deep Canyon, Pinelawn, Tsingy)
+	if (g.ai && local && gl.terminals && gl.terminals.size) r = Math.max(r, w * 0.5 + 0.4 * s);
 	g.fillStyle = local ? PALETTE.localFill : PALETTE.glyphFill;
 	g.strokeStyle = local ? PALETTE.localStroke : PALETTE.glyphStroke;
 	g.lineWidth = (gl.main ? 3 : 2.5) * s * (local ? 0.72 : 1);
