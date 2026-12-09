@@ -104,11 +104,14 @@ Thomas: "now do the curve and switch speeds", then render/UI/signal reports. (3.
   train coming; yellow = next signal SHOWS red; next-signal search 1.5 km (was 400 m: long gaps never went yellow); timers step red → yellow (2.5 s) →
   green and go red as soon as the train they cleared for is in the block; a dwelling train no longer pre-sets switches past a red (single-track
   deadlock, e.g. Sahara); SignalScreen sized to its content, wrapped text.
-- 3.4.42/3.4.43 (built, deployed): Thomas saw diverging sleepers still crossing the last long bearers. The turnout now draws its exits
-  `CLEARANCE_EXTRA` 3 m past the bearers' end (MTR drew those first own sleepers). 3.4.42 DROPPED colliding diverging sleepers —
-  Thomas: "the sleepers shouldn't have a gap like that" — so 3.4.43 CUTS them short instead (`getSleeperReach`: binary search against
-  bearer boxes of this + nearby turnouts, SAT on XZ rectangles, butt gap 0.01, never under rail centre + 0.12; `Face.drawClipped`
-  clips the quad AND its UV rect, end caps move onto the cut). Scratch-client screenshots `tools/previews/turnout_bearers_no_cross[_top].png`.
+- 3.4.42–3.4.44 (built, deployed): diverging sleepers crossed the last long bearers. 3.4.42 dropped them (Thomas: "shouldn't have a gap"),
+  3.4.43 cut them short (Thomas: "now they cross … maybe angle?"). **3.4.44 = FANNED sleepers**: from where a diverging route gets its
+  own sleepers they start parallel to the straight route's bearers and turn to square with their own track over 1.5–4 m (parting angle /
+  0.24 rad per m; progress = straight-line distance from the fan start, because a siding curving right round stops moving in the turnout's
+  along-frame), lengthened by 1/cos(turn) so the pads painted on the top stay under the rails. One still overlapping a bearer is left out
+  (it lies on the bearer, which carries the track); a cut (`getSleeperReach` + `Face.drawClipped`, quad + UV clipped) handles the rest.
+  Turnout drawn `CLEARANCE_EXTRA` 5.5 m past the bearers so MTR never draws the fan. Scratch-client screenshots
+  `tools/previews/turnout_fanned_sleepers[_top].png`.
 - Not done: binding still picks the nearest rail (a signal between tracks can bind the wrong one — the overlay shows it, Pick fixes it); 151 short
   overspeed ticks remain at curve entries; switch screen "Set now" / orb click not clicked by hand.
 
@@ -255,7 +258,7 @@ machine, trash can settle onto slab floors; upper cells follow via `Snug.drop`),
 all shape moving is in `block/Placement` + the mixin (which also answers `exceedsCube` for movable blocks). Walking through a
 moved turnstile is NOT tested. Round 4 (NOT built): Nudge takes ANY mod's
 block except air, fluids, full opaque cubes (`SnugModel` wraps every such model; `Nudge.mark` flags `exceedsCube` per nudged
-kind). Open: neighbours still cull faces against a moved block (holes); cost of wrapping every model not measured. Phase 3 (free-form shape block, profile extruder) is not started.
+kind). 3.4.43 (another session's build) shipped that mid-way; after it: neighbours draw their face beside a nudged block (`BlockCullNudgeMixin` seen in the scratch client, `SodiumOcclusionNudgeMixin` never run). Cost of wrapping every model in the real packs not measured. Phase 3 (free-form shape block, profile extruder) is not started.
 
 ### CONCRETE UNDERSIDES (2026-12-07) — generators re-run + whole-tree javac + offline preview; NOT built/deployed, not seen in a client, uncommitted
 

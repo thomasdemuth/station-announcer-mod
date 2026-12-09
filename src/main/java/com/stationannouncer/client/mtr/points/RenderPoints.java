@@ -55,9 +55,15 @@ public final class RenderPoints {
 	// Turnouts this close may share sleepers (crossovers, ladders)
 	// How far past the point where a diverging route gets its own sleepers the turnout keeps drawing it, so its first own
 	// sleepers can be cut short where they would cross the last long bearers (MTR would draw them whole)
-	private static final double CLEARANCE_EXTRA = 3;
+	private static final double CLEARANCE_EXTRA = 5.5;
 	// A diverging route's sleeper cut short by a bearer stops this far from it
 	private static final double SLEEPER_GAP = 0.01;
+	// Over this distance after the long bearers end, a diverging route's sleepers swing from square to the straight route
+	// (parallel to the last bearer) to square to their own track, as fanned timbers do on a real turnout
+	// The fan turns at most this much per metre (neighbouring sleepers must not touch), and takes 1.5 to 4 m
+	private static final double FAN_TURN_PER_METRE = 0.24;
+	private static final double FAN_MIN = 1.5;
+	private static final double FAN_MAX = 4;
 	// A sleeper is never cut shorter than this from its track centre: it still carries its rail
 	private static final double MIN_SLEEPER_REACH = 0.752 + 0.12;
 	private static final double NEIGHBOUR_RANGE = 60;
@@ -765,8 +771,8 @@ public final class RenderPoints {
 		 * How far a diverging route's sleeper may reach towards {@code side} (model x) before it would run into a long bearer:
 		 * its own half length unless a bearer is in the way, then cut to butt against it, never shorter than its rail needs
 		 */
-		private double getSleeperReach(double centreX, double centreZ, double ux, double uz, int side, RailObjModel model) {
-			final double halfWidth = model.sleeperHalfWidth;
+		private double getSleeperReach(double centreX, double centreZ, double ux, double uz, int side, RailObjModel model, double scale) {
+			final double halfWidth = model.sleeperHalfWidth * scale;
 			final double halfDepth = model.sleeperHalfDepth;
 			if (!hitsBearer(centreX + ux * side * halfWidth / 2, centreZ + uz * side * halfWidth / 2, ux, uz, halfWidth / 2, halfDepth)) {
 				return halfWidth;
@@ -774,7 +780,8 @@ public final class RenderPoints {
 			double low = Math.min(MIN_SLEEPER_REACH, halfWidth);
 			double high = halfWidth;
 			if (hitsBearer(centreX + ux * side * low / 2, centreZ + uz * side * low / 2, ux, uz, low / 2, halfDepth)) {
-				return low;
+				// It lies on a bearer, which already carries this track here
+				return -1;
 			}
 			for (int i = 0; i < 12; i++) {
 				final double middle = (low + high) / 2;
@@ -902,18 +909,67 @@ public final class RenderPoints {
 							final double reachNegative = straight ? getBearerReach(-1, centreAlong) : 0;
 							// A diverging route's first own sleepers are cut short where they would run into the last long bearers
 							// (here or of a turnout beside it), so they butt against them with no gap and no crossing
-							final double clipPlus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, segmentSx, segmentSz, 1, model);
-							final double clipMinus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, segmentSx, segmentSz, -1, model);
+							// Fanned: just after the bearers a diverging sleeper lies parallel to them, turning to square with its own
+							// track over 1.5 to 4 m (sharper partings turn faster), so neighbouring sleepers never cross and no gap opens
+							double sleeperSx = segmentSx;
+							double sleeperSz = segmentSz;
+							if (!straight) {
+								final double fanStart = findSpreadDistance(exitIndex, separateSpread);
+								final double parting = Math.abs(Math.atan((getLateral(exitIndex, fanStart + 0.25) - getLateral(exitIndex, fanStart - 0.25)) / 0.5)
+										- Math.atan((getLateral(mainExit, fanStart + 0.25) - getLateral(mainExit, fanStart - 0.25)) / 0.5));
+								final double fanLength = Math.max(FAN_MIN, Math.min(FAN_MAX, parting / FAN_TURN_PER_METRE));
+								// Measured as a straight line from where the fan starts: a siding that curves right round stops moving
+								// along the straight route, so the turnout's own frame would never finish the fan
+								final double startLateral = getLateral(exitIndex, fanStart);
+								final double startX = nodeX + fx * fanStart + sx * startLateral;
+								final double startZ = nodeZ + fz * fanStart + sz * startLateral;
+								final double fromStart = centreAlong < fanStart ? 0 : Math.sqrt((centreX - startX) * (centreX - startX) + (centreZ - startZ) * (centreZ - startZ));
+								final double fan = Math.max(0, Math.min(1, fromStart / fanLength));
+								if (fan < 1) {
+									final double slopeMain = (getLateral(mainExit, centreAlong + 0.25) - getLateral(mainExit, centreAlong - 0.25)) / 0.5;
+									final double tangentX = fx + sx * slopeMain;
+									final double tangentZ = fz + sz * slopeMain;
+									final double tangentLength = Math.sqrt(tangentX * tangentX + tangentZ * tangentZ);
+									double mainSx = -tangentZ / tangentLength;
+									double mainSz = tangentX / tangentLength;
+									if (mainSx * segmentSx + mainSz * segmentSz < 0) {
+										mainSx = -mainSx;
+										mainSz = -mainSz;
+									}
+									final double blendX = mainSx * (1 - fan) + segmentSx * fan;
+									final double blendZ = mainSz * (1 - fan) + segmentSz * fan;
+									final double blendLength = Math.max(1E-6, Math.sqrt(blendX * blendX + blendZ * blendZ));
+									sleeperSx = blendX / blendLength;
+									sleeperSz = blendZ / blendLength;
+								}
+							}
+							final double axisSx = sleeperSx;
+							final double axisSz = sleeperSz;
+							final double axisFx = sleeperSz;
+							final double axisFz = -sleeperSx;
+							// A turned sleeper is longer, so it still reaches past both rails and its painted pads sit where the rails cross it
+							final double scale = straight ? 1 : 1 / Math.max(0.5, Math.abs(axisSx * segmentSx + axisSz * segmentSz));
+							final double reachPlus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, axisSx, axisSz, 1, model, scale);
+							final double reachMinus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, axisSx, axisSz, -1, model, scale);
+							// In model x, before the sleeper is lengthened
+							final double clipPlus = reachPlus / scale;
+							final double clipMinus = reachMinus / scale;
+							// One lying on a bearer is left out: the bearer already carries this track there
+							final boolean onBearer = clipPlus < 0 || clipMinus < 0;
 							model.sleeper.forEach(face -> {
+								if (onBearer) {
+									return;
+								}
 								final RailObjModel.CornerTransform transform = corner -> {
 									final double[] stretched = corner.clone();
+									stretched[0] *= scale;
 									// Only the sleeper's own ends are lengthened: plates and fastenings stay under their rails, and
 									// the top (pads painted on it) keeps its size; sleeperEnds covers the lengthened part
 									if (straight && !face.top && Math.abs(corner[0]) >= model.sleeperHalfWidth - 0.03) {
 										final double cornerSide = Math.signum(corner[0]);
 										stretched[0] += cornerSide * (cornerSide * localToTurnoutSide > 0 ? reachPositive : reachNegative);
 									}
-									final double[] placed = place(centreX, centreY, centreZ, segmentFx, segmentFz, segmentSx, segmentSz, slope, stretched, 0);
+									final double[] placed = place(centreX, centreY, centreZ, axisFx, axisFz, axisSx, axisSz, slope, stretched, 0);
 									placed[1] += lift;
 									return placed;
 								};
