@@ -256,7 +256,7 @@ public final class SweepMapper {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static BlockState mirrorAny(BlockState st, BlockMirror mirror) {
+    public static BlockState mirrorAny(BlockState st, BlockMirror mirror) {
         BlockState m = st.mirror(mirror);
         if (m != st) {
             return m;

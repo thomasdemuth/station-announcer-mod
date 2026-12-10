@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * reads and, only in a world that has nudged blocks, one hash lookup.
  */
 @Mixin(AbstractBlock.AbstractBlockState.class)
-public abstract class AbstractBlockStateNudgeMixin {
+public abstract class AbstractBlockStateNudgeMixin implements Nudge.Movable {
     @Shadow
     protected abstract BlockState asBlockState();
 
@@ -46,9 +46,17 @@ public abstract class AbstractBlockStateNudgeMixin {
         return Placement.shift(shape, world, pos, asBlockState(), snug == 2);
     }
 
-    /** 0 = not looked up yet, 1 = never moves, 2 = may be moved ({@link Snug} block or one the Nudge tool accepts). */
+    /**
+     * 0 = not looked up yet, 1 = on the grid so far, 2 = may be moved: a {@link Snug} block, one of
+     * ours, or any other block that HAS been nudged somewhere ({@link Nudge#mark}).
+     */
     @Unique
-    private byte stationAnnouncer$movable;
+    private volatile byte stationAnnouncer$movable;
+
+    @Override
+    public void stationAnnouncer$setMovable() {
+        stationAnnouncer$movable = 2;
+    }
 
     /**
      * Vanilla skips a block in the cells AROUND an entity unless its state says its shape can
@@ -63,7 +71,12 @@ public abstract class AbstractBlockStateNudgeMixin {
         byte movable = stationAnnouncer$movable;
         if (movable == 0) {
             net.minecraft.block.Block block = asBlockState().getBlock();
-            stationAnnouncer$movable = movable = (byte) (Snug.applies(block) || Nudge.eligible(block) ? 2 : 1);
+            movable = (byte) (Snug.applies(block) || Nudge.own(block) ? 2 : 1);
+            if (stationAnnouncer$movable == 0) {
+                stationAnnouncer$movable = movable;
+            } else {
+                movable = stationAnnouncer$movable;
+            }
         }
         return movable == 2;
     }

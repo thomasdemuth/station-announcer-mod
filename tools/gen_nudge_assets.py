@@ -23,7 +23,7 @@ LANG = {
     "tooltip.station_announcer.nudge_tool.pull": "Sneak + right-click: pull it one pixel toward you",
     "tooltip.station_announcer.nudge_tool.reset": "Left-click: back on the grid",
     "msg.station_announcer.nudge.not_allowed": "Only creative players and operators can nudge blocks",
-    "msg.station_announcer.nudge.not_this": "Only Station Announcer blocks that are not full cubes can be nudged",
+    "msg.station_announcer.nudge.not_this": "Full solid cubes, air and fluids cannot be nudged",
     "msg.station_announcer.nudge.moved": "Moved to x %s, y %s, z %s pixels — left-click to reset",
     "msg.station_announcer.nudge.reset": "Back on the grid",
     "msg.station_announcer.nudge.on_grid": "This block is already on the grid",

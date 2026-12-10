@@ -38,7 +38,9 @@
     "WorldNudgeMixin"
   ],
   "client": [
+    "BlockCullNudgeMixin",
     "BlockEntityRenderDispatcherNudgeMixin",
+    "SodiumOcclusionNudgeMixin",
     "CabCameraMixin",
     "CabCameraRenderVehiclesMixin",
     "CabSeatRidingMixin",

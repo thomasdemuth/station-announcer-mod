@@ -34,19 +34,26 @@ import java.util.function.Supplier;
  */
 @Environment(EnvType.CLIENT)
 public final class SnugModel extends ForwardingBakedModel {
-    private SnugModel(BakedModel wrapped) {
+    /** A Snug block; every other wrapped model only moves when the world has nudged blocks. */
+    private final boolean snug;
+
+    private SnugModel(BakedModel wrapped, boolean snug) {
         this.wrapped = wrapped;
+        this.snug = snug;
     }
 
     public static void register() {
         ModelLoadingPlugin.register(context -> context.modifyModelAfterBake().register((model, bake) -> {
             Identifier id = bake.id();
             if (model == null || model instanceof SnugModel || !(id instanceof ModelIdentifier modelId)
-                    || "inventory".equals(modelId.getVariant())
-                    || !wraps(Registries.BLOCK.get(new Identifier(modelId.getNamespace(), modelId.getPath())))) {
+                    || "inventory".equals(modelId.getVariant())) {
                 return model;
             }
-            return new SnugModel(model);
+            net.minecraft.block.Block block = Registries.BLOCK.get(new Identifier(modelId.getNamespace(), modelId.getPath()));
+            if (!wraps(block)) {
+                return model;
+            }
+            return new SnugModel(model, Snug.applies(block));
         }));
 
         FabricLoader loader = FabricLoader.getInstance();
@@ -74,10 +81,16 @@ public final class SnugModel extends ForwardingBakedModel {
     @Override
     public void emitBlockQuads(BlockRenderView world, BlockState state, BlockPos pos, Supplier<Random> randomSupplier,
                                RenderContext context) {
-        Vec3d offset = Snug.offset(world, pos, state);
-        Vec3d nudge = Nudge.offset(Nudge.CLIENT, pos, state);
+        it.unimi.dsi.fastutil.longs.Long2LongMap nudges = Nudge.CLIENT;
+        if (!snug && nudges == null) {
+            // Every non-cube block of the game comes through here: nothing moved, nothing to do.
+            super.emitBlockQuads(world, state, pos, randomSupplier, context);
+            return;
+        }
+        Vec3d offset = snug ? Snug.offset(world, pos, state) : Vec3d.ZERO;
+        Vec3d nudge = Nudge.offset(nudges, pos, state);
         if (nudge != Vec3d.ZERO) {
-            offset = offset.add(nudge);
+            offset = offset == Vec3d.ZERO ? nudge : offset.add(nudge);
         }
         if (offset == Vec3d.ZERO) {
             super.emitBlockQuads(world, state, pos, randomSupplier, context);

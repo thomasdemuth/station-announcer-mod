@@ -58,6 +58,8 @@ public class StationAnnouncer implements ModInitializer {
 
         // Nudge tool: push any non-full-cube block of ours off the grid, pixel by pixel (block/Nudge).
         com.stationannouncer.block.Nudges.register();
+        // Free-form shapes: one block, a painted cross-section in any block's texture (block/shape).
+        com.stationannouncer.block.shape.Shapes.register();
         // The fare line stands on its floor: turnstiles, HEETs, dividing walls, doors and the trash can settle
         // onto slab floors (block/Snug). The 2x2 HEET tells the Nudge tool its cells (block/Cells).
         for (net.minecraft.block.Block block : net.minecraft.registry.Registries.BLOCK) {

@@ -120,7 +120,11 @@ public final class Nudges {
         TOOL = Registry.register(Registries.ITEM, StationAnnouncer.id("nudge_tool"), new NudgeToolItem());
         ModContent.OPERATIONS_ENTRIES.add(TOOL);
 
-        ServerWorldEvents.LOAD.register((server, world) -> ((Nudge.Holder) world).stationAnnouncer$setNudges(store(world).publish()));
+        ServerWorldEvents.LOAD.register((server, world) -> {
+            Long2LongMap map = store(world).publish();
+            Nudge.mark(map);
+            ((Nudge.Holder) world).stationAnnouncer$setNudges(map);
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sendAll(handler.getPlayer()));
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> sendAll(player));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> sendAll(newPlayer));
@@ -223,7 +227,9 @@ public final class Nudges {
             packed = Nudge.pack(block, dx, dy, dz);
         }
         store.markDirty();
-        ((Nudge.Holder) world).stationAnnouncer$setNudges(store.publish());
+        Long2LongMap published = store.publish();
+        Nudge.mark(published);
+        ((Nudge.Holder) world).stationAnnouncer$setNudges(published);
         for (ServerPlayerEntity player : world.getPlayers()) {
             PacketByteBuf buf = PacketByteBufs.create();
             buf.writeLong(key);

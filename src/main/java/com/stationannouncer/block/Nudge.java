@@ -44,17 +44,50 @@ public final class Nudge {
     private Nudge() {
     }
 
+    /** On every block state (mixin): "a block of this kind has been moved somewhere", see {@link #mark}. */
+    public interface Movable {
+        void stationAnnouncer$setMovable();
+    }
+
     /**
-     * Blocks the tool may move: ours, and not a full opaque cube (neighbours cull their
-     * faces against those, a moved one would leave holes). The model wrapper uses the
-     * same test, so shape and mesh always agree.
+     * Blocks the tool may move: ANY mod's and vanilla's, except air, fluids and full
+     * opaque cubes (neighbours cull their faces against those, a moved one would leave
+     * holes). The model wrapper uses the same test, so shape and mesh always agree.
      */
     public static boolean eligible(Block block) {
-        if (!StationAnnouncer.MOD_ID.equals(Registries.BLOCK.getId(block).getNamespace())) {
+        BlockState state = block.getDefaultState();
+        if (state.isAir() || block instanceof net.minecraft.block.FluidBlock) {
             return false;
         }
-        BlockState state = block.getDefaultState();
         return !(state.isOpaque() && state.isFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN));
+    }
+
+    /** Ours: these always answer "my shape may stick out of my cell" (they are few). */
+    public static boolean own(Block block) {
+        return StationAnnouncer.MOD_ID.equals(Registries.BLOCK.getId(block).getNamespace()) && eligible(block);
+    }
+
+    /**
+     * Tells the states of every block in {@code map} that their shape may now stick out
+     * of its cell (vanilla's entity collision skips neighbouring cells otherwise). Only
+     * kinds of block that really were moved pay for that, not every plant and torch in
+     * the game. Never unset; call wherever a map is published.
+     */
+    public static void mark(Long2LongMap map) {
+        if (map == null) {
+            return;
+        }
+        int last = -1;
+        for (long value : map.values()) {
+            int raw = (int) (value >>> 24);
+            if (raw == last) {
+                continue;
+            }
+            last = raw;
+            for (BlockState state : Registries.BLOCK.get(raw).getStateManager().getStates()) {
+                ((Movable) (Object) state).stationAnnouncer$setMovable();
+            }
+        }
     }
 
     /** dx,dy,dz in pixels (−MAX..MAX) + the block they belong to. Never 0 for a real offset. */

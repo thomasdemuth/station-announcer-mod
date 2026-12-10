@@ -68,6 +68,7 @@ public class StationAnnouncerClient implements ClientModInitializer {
         // Benches etc. slide onto slabs and half walls: their model moved while the chunk is meshed (needs Indium).
         com.stationannouncer.client.render.SnugModel.register();
         com.stationannouncer.client.render.NudgeClient.register();
+        com.stationannouncer.client.shape.ShapesClient.register();
         // CCTV: live feeds, monitor/camera renderers, brush screens, link beams.
         com.stationannouncer.client.cctv.CctvClient.init();
         // Handrails / ramp rails: icon per mode, ghost of a two-click run.
@@ -180,6 +181,20 @@ public class StationAnnouncerClient implements ClientModInitializer {
                                     // Dev-only: F3+T without a keyboard, so a headless rig can
                                     // pick up regenerated models/textures copied into build/resources.
                                     client.reloadResources();
+                                } else if (cmd.startsWith("#wand ")) {
+                                    // Dev-only: set a Shape Wand selection in pixels and open its menu (see ShapeWandClient.dev).
+                                    com.stationannouncer.client.shape.ShapeWandClient.dev(cmd.split("\\s+"));
+                                } else if (cmd.startsWith("#copy ")) {
+                                    // Dev-only: set a Copy Tool selection / curve and open its menu (see CopyToolClient.dev).
+                                    com.stationannouncer.client.shape.CopyToolClient.dev(cmd.split("\\s+"));
+                                } else if (cmd.startsWith("#shape ")) {
+                                    // Dev-only: open the Shape Block editor (#shape x y z).
+                                    String[] a = cmd.split("\\s+");
+                                    if (client.world != null && client.world.getBlockEntity(new net.minecraft.util.math.BlockPos(
+                                            Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])))
+                                            instanceof com.stationannouncer.block.shape.ShapeBlockEntity shape) {
+                                        com.stationannouncer.block.shape.Shapes.OPENER.accept(shape);
+                                    }
                                 } else if (cmd.startsWith("#cctv-")) {
                                     // #cctv-open x y z | #cctv-view heading tilt fov | #cctv-close
                                     com.stationannouncer.client.cctv.CctvClient.devHook(client, cmd);

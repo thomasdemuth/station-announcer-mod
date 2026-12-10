@@ -62,6 +62,7 @@ public final class NudgeClient {
     }
 
     private static void publish() {
+        Nudge.mark(MAP);
         Nudge.CLIENT = MAP.isEmpty() ? null : new Long2LongOpenHashMap(MAP);
     }
 
