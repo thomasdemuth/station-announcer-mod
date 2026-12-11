@@ -110,14 +110,14 @@ public abstract class VehicleSignalMixin extends VehicleSchema {
     @ModifyExpressionValue(method = "simulateMoving" + SIMULATE, at = @At(value = "INVOKE", target = BLOCKED))
     private double stationAnnouncer$closeInMoving(double original) {
         SignalEngine.Rec rec = stationAnnouncer$signalRec;
-        return SignalEngine.stopAtRed(rec, vehicleExtraData.getIsCurrentlyManual(),
+        return SignalEngine.stopAtRed(rec, vehicleExtraData.getIsCurrentlyManual(), false,
                 SignalEngine.closeIn(rec, railProgress, false, original));
     }
 
     @ModifyExpressionValue(method = "simulateStopped" + SIMULATE, at = @At(value = "INVOKE", target = BLOCKED))
     private double stationAnnouncer$closeInStopped(double original) {
         SignalEngine.Rec rec = stationAnnouncer$signalRec;
-        return SignalEngine.stopAtRed(rec, vehicleExtraData.getIsCurrentlyManual(),
+        return SignalEngine.stopAtRed(rec, vehicleExtraData.getIsCurrentlyManual(), true,
                 SignalEngine.closeIn(rec, railProgress, true, original));
     }
 }

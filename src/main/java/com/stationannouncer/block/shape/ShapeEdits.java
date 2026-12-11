@@ -303,7 +303,7 @@ public final class ShapeEdits {
                 if (state.getBlock() instanceof ShapeBlock) {
                     return ShapeBlock.data(world, pos);
                 }
-                return state.isOpaqueFullCube(world, pos) && !state.hasBlockEntity() ? state.getBlock() : Boolean.FALSE;
+                return wholeBlock(state, world, pos) ? state.getBlock() : Boolean.FALSE;
             });
             if (block instanceof ShapeData data) {
                 return data.get(x & 15, y & 15, z & 15) ? data.material(data.materialIndex(x & 15, y & 15, z & 15)) : null;
@@ -752,7 +752,7 @@ public final class ShapeEdits {
             return new int[]{-1, 0};
         }
         BlockState plain = texture.getDefaultState();
-        if (!plain.isOpaque() || !plain.isFullCube(world, BlockPos.ORIGIN) || plain.hasBlockEntity()) {
+        if (!wholeBlock(plain, world, BlockPos.ORIGIN)) {
             plain = null;
         }
         List<Saved> saved = new ArrayList<>();
@@ -769,7 +769,7 @@ public final class ShapeEdits {
                     BlockState state = world.getBlockState(pos);
                     boolean shape = state.getBlock() instanceof ShapeBlock;
                     boolean empty = !shape && (state.isAir() || state.isReplaceable());
-                    boolean solid = !shape && !empty && state.isOpaqueFullCube(world, pos) && !state.hasBlockEntity();
+                    boolean solid = !shape && !empty && wholeBlock(state, world, pos);
                     if (!shape && !empty && !solid) {
                         skipped++;
                         continue;
@@ -840,6 +840,14 @@ public final class ShapeEdits {
     }
 
     /** Writes a shape at {@code pos} as the cheapest block that shows it: air, an ordinary block, or a Shape Block. */
+    /**
+     * A plain block the wand may carve and that a full shape of one texture turns back into: a whole
+     * cube with nothing in it. See-through cubes count (glass of every colour, ice, leaves).
+     */
+    public static boolean wholeBlock(BlockState state, net.minecraft.world.BlockView world, BlockPos pos) {
+        return !state.isAir() && !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.isFullCube(world, pos);
+    }
+
     static void put(ServerWorld world, BlockPos pos, BlockState current, ShapeData shape) {
         if (shape.isEmpty()) {
             world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
@@ -847,7 +855,7 @@ public final class ShapeEdits {
         }
         if (shape.isFull() && shape.paletteSize() == 1) {
             BlockState plain = shape.material().getDefaultState();
-            if (plain.isOpaqueFullCube(world, pos) && !plain.hasBlockEntity()) {
+            if (wholeBlock(plain, world, pos)) {
                 world.setBlockState(pos, plain, Block.NOTIFY_ALL);
                 return;
             }

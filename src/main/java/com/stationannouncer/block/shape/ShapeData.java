@@ -420,6 +420,30 @@ public final class ShapeData {
         return edit.build();
     }
 
+    /** The mirror image, east and west swapped. */
+    public ShapeData mirrored() {
+        Edit edit = new Edit();
+        for (int y = 0; y < 16; y++) {
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    if (get(x, y, z)) {
+                        edit.set(15 - x, y, z, material(materialIndex(x, y, z)));
+                    }
+                }
+            }
+        }
+        return edit.build();
+    }
+
+    /** This solid put through one of the 8 ways of {@link com.stationannouncer.block.Turns}: flipped first, then turned. */
+    public ShapeData turned(int way) {
+        ShapeData out = way >= 4 ? mirrored() : this;
+        for (int i = way & 3; i > 0; i--) {
+            out = out.turned();
+        }
+        return out;
+    }
+
     public ShapeData retextured(Block block) {
         Edit edit = edit();
         edit.retexture(block);

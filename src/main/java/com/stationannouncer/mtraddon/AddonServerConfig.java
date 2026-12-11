@@ -89,6 +89,17 @@ public class AddonServerConfig {
         public boolean tripManual = true;
         /** A timer clears this many seconds before a train running at the posted speed reaches it. */
         public double clearLeadSeconds = 2.0;
+        /**
+         * The last signal before unsignalled track (no signal of ours ahead, no linked block end) guards only this
+         * many metres, so a line signalled in one place does not hold trains for something far down the plain track.
+         */
+        public double openBlockMeters = 400;
+        /**
+         * Empty signal blocks kept between a train and the one ahead (0–3, "Train rules" screen, {@code /signalroom}).
+         * 1 = the default: the signal behind an occupied block's own signal is red too, so a following train
+         * waits one whole block back. 0 = it runs up to the signal right behind the train ahead.
+         */
+        public volatile int clearBlocks = 1;
     }
 
     /** Points (switches): throw time and locking. */
@@ -113,6 +124,26 @@ public class AddonServerConfig {
          * Real metros run 0.6–1.0; raise it for faster, more game-like running.
          */
         public double lateralAccel = 1.0;
+        /**
+         * How strictly the limits above are applied, 0–100 % (slider in the switch screen, {@code /curvespeeds}).
+         * 100 = real physics: the limits as worked out, held until the whole train is clear (slower than walking
+         * on tight curves). 50 = Minecraft scale, the default: MTR trains accelerate about 4× a real train, so
+         * limits are twice as fast (4× the sideways acceleration), the lowest is 30 km/h and half the train must
+         * be clear. 0 = arcade: three times as fast, lowest 45 km/h, lifted as soon as the front is clear.
+         */
+        public volatile int realism = 50;
+        /**
+         * MTR's timetable allows for the curve limits (it is worked out by driving the path at them), so trains
+         * held to them are not late on every trip. Applies when MTR rebuilds a depot's path (world load, refresh).
+         */
+        public boolean padTimetable = true;
+        /**
+         * Longest a train that is ahead of its timetable waits at ONE platform for the clock (seconds; 0 = MTR's
+         * own rule, no limit). MTR measures lateness modulo the departure interval, so a train later than half
+         * the interval counts as early and stood at a platform for minutes with a queue behind it. Only applies
+         * while curve speeds or red holds are on.
+         */
+        public volatile int maxEarlyWaitSeconds = 45;
         /** No curve is limited below this (km/h), so depot loops don't crawl. */
         public int minKmh = 15;
         /** The reduced speed is held until the whole train has left the curve or switch, not just its front. */
@@ -559,6 +590,11 @@ public class AddonServerConfig {
         analytics.flushSeconds = Math.max(1, Math.min(60, analytics.flushSeconds));
         analytics.queueCapacity = Math.max(256, Math.min(262_144, analytics.queueCapacity));
         analytics.maxWindowEvents = Math.max(1_000, Math.min(500_000, analytics.maxWindowEvents));
+    }
+
+    /** Writes the current settings back to the config file (after an in-game change). */
+    public static void saveNow() {
+        get().save(FabricLoader.getInstance().getConfigDir().resolve("station-announcer-addon.json"));
     }
 
     private void save(Path path) {

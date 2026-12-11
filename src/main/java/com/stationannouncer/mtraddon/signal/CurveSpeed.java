@@ -48,9 +48,21 @@ public final class CurveSpeed {
 
     /** Settings a client uses for its HUD (sent by the server; these defaults until then). */
     public record Settings(boolean enabled, double lateralAccel, int minKmh, int divergingKmh) {
+        /** The server's settings with {@code curves.realism} applied: these are the values limits are worked out from. */
         public static Settings of(AddonServerConfig.Curves curves) {
-            return new Settings(curves.enabled, curves.lateralAccel, curves.minKmh, curves.divergingKmh);
+            // Speeds scale 1x (real physics) .. 2x (Minecraft scale, the default) .. 3x (arcade); the sideways
+            // acceleration goes with the square. MTR's own trains accelerate about 4x a real one, so real-world
+            // curve limits feel like crawling: 50 % matches that scale.
+            double relax = 1 - realism(curves) / 100.0;
+            double faster = 1 + 2 * relax;
+            return new Settings(curves.enabled, curves.lateralAccel * faster * faster,
+                    curves.minKmh + (int) Math.round(30 * relax), curves.divergingKmh);
         }
+    }
+
+    /** {@code curves.realism} clamped to 0..100. */
+    public static int realism(AddonServerConfig.Curves curves) {
+        return Math.max(0, Math.min(100, curves.realism));
     }
 
     private static final Map<Rail, Double> CACHE = new IdentityHashMap<>();
@@ -67,6 +79,17 @@ public final class CurveSpeed {
 
     private static final java.util.concurrent.atomic.AtomicLong OVER5 = new java.util.concurrent.atomic.AtomicLong();
 
+    /** Timetable milliseconds worked out under a curve limit (SidingCurveTimetableMixin), for {@code /curvespeeds}. */
+    private static final java.util.concurrent.atomic.AtomicLong PADDED = new java.util.concurrent.atomic.AtomicLong();
+
+    public static void padded() {
+        PADDED.incrementAndGet();
+    }
+
+    public static long paddedSeconds() {
+        return PADDED.get() / 1000;
+    }
+
     public static String summary() {
         return "curve-limited ticks " + LIMITED.get() + " (" + OVER5.get() + " over by 5+ km/h), worst over "
                 + WORST_OVER.get() / 10.0 + " km/h";
@@ -77,20 +100,45 @@ public final class CurveSpeed {
         if (!curves.enabled || index < 0) {
             return null;
         }
-        Settings settings = Settings.of(curves);
         if (rec == null) {
             rec = new Rec();
         }
-        ObjectImmutableList<PathData> path = extra.immutablePath;
+        scan(rec, extra.immutablePath, index, railProgress, speed, Math.max(1.0e-7, extra.getDeceleration()),
+                extra.getTotalVehicleLength(), data, curves);
+        if (rec.capNow < NONE && !extra.getIsCurrentlyManual()) {
+            LIMITED.incrementAndGet();
+            // A train is allowed a tick or two to brake down onto a limit that has just appeared under it.
+            long over = Math.round((speed - rec.capNow) * 36_000);
+            if (over > 0) {
+                WORST_OVER.accumulateAndGet(over, Math::max);
+            }
+            if (over > 50) {
+                OVER5.incrementAndGet();
+            }
+        }
+
+        return rec;
+    }
+
+    /**
+     * Works out the limits for a train whose front is {@code railProgress} along {@code path}, on segment
+     * {@code index}: what to run at now, what to brake to, and the fastest speed the curves ahead still allow.
+     * Shared by the running trains ({@link #track}) and by MTR's timetable (SidingCurveTimetableMixin), so the
+     * schedule allows for the same limits the trains keep.
+     */
+    public static void scan(Rec rec, java.util.List<PathData> path, int index, double railProgress, double speed,
+                            double deceleration, double length, Data data, AddonServerConfig.Curves curves) {
+        Settings settings = Settings.of(curves);
         rec.capNow = NONE;
         rec.capAhead = -1;
         rec.allowed = NONE;
-        if (index >= path.size()) {
-            return rec;
+        if (index < 0 || index >= path.size()) {
+            return;
         }
 
         // Under the train: from the head back to the tail (or the head's own segment alone).
-        double tail = railProgress - (curves.holdUntilClear ? extra.getTotalVehicleLength() : 0);
+        // Less realism = the limit is held for a shorter part of the train (all of it at 100 %).
+        double tail = railProgress - (curves.holdUntilClear ? length * realism(curves) / 100.0 : 0);
         for (int i = index; i >= 0; i--) {
             PathData pathData = path.get(i);
             if (i < index && pathData.getEndDistance() <= tail) {
@@ -106,20 +154,8 @@ public final class CurveSpeed {
             }
             rec.capNow = Math.min(rec.capNow, limit);
         }
-        if (rec.capNow < NONE && !extra.getIsCurrentlyManual()) {
-            LIMITED.incrementAndGet();
-            // A train is allowed a tick or two to brake down onto a limit that has just appeared under it.
-            long over = Math.round((speed - rec.capNow) * 36_000);
-            if (over > 0) {
-                WORST_OVER.accumulateAndGet(over, Math::max);
-            }
-            if (over > 50) {
-                OVER5.incrementAndGet();
-            }
-        }
 
         // Ahead: brake in time for a slower curve.
-        double deceleration = Math.max(1.0e-7, extra.getDeceleration());
         double reach = 0.5 * speed * speed / deceleration + speed * 200 + 1;
         for (int i = index + 1; i < path.size(); i++) {
             PathData pathData = path.get(i);
@@ -136,7 +172,6 @@ public final class CurveSpeed {
                 rec.capAhead = rec.capAhead < 0 ? limit : Math.min(rec.capAhead, limit);
             }
         }
-        return rec;
     }
 
     /** This rail's curve limit in m/ms, {@link #NONE} for a straight (or gentle) one. */

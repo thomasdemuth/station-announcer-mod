@@ -207,6 +207,59 @@ public final class ShapeModel implements UnbakedModel, BakedModel {
         return bySide[side == null ? 6 : side.ordinal()];
     }
 
+    // ------------------------------------------------------------ see-through materials
+
+    /**
+     * A block has one render layer (ours: cutout), which draws stained glass as a solid colour. With a
+     * Fabric renderer present (Indium beside Sodium) the mesh comes through here instead, and a state
+     * whose material is drawn blended by the game (stained glass, tinted glass, ice…) gets its faces in
+     * the translucent layer. Without one this is never called and the block looks as before.
+     */
+    @Override
+    public boolean isVanillaAdapter() {
+        return false;
+    }
+
+    private static final Direction[] CULL_FACES = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST,
+            Direction.EAST, null};
+    private static net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial plainMaterial;
+    private static net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial blendedMaterial;
+
+    private static boolean blended(@Nullable BlockState material) {
+        return material != null && net.minecraft.client.render.RenderLayers.getBlockLayer(material)
+                == net.minecraft.client.render.RenderLayer.getTranslucent();
+    }
+
+    @Override
+    public void emitBlockQuads(net.minecraft.world.BlockRenderView world, BlockState state, net.minecraft.util.math.BlockPos pos,
+                               java.util.function.Supplier<Random> randomSupplier,
+                               net.fabricmc.fabric.api.renderer.v1.render.RenderContext context) {
+        net.fabricmc.fabric.api.renderer.v1.Renderer renderer = net.fabricmc.fabric.api.renderer.v1.RendererAccess.INSTANCE.getRenderer();
+        if (renderer == null) {
+            return;
+        }
+        if (plainMaterial == null) {
+            plainMaterial = renderer.materialFinder().find();
+            blendedMaterial = renderer.materialFinder()
+                    .blendMode(net.fabricmc.fabric.api.renderer.v1.material.BlendMode.TRANSLUCENT).find();
+        }
+        net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial material =
+                blended(geometry.material(state)) || blended(geometry.secondMaterial(state)) ? blendedMaterial : plainMaterial;
+        net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter emitter = context.getEmitter();
+        for (Direction cull : CULL_FACES) {
+            // the same random for every side, as the game's own model pass does
+            for (BakedQuad quad : getQuads(state, cull, randomSupplier.get())) {
+                emitter.fromVanilla(quad, material, cull);
+                emitter.emit();
+            }
+        }
+    }
+
+    @Override
+    public void emitItemQuads(net.minecraft.item.ItemStack stack, java.util.function.Supplier<Random> randomSupplier,
+                              net.fabricmc.fabric.api.renderer.v1.render.RenderContext context) {
+    }
+
     @SuppressWarnings("unchecked")
     private List<BakedQuad>[] build(BlockState state) {
         return build(state, geometry.faces(state));

@@ -33,6 +33,11 @@ public final class PointsClient {
     public static volatile com.stationannouncer.mtraddon.signal.CurveSpeed.Settings CURVES =
             new com.stationannouncer.mtraddon.signal.CurveSpeed.Settings(false, 1.0, 15, 0);
 
+    /** The server's {@code curves.realism} (0..100), -1 = unknown (older server, or curve speeds not sent). */
+    public static volatile int CURVE_REALISM = -1;
+    /** The server's {@code signals.clearBlocks} (0..3), -1 = unknown. */
+    public static volatile int SIGNAL_ROOM = -1;
+
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(Points.POINTS_STATE_S2C, (client, handler, buf, responseSender) -> {
             List<Points.Wire> list = Points.Wire.readAll(buf);
@@ -41,11 +46,19 @@ public final class PointsClient {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             PointsState.clear();
             CURVES = new com.stationannouncer.mtraddon.signal.CurveSpeed.Settings(false, 1.0, 15, 0);
+            CURVE_REALISM = -1;
+            SIGNAL_ROOM = -1;
         });
         ClientPlayNetworking.registerGlobalReceiver(Points.CURVES_S2C, (client, handler, buf, responseSender) -> {
             com.stationannouncer.mtraddon.signal.CurveSpeed.Settings settings = new com.stationannouncer.mtraddon.signal.CurveSpeed.Settings(
                     buf.readBoolean(), buf.readDouble(), buf.readVarInt(), buf.readVarInt());
-            client.execute(() -> CURVES = settings);
+            int realism = buf.isReadable() ? buf.readVarInt() : -1;
+            int room = buf.isReadable() ? buf.readVarInt() : -1;
+            client.execute(() -> {
+                CURVES = settings;
+                CURVE_REALISM = realism;
+                SIGNAL_ROOM = room;
+            });
         });
         RouteChoiceClient.register();
         // Brush orbs open each switch's settings (the drawn point machine and its right-click are gone).

@@ -191,11 +191,14 @@ public final class SwitchOrbs {
             previewPoints = null;
             preview = null;
         }
-        if (!brush && preview == null) {
+        boolean tools = com.stationannouncer.client.mtr.SignalRenderer.holdsSignalTool(player);
+        if (!brush && preview == null && !tools) {
+            LABELS.clear();
             return;
         }
         VertexConsumerProvider consumers = OverlayBuffers.get();
         if (consumers == null) {
+            LABELS.clear();
             return;
         }
         MatrixStack ms = context.matrixStack();
@@ -241,6 +244,151 @@ public final class SwitchOrbs {
             }
         }
         ms.pop();
+        if (brush || tools) {
+            speedLabels(cam);
+        }
+        drawLabels(context, ms, consumers, cam);
+    }
+
+    /** A sign to draw this frame: black letters on a bright plate, always on top, the same size at any distance. */
+    private record Label(double x, double y, double z, String text, boolean warning) {
+    }
+
+    private static final List<Label> LABELS = new ArrayList<>();
+
+    /** Queues a sign for this frame (render thread; the signal renderer calls it for problems). */
+    public static void label(double x, double y, double z, String text, boolean warning) {
+        if (LABELS.size() < 256) {
+            LABELS.add(new Label(x, y, z, text, warning));
+        }
+    }
+
+    /**
+     * Draws and forgets the queued signs: every plate first (our own quads, flushed with the depth test off so
+     * nothing hides them), then the letters with no background of their own. A text background is added to the
+     * buffer AFTER its glyphs and, see-through, paints over them - that was the unreadable first version.
+     */
+    private static void drawLabels(WorldRenderContext context, MatrixStack ms, VertexConsumerProvider consumers, Vec3d cam) {
+        if (LABELS.isEmpty()) {
+            return;
+        }
+        net.minecraft.client.font.TextRenderer font = MinecraftClient.getInstance().textRenderer;
+        // Furthest first, so a near sign covers a far one; signs at the same spot step upward.
+        LABELS.sort((p, q) -> Double.compare(cam.squaredDistanceTo(q.x, q.y, q.z), cam.squaredDistanceTo(p.x, p.y, p.z)));
+        double[] lifts = new double[LABELS.size()];
+        float[] scales = new float[LABELS.size()];
+        for (int i = 0; i < LABELS.size(); i++) {
+            Label label = LABELS.get(i);
+            double distance = Math.sqrt(cam.squaredDistanceTo(label.x, label.y, label.z));
+            // The same size on screen from 5 blocks out: letters about 1/40 of the view height.
+            scales[i] = (float) (0.035 * Math.max(1.0, distance / 5.0));
+            int stacked = 0;
+            for (int k = 0; k < i; k++) {
+                Label other = LABELS.get(k);
+                if (Math.abs(other.x - label.x) < 3 && Math.abs(other.z - label.z) < 3 && Math.abs(other.y - label.y) < 1) {
+                    stacked++;
+                }
+            }
+            lifts[i] = stacked * 13 * scales[i];
+        }
+        // What the pass drew so far keeps its depth test; only the plates go through everything.
+        VertexConsumerProvider.Immediate immediate = consumers instanceof VertexConsumerProvider.Immediate im ? im : null;
+        if (immediate != null) {
+            immediate.draw(RenderLayer.getDebugQuads());
+        }
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getDebugQuads());
+        for (int i = 0; i < LABELS.size(); i++) {
+            Label label = LABELS.get(i);
+            float half = font.getWidth(label.text) / 2.0f + 4;
+            ms.push();
+            ms.translate(label.x - cam.x, label.y + lifts[i] - cam.y, label.z - cam.z);
+            ms.multiply(context.camera().getRotation());
+            ms.scale(-scales[i], -scales[i], scales[i]);
+            Matrix4f m = ms.peek().getPositionMatrix();
+            // A dark rim, then the bright plate.
+            plate(m, vc, -half - 1, -4, half + 1, 12, 0.05f, 0.05f, 0.06f);
+            if (label.warning) {
+                plate(m, vc, -half, -3, half, 11, 1.0f, 0.62f, 0.10f);
+            } else {
+                plate(m, vc, -half, -3, half, 11, 1.0f, 0.90f, 0.30f);
+            }
+            ms.pop();
+        }
+        if (immediate != null) {
+            com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+            immediate.draw(RenderLayer.getDebugQuads());
+            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        }
+        for (int i = 0; i < LABELS.size(); i++) {
+            Label label = LABELS.get(i);
+            ms.push();
+            ms.translate(label.x - cam.x, label.y + lifts[i] - cam.y, label.z - cam.z);
+            ms.multiply(context.camera().getRotation());
+            ms.scale(-scales[i], -scales[i], scales[i]);
+            font.draw(label.text, -font.getWidth(label.text) / 2.0f, 0.0f, 0xFF000000, false, ms.peek().getPositionMatrix(),
+                    consumers, net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH, 0, 0xF000F0);
+            ms.pop();
+        }
+        LABELS.clear();
+    }
+
+    private static void plate(Matrix4f m, VertexConsumer vc, float x0, float y0, float x1, float y1, float r, float g, float b) {
+        vertex(m, vc, x0, y0, 0, r, g, b);
+        vertex(m, vc, x0, y1, 0, r, g, b);
+        vertex(m, vc, x1, y1, 0, r, g, b);
+        vertex(m, vc, x1, y0, 0, r, g, b);
+    }
+
+    /** One curve / switch speed limit to show: where, and km/h. */
+    private record Limit(double x, double y, double z, int kmh) {
+    }
+
+    private static List<Limit> limits = List.of();
+    private static long limitsAt;
+    private static Vec3d limitsFrom = Vec3d.ZERO;
+
+    /**
+     * The speed limit of every curve and switch near the camera, as a number over the track (text only, after all
+     * quads). The list is rebuilt once a second or after moving 8 blocks: it walks every rail the client knows.
+     */
+    private static void speedLabels(Vec3d cam) {
+        var settings = com.stationannouncer.client.mtr.PointsClient.CURVES;
+        if (!settings.enabled()) {
+            return;
+        }
+        long now = Util.getMeasuringTimeMs();
+        if (now - limitsAt > 1_000 || limitsFrom.squaredDistanceTo(cam) > 64) {
+            limitsAt = now;
+            limitsFrom = cam;
+            List<Limit> found = new ArrayList<>();
+            try {
+                org.mtr.mod.client.MinecraftClientData data = org.mtr.mod.client.MinecraftClientData.getInstance();
+                Position near = new Position((long) Math.floor(cam.x), (long) Math.floor(cam.y), (long) Math.floor(cam.z));
+                java.util.Set<Rail> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                for (var from : data.positionsToRail.entrySet()) {
+                    for (var to : from.getValue().entrySet()) {
+                        Rail rail = to.getValue();
+                        if (!rail.closeTo(near, 56) || !seen.add(rail)) {
+                            continue;
+                        }
+                        int kmh = com.stationannouncer.mtraddon.signal.CurveSpeed.limitKmh(rail, data, settings);
+                        if (kmh <= 0) {
+                            continue;
+                        }
+                        Vector middle = SignalEngine.point(rail, from.getKey(), rail.railMath.getLength() / 2);
+                        found.add(new Limit(middle.x, middle.y, middle.z, kmh));
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // MTR's client data changed under us: try again next second
+            }
+            limits = found;
+        }
+        for (Limit limit : limits) {
+            if (cam.squaredDistanceTo(limit.x, limit.y, limit.z) <= 56 * 56) {
+                label(limit.x, limit.y + 1.3, limit.z, limit.kmh + " km/h", false);
+            }
+        }
     }
 
     /** A small diamond "orb" from debug quads (each face a triangle with a doubled corner). */

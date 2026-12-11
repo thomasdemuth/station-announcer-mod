@@ -486,6 +486,9 @@ public final class MtrStationDecor {
         registerBlock("employee_door_black", EMPLOYEE_DOOR_BLACK, ModContent.DECORATION_ENTRIES);
         registerBlock("employee_door_white", EMPLOYEE_DOOR_WHITE, ModContent.DECORATION_ENTRIES);
         registerBlock("service_poster", SERVICE_POSTER, ModContent.OPERATIONS_ENTRIES);
+        // Hangs on what is behind it: slides back onto a column's face (block/Snug).
+        com.stationannouncer.block.Snug.registerHung(SERVICE_POSTER,
+                state -> state.get(ServicePosterBlock.FACING).getOpposite());
         registerBlock("turnstile", TURNSTILE, ModContent.DECORATION_ENTRIES);
         registerBlock("turnstile_exit", TURNSTILE_EXIT, ModContent.DECORATION_ENTRIES);
         registerBlock("turnstile_heet", TURNSTILE_HEET, ModContent.DECORATION_ENTRIES);

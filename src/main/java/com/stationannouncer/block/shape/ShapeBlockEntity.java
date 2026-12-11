@@ -22,17 +22,41 @@ public class ShapeBlockEntity extends BlockEntity implements RenderAttachmentBlo
         super(Shapes.BLOCK_ENTITY, pos, state);
     }
 
+    /** {@link #data} as the block state turns it, kept for the state it was made for. */
+    private volatile ShapeData turned;
+    private volatile ShapeData turnedFrom;
+    private volatile BlockState turnedFor;
+
+    /** The shape as it stands in the world (the stored one, turned and flipped by the block state). */
     public ShapeData data() {
-        return data;
+        ShapeData stored = data;
+        BlockState state = getCachedState();
+        int way = state.getBlock() instanceof ShapeBlock ? ShapeBlock.way(state) : 0;
+        if (way == 0) {
+            return stored;
+        }
+        ShapeData out = turned;
+        if (out == null || turnedFrom != stored || turnedFor != state) {
+            out = stored.turned(way);
+            turned = out;
+            turnedFrom = stored;
+            turnedFor = state;
+        }
+        return out;
     }
 
     public void set(ShapeData next) {
-        if (next == null || next.equals(data)) {
+        if (next == null || next.equals(data())) {
             return;
         }
         data = next;
         markDirty();
         if (world instanceof ServerWorld serverWorld) {
+            // what is stored now is the shape as it stands: the state goes back to "not turned"
+            BlockState state = getCachedState();
+            if (state.getBlock() instanceof ShapeBlock && ShapeBlock.way(state) != 0) {
+                serverWorld.setBlockState(pos, state.getBlock().getDefaultState(), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            }
             serverWorld.getChunkManager().markForUpdate(pos);
             // Neighbours (fences, panes, our connecting blocks) and entities see the new shape.
             serverWorld.updateNeighbors(pos, getCachedState().getBlock());
@@ -41,7 +65,7 @@ public class ShapeBlockEntity extends BlockEntity implements RenderAttachmentBlo
 
     @Override
     public Object getRenderAttachmentData() {
-        return data;
+        return data();
     }
 
     @Override

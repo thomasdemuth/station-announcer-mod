@@ -112,6 +112,9 @@ public final class DashboardRail {
             items.add(new Item("duplicate", "Duplicate line", "Copy a line's routes, e.g. for the other direction.",
                     Icons.DUPLICATE, 0xFFE8E8EE, () -> 0, () -> "",
                     s -> MinecraftClient.getInstance().setScreen(new DuplicateLineScreen(s))));
+            items.add(new Item("train_rules", "Train rules", "Curve and switch speeds, red signals, timers: presets and realism.",
+                    Icons.SLIDERS, 0xFFE8E8EE, () -> 0, () -> "",
+                    s -> MinecraftClient.getInstance().setScreen(new com.stationannouncer.client.mtr.TrainRulesScreen(s))));
             items.add(new Item("nav", "Navigation", "Journey directions and the waypoint marker.",
                     Icons.NAV, 0xFFE8E8EE, () -> 0, () -> "",
                     s -> MinecraftClient.getInstance().setScreen(new NavSettingsScreen(s))));
@@ -132,9 +135,9 @@ public final class DashboardRail {
             items.add(new Item("mtr_options", "MTR options", "MTR's client options.",
                     Icons.SLIDERS, 0xFFB8B8C4, () -> 0, () -> "", s -> options.onPress()));
         }
-        items.add(new Item("settings", "Station Announcer settings", "TTS, chimes, HUD and which screens the mod replaces.",
+        items.add(new Item("settings", "Station Announcer menu", "Every settings page, world setting, tool and web page in one place.",
                 Icons.GEAR, 0xFFB8B8C4, () -> 0, () -> "",
-                s -> MinecraftClient.getInstance().setScreen(new StationAnnouncerConfigScreen(s))));
+                s -> MinecraftClient.getInstance().setScreen(new com.stationannouncer.client.gui.HubScreen(s))));
     }
 
     /** Hides one of MTR's bottom-row buttons (found by label) and returns it, or null. */

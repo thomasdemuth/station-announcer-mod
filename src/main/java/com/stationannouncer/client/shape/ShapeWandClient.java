@@ -188,7 +188,7 @@ public final class ShapeWandClient {
         if (state.getBlock() instanceof ShapeBlock) {
             return ShapeBlock.data(world, pos).material();
         }
-        return state.isOpaqueFullCube(world, pos) && !state.hasBlockEntity() ? state.getBlock() : null;
+        return ShapeEdits.wholeBlock(state, world, pos) ? state.getBlock() : null;
     }
 
     private static void click(ItemUsageContext context) {
@@ -563,7 +563,8 @@ public final class ShapeWandClient {
 
     private static void render(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || !(client.player.getMainHandStack().getItem() instanceof ShapeWandItem)) {
+        if (client.player == null || !(client.player.getMainHandStack().getItem() instanceof ShapeWandItem
+                || com.stationannouncer.client.axiom.VirtualTools.shapeWand())) {
             return;
         }
         MatrixStack matrices = context.matrixStack();

@@ -40,6 +40,8 @@ public class SignalBlockEntity extends BlockEntity {
     private long[] route = new long[0];
     private double routeFrom;
     private double routeTo;
+    /** {@link SignalEngine.Signal#problem} as last sent / received. */
+    private int problem;
     private String dimension;
 
     public SignalBlockEntity(BlockPos pos, BlockState state) {
@@ -70,7 +72,8 @@ public class SignalBlockEntity extends BlockEntity {
         long[] route = entity.live.route;
         boolean routeChanged = !java.util.Arrays.equals(route, entity.route)
                 || Math.abs(entity.live.routeTo - entity.routeTo) > 0.5 || Math.abs(entity.live.routeFrom - entity.routeFrom) > 0.5;
-        if (now != entity.result || routeChanged) {
+        if (now != entity.result || routeChanged || entity.live.problem != entity.problem) {
+            entity.problem = entity.live.problem;
             entity.result = now;
             entity.route = route;
             entity.routeFrom = entity.live.routeFrom;
@@ -122,6 +125,7 @@ public class SignalBlockEntity extends BlockEntity {
         switchNode = getLink(nbt, "LinkSwitch");
         if (nbt.contains("Shown")) {
             result = nbt.getInt("Shown");
+            problem = nbt.getInt("Problem");
         }
         if (nbt.contains("Route")) {
             route = nbt.getLongArray("Route");
@@ -140,6 +144,7 @@ public class SignalBlockEntity extends BlockEntity {
     public NbtCompound toInitialChunkDataNbt() {
         NbtCompound nbt = createNbt();
         nbt.putInt("Shown", result);
+        nbt.putInt("Problem", problem);
         nbt.putLongArray("Route", route);
         nbt.putDouble("RouteFrom", routeFrom);
         nbt.putDouble("RouteTo", routeTo);
@@ -210,6 +215,10 @@ public class SignalBlockEntity extends BlockEntity {
 
     /** What the signal shows, {@link SignalEngine#pack}. */
     /** Client: the node block positions of the block this signal guards (empty = unbound). */
+    public int getProblem() {
+        return problem;
+    }
+
     public long[] getRoute() {
         return route;
     }

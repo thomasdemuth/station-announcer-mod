@@ -83,6 +83,120 @@ feature. New work: add a SHORT entry under "Active work" below and put the detai
 
 ## Active work (newest first; older entries → `CLAUDE_HISTORY.md`)
 
+### RELEASE 3.4.51 (2026-12-11 10:58) — everything in the tree (turnout clusters, signal labels + Room behind, six tabs + hub, free-form 4–4f, poster on columns …); scratchpad APFS clone, in build/libs + releases/, DEPLOYED to both profiles; none of it run in a client since; uncommitted
+
+Line 4 terminal (platforms 1 / M / 2, x -3145..-3045, z 2019/2028/2037 in "Baker City - Nov2026"): arrivals into M were held by MTR's
+COLOURED signal blocks (one colour reserved by a train on any rail of it), not by our signals. With the game closed, the colours
+were taken off the M stub + its two legs (x -3045..-2980) and dark grey off platform 1's track by patching the six rail files
+(originals in `<save>/rail-colour-backup-2026-12-11/`). Not yet watched in game. Check MTR colours first when a junction is
+"red for the whole area".
+
+### TURNOUT CLUSTERS (2026-12-10) — whole-tree javac + OFFLINE plan renders of his save's junctions; never run in a client; in 3.4.51, uncommitted
+
+Thomas (top-down screenshot, "switch algorism failed here"): close-together switches drew doubled rails / blades, sleepers through
+each other, no frogs where routes of different switches cross. `client/mtr/points/RenderPoints` was per-turnout and per-frame; now
+one cached `build()` over all visible turnouts (signature of points + rails, at most every 3 s): a rail shared by two turnouts is
+drawn by the nearer toe only (`owns`); every sleeper (MTR's plain ones, bearers, diverging) goes through one registry (`Boxes`:
+`fit` cuts a sleeper to butt against one already laid, a short one under one rail, or none); frogs also where a route crosses
+another turnout's or plain track's rail (`Foreign`, `GAPS`, deduped by `FROG_POINTS`; MTR-drawn plain rail gets no gap); check
+rails only for a turnout's own frogs. Offline check: `RenderPoints.TRACE` (a `Tracer` gets every sleeper / rail / frog piece; the
+PlanDump harness that drew them lived in a session scratchpad and is not in the tree). Renders
+`tools/previews/turnout_cluster_plan_*.png` (scissors, double wye, three-track). Known: bare rail stretches in the double wye;
+the exact spot of his screenshot was not found.
+
+### SERVICE POSTER ON COLUMNS (2026-12-10) — whole-tree javac only, never run; NOT built/deployed, uncommitted
+
+Thomas (screenshot: frame floating 3–4 px off an iron column): posters "should place nicely on any of our columns". The frame is
+now Snug (`Snug.registerHung(SERVICE_POSTER, back)` in `MtrStationDecor`): it slides back onto whatever thinner-than-a-cell block
+is behind it (measured at the LOWER cell; the upper cell follows, new `WHOLE` set in `Snug`), and clicking a side face hangs it on
+that face (`getPlacementState` uses the clicked side, not the player's facing). The plate moves in the chunk mesh only with Indium;
+the sheet (BER) and outline always. Frame stays 16 px wide (overhangs a 10 px column); the bottom column block's foot may poke through.
+
+### ORGANIZATION: SIX TABS + HUB SCREEN + WORLD SETTINGS (2026-12-10) — RELEASE 3.4.48 built (scratchpad APFS clone of the whole tree, 13:40), in build/libs + releases/, NOT deployed; javac + Gradle build only, never run in a client or server (Minecraft was open, no scratch client); uncommitted
+
+Thomas: "organize the mod: tabs, menus, accessing settings"; chose tabs + hub together. Still open from the proposal: commands under
+`/sa …` (old names as aliases, rig commands under `/sa dev`) and one tool gesture rule (air = menu, sneak + air = undo).
+- **Tabs** (`ModTabs`): Station Building (group id `decoration`), Fare Control & Furniture (`fare`), Signs & Displays (`signs`),
+  Elevated & Modern (`modern`: el_ + esi_), Operations, Tools (`tools`); Atmosphere unchanged. Items are still collected in
+  `ModContent.DECORATION_ENTRIES` / `OPERATIONS_ENTRIES` / `EsiKit.ENTRIES`; `ModTabs.tabOf(id, listDefault)` moves them by id
+  (suffix `_creator/_tool/_wand/_sweeper/_clearer/_namer` → Tools; signs, PIDS, boards, posters → Signs; `el_`/`esi_` → Elevated;
+  turnstiles, doors, gates, bench, fare machine → Fare; stop markers, zebra boards → Operations; gap fillers → Building) and
+  `family()` orders each tab. A new item needs no edit there unless its list's default tab is wrong. Tab names are literals (no lang).
+- **Hub** (`client/gui/HubScreen`): key "Open menu" (default O; an existing options.txt keeps it unbound), `/sa` =
+  `/stationannouncer`, the rail's gear, Mod Menu. Sections My settings (sound and screens, navigation, cab, driving panel, keys),
+  World (Train rules, World settings; disruptions / lines / interlining / duplicate only when opened from MTR's dashboard), Tools
+  (the Tools tab's items with their `hint.` line; creative click = into a free hotbar slot), Web (Dispatch, Map+, offline copies).
+- **World settings** (`mtraddon/WorldSettings` + `client/gui/WorldSettingsScreen`): 25 on/off switches of `AddonServerConfig`
+  by reflection over a fixed list (wire = list INDEX: append only); C2S `world_settings_request` / `world_settings_set`, S2C
+  `world_settings`; write = op 2 or singleplayer, saved with `saveNow()`, then `Points.resendCurves`. Rows marked * are the master
+  switches assumed to be read at server start (not checked one by one).
+
+### SIGNAL ↔ MARKER JOINS + TIMER PLATE (2026-12-10) — whole-tree javac; SHIPPED in 3.4.47 (another session's build, deployed to both profiles 12:04, checked in the jar); never seen in a client (Thomas skipped the screenshot), uncommitted
+
+Thomas (screenshots): a car stop marker above a floor signal left a gap (the head top sits below 16, nothing ran up to the marker's
+pole); the ST/GT plate floated 0.4 px over the head. `SignalRenderer`: a pole-carrier ABOVE a floor head (below a ceiling head) now
+gets the pole run to the head; a vertical head's timer plate always hangs UNDER the head on a steel strap (floor heads stand 1.4 px
+higher to make room), bolted back to the post, or with its own clamp on a pole signal; a horizontal head's plate is strapped to the red end.
+
+### SPEED REALISM + SIGNAL FOLLOW-UPS (2026-12-10) — RELEASE 3.4.50 built 17:10 (scratchpad APFS clone of the whole tree, carries other sessions' work), in build/libs + releases/, NOT deployed; 3.4.47 DEPLOYED 12:04; scratch SERVER soak only (no client: slider, labels, overlay, "Straight is" never seen or clicked); uncommitted
+
+Soak (scratch server on an APFS clone of his LIVE save "Baker City - Nov2026" with a rig level.dat, his 33 signals force-loaded,
+~140 trains): rules Off 8 min = 0 trains still for 2 / 4 min; then `/railpreset minecraft` 12 min = 0 / 0 at 6 min, 6 / 3 at 12 min,
+1 forced through, red holds 15k ticks, 7 ST permits. The 3 were ONE head-on jam at the terminus near -4756,77,1995 (a train leaving at
+path index 1 facing one arriving at index 253 on the same rail, a third behind at the platform; no points wait, no red signal on
+them, the arriving ones 336–514 s late). **Off baseline on a fresh clone: 0 still for 2 / 4 min at 10 min, 12 min and after
+2 h 50 min** → the jam comes from the new rules making that line late, not from his schedule. NOT fixed yet: find what delays
+trains into -4756,77,1995 (curve limits / red holds / switch waits) before calling the Minecraft preset safe.
+- Labels (after 3.4.49, NOT built): Thomas found them dark, hidden behind trains, then half painted over (a text background is
+  buffered AFTER its glyphs and, see-through, covers them). Now `SwitchOrbs.label()` queues signs (the signal BER queues its problem
+  text there) and `drawLabels` draws its own plates with debug quads flushed depth-off, then black SEE_THROUGH text with no
+  background; constant size on screen, stacked when at one spot. Whole-tree javac only (Axiom/WorldEdit mixins of another session
+  excepted: not on the saved classpath). `TrainRulesScreen` (dashboard rail "Train rules") = presets + realism.
+- Thomas (after seeing 3.4.49): trains "aren't cautious enough": by default leave ONE signal block of room behind the train
+  ahead, configurable → `signals.clearBlocks` 0–3, default 1 (`SignalEngine.roomTaken`: a signal is red, and holds, while a train
+  is in its block OR in the next N blocks; so behind a train: red, red, yellow, green). "Room behind" slider in
+  `TrainRulesScreen`, `/signalroom <0-3>`, C2S `signal_room`; sent as a second trailing field of `curves_config`. javac only.
+  More holding = more lateness: re-run the soak before trusting it (the terminus jam above).
+- **JAM FIXED (3.4.50, scratch-server soak only):** two causes, both in how MTR keeps time, neither at a signal.
+  (1) MTR's timetable is worked out by driving the path at the RAIL limits, so curve-limited trains were late on every trip →
+  `SidingCurveTimetableMixin` feeds `CurveSpeed.scan` (shared with the running trains) into
+  `Siding.generatePathDistancesAndTimeSegments` (`curves.padTimetable`; `/curvespeeds` prints the padded seconds; rebuilt only
+  when MTR rebuilds a depot path, so a realism change reaches schedules at the next load / refresh; the first load after the
+  change has trains "early" for a few minutes). (2) MTR measures lateness modulo the departure interval: a train later than half
+  of it reads as EARLY and held a platform for minutes with the line queued behind → `VehicleEarlyHoldMixin` caps one early
+  wait at `curves.maxEarlyWaitSeconds` 45 (0 = MTR's rule; only while curves or red holds are on).
+  Soak on a clone of his live save, Minecraft preset from boot, clearBlocks 1: before = 33 standing > 4 min at 8 min; padding
+  alone = 85 at 10 min (settling), 0–1 at 16–21 min, 18 at 29 min (the early-wait queue); padding + cap = **0 still for 2 / 4 min
+  at every reading from 4 to 27 min**, 174–190 trains, 51 forced through points in 27 min (~2/min, not looked into).
+
+Thomas: curve/switch limits "too intense… slower than walking"; real physics do not fit Minecraft (MTR trains accelerate ~4× real) → a
+default at Minecraft scale with options either way.
+- `curves.realism` 0–100, default **50** (`CurveSpeed.Settings.of` applies it; every limit is worked out from the applied values):
+  speeds ×1 at 100 (real) / ×2 at 50 (Minecraft) / ×3 at 0 (arcade) = lateral accel × factor², lowest limit `minKmh` + 0/15/30,
+  limit held under realism % of the train's length. Slider "Speed realism" at the bottom of the switch orb's `SwitchScreen` (server-wide;
+  C2S `curves_realism`, op or singleplayer; saved with `AddonServerConfig.saveNow()`), `/curvespeeds [0-100]`. `curves_config` S2C carries
+  the APPLIED values + trailing realism and is re-sent to everyone on change.
+- "Two red blocks": MTR asks a STOPPED train `railBlockedDistance(...) < 0` and `stopAtRed` answered "blocked" for any red within the
+  750 m lookahead, so a dwelling / waiting train stood a whole clear block short of the red (at a green or yellow signal). Now a
+  standing train is only held by a red within `STOPPED_HOLD` 15 m.
+- Block overlay (`SignalRenderer.drawRoute`) also shows while a signal, the signal pole or the point machine item is held (either hand).
+- Two signals side by side that would bind the same spot of one track (one between two tracks): the one with another track on its
+  OTHER side takes that track (both have one → the further one moves). `SignalEngine.bind` (`hasOtherSide`, `bindDistance`); a hand
+  link (Pick) still wins.
+- Home lower head yellow on the straight route: branch 0 ("straightest") was decided by the direction AT the node, where MTR rails are
+  tangent → a tie broken by the end's X. Now the tie goes to the rail that bends least (`PointsEngine.straightness`); saved switch
+  settings match any exit end (a saved "Goes first" branch index may now mean the other track on such a switch). New per-switch
+  "Straight is" Auto / branch row in `SwitchScreen` (`Config.normal`, `SwitchSettings.Entry.normal`, trailing fields on
+  `switch_settings` C2S and `points_state` S2C; `Points.diverging()` feeds the signals). Point machine BLOCKS have no such setting yet.
+- Usability tools (Thomas picked these; **NO auto-signalling tool, signals stay hand-placed**):
+  problem label over a signal while a brush / signal item is held (`Signal.problem`, BE NBT `Problem`: no track, linked track gone,
+  same spot as another signal, no signal ahead); a signal with NO signal ahead and no linked end guards only
+  `signals.openBlockMeters` (400) instead of the 1.5 km search, so a half-signalled line is not held for far-off trains (plain track
+  is never held by signals); curve / switch limits as "NN km/h" over the track (`SwitchOrbs.speedLabels`, rebuilt 1×/s);
+  presets Off / Minecraft / Realistic (`/railpreset`, "Train rules" row in `SwitchScreen`, C2S `rail_preset`: curves, red holds,
+  timers, trip, points + throw 2 s / 5 s, realism 50 / 100; written to the config file); `/trainwhy` (anyone): the nearest train
+  within 64 blocks and why it stands (`PointsEngine.whyNearest`; needs `points.enabled` — no recs otherwise).
+
 ### CURVE SPEEDS + SWITCH ORBS + SIGNAL FIXES (2026-12-08 evening) — RELEASE 3.4.41 (scratchpad APFS clone of the whole tree); whole-tree javac + scratch server (real network, curve counters) + scratch-client screenshots; orb click / Set now / brush overlay clicks never tried by hand
 
 Thomas: "now do the curve and switch speeds", then render/UI/signal reports. (3.4.40 at 19:02 was another session's build of the tree mid-way.)
@@ -286,7 +400,7 @@ block's texture, drawn into the chunk mesh from the block entity's render attach
 sneak + brush = turn, pick block copies. Assets `tools/gen_shape_assets.py` (no blockstate file: BlockStateResolver). **Phase 3b (2026-12-09; Shape Block + Wand shipped in RELEASE 3.4.45, built from a scratchpad clone of the whole tree, deployed to both profiles 2026-12-09 16:10; no click tried by hand, never run with Sodium+Indium):** the Shape Block is now 16×16×16 pixels
 with a texture palette (`ShapeData` interned; NBT `Voxels/Palette/Index`), edited by the **Shape Wand** (`shape_wand`: two
 pixel-snapped corners across blocks → Fill / Carve as box, slope or round, undo; `block/shape/ShapeEdits`, `/shape …`); solid
-blocks become Shape Blocks only when carved and turn back when full. Wand modes Box / Push-pull (flat face) / Outline (points on a plane) / Paint; edits up to 64 blocks a side (whole blocks swapped, 64³ ≈ 0.5 s), undo 50 steps. **Phase 3d (2026-12-09 evening, RELEASE 3.4.46 built from a scratchpad clone 18:32 and deployed to both profiles; javac + scratch server + one client screenshot, menu/overlays never drawn):** `copy_tool` (`block/shape/ShapeCopy`): copy a box (states, shapes, BE data, nudges) → paste turned/mirrored, or lay it along a curve through clicked points (Smooth = bent pixel by pixel, Whole blocks = sweeper columns), undo shared with the wand; wand modes Beam (bar at any angle) and Brush. Detail: FREEFORM_PLAN.md §3d.
+blocks become Shape Blocks only when carved and turn back when full. Wand modes Box / Push-pull (flat face) / Outline (points on a plane) / Paint; edits up to 64 blocks a side (whole blocks swapped, 64³ ≈ 0.5 s), undo 50 steps. **Phase 3d (2026-12-09 evening, RELEASE 3.4.46 built from a scratchpad clone 18:32 and deployed to both profiles; javac + scratch server + one client screenshot, menu/overlays never drawn):** `copy_tool` (`block/shape/ShapeCopy`): copy a box (states, shapes, BE data, nudges) → paste turned/mirrored, or lay it along a curve through clicked points (Smooth = bent pixel by pixel, Whole blocks = sweeper columns), undo shared with the wand; wand modes Beam (bar at any angle) and Brush. Detail: FREEFORM_PLAN.md §3d. **Phase 4 (2026-12-10; whole-tree javac + scratch server with WorldEdit, nothing seen in a client, NOT built/deployed):** nudge offsets travel with the block — in block entity data (`BlockEntityNudgeMixin`, so Axiom/WorldEdit/clone carry them) and through WorldEdit for every block (`WorldEditNudgeMixin`, compile-only `libs/worldedit-mod-7.3.0.jar`, untracked); stale offsets are swept; Axiom does NOT carry offsets of blocks without a block entity. **Combined Block** (`block/combo`, `combo_block`): placing a block into a taken cell puts several things in one block (look, shape, light only). Detail: FREEFORM_PLAN.md §4. **Phase 4b (2026-12-10; javac + scratch server `/turnaudit` + WorldEdit //rotate; Axiom itself never run, NOT built/deployed):** every block of ours turns and flips with `BlockState.rotate/mirror` (`block/Turns` + `AbstractBlockStateTurnMixin`, filled in from properties; 215 of 275 blocks turn), Shape + Combined Block carry `facing`/`flipped` (data turned on read, baked on edit), offsets turn with their block, and Axiom copy/paste carries offsets of every block (`@Pseudo` mixins + `block/AxiomNudges`, `client/render/AxiomCopy`; compile-only jars in `libs/`, never commit them). Detail: §4b. **4c (javac only):** Nudge Tool multi-select — sneak + left-click picks blocks, a push / pull / reset on one moves all (`block/NudgeSelection`, `/nudge select …`). **RELEASE 3.4.49 (2026-12-10 15:31, scratchpad APFS clone of the whole tree — carries the other sessions' uncommitted work too) in build/libs + releases/, DEPLOYED to both profiles; phases 4 / 4b / 4c never run in a client, Axiom never run.** **4d (javac only, NOT in 3.4.49):** Shape Wand + Nudge Tool as entries of Axiom's builder-tool slot (`client/axiom/AxiomMenu` proxies + `AxiomToolsMixin`, icon mixins, C2S `nudge_click`). **4f (javac only):** a click on a face inside a cell (underside of a top slab) puts one of our blocks into that cell's free part, resting on the face, as a Combined Block part when it fits (`Combos.placeInside`). **4e (javac only):** stained glass etc. drawn see-through in material blocks (`ShapeModel.emitBlockQuads`, Indium only) and usable / carvable in Shape Blocks (`ShapeEdits.wholeBlock`).
 
 ### CONCRETE UNDERSIDES (2026-12-07) — generators re-run + whole-tree javac + offline preview; NOT built/deployed, not seen in a client, uncommitted
 
@@ -454,8 +568,8 @@ section named in the last column (grep the heading).
   crew, signal, interline, nav, disruption), `mixin/`, `client/…` mirrors them (`client/mtraddon/FlatUi`,
   `client/gui/`, `client/mtr/`, `client/material/`, `client/render/`).
 - Ids via `StationAnnouncer.id(path)`; lang keys `gui.station_announcer.*`, `msg.station_announcer.*`; en_us only.
-- Creative tabs: Decoration (things you place by hand), Operations (PA, PIDS, lights, creator tools),
-  Atmosphere, ESI. Mounting poles go with what they hold up.
+- Creative tabs (`ModTabs`, sorted by item id): Station Building, Fare Control & Furniture, Signs & Displays,
+  Elevated & Modern, Operations, Tools, Atmosphere. Mounting poles go with what they hold up.
 - Server-authoritative PA: the server picks recipients and volume, clients only present; TTS is client-side.
 - Per-world data: `<save>/station-announcer-addon/*.json` and `<save>/station_announcer/`; client prefs under
   `config/station_announcer/`. Reading these files directly beats guessing when diagnosing a world.

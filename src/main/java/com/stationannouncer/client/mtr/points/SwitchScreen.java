@@ -31,7 +31,13 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
     private static final int H_ASK = 2;
     private static final int H_SAVE = 3;
     private static final int H_CANCEL = 4;
+    private static final int H_NORMAL = 5;
+    private static final int H_PRESET = 6;
+    private static final String[] PRESETS = {"Off", "Minecraft", "Realistic"};
     private static final int S_THROW = 1;
+    private static final int S_REALISM = 2;
+    private static final String REALISM_HELP = "Whole server: how much curves and switches slow trains. 100% is "
+            + "real-world physics (crawls in tight curves), 50% fits Minecraft's scale, lower is faster still.";
 
     private final Position node;
     private final Position end;
@@ -39,8 +45,15 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
     private int throwSeconds;
     private int priority;
     private int ask = -1;
+    /** The branch signals treat as straight (lower head green), -1 = automatic. */
+    private int normal;
+    private int savedNormal;
     private final int savedThrow;
     private final int savedPriority;
+    /** Curve / switch speed realism in steps of 5 % (server-wide), -1 = the server did not send it. */
+    private int realism = com.stationannouncer.client.mtr.PointsClient.CURVE_REALISM < 0 ? -1
+            : Math.round(com.stationannouncer.client.mtr.PointsClient.CURVE_REALISM / 5.0f);
+    private int savedRealism = realism;
 
     public SwitchScreen(Points points) {
         super(Text.literal("Switch"));
@@ -51,11 +64,13 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
         this.priority = points.setPriority < points.exits.size() ? points.setPriority : -1;
         this.savedThrow = throwSeconds;
         this.savedPriority = priority;
+        this.normal = points.setNormal < points.exits.size() ? points.setNormal : -1;
+        this.savedNormal = normal;
     }
 
     @Override
     public boolean hasUnsavedChanges() {
-        return throwSeconds != savedThrow || priority != savedPriority || ask >= 0;
+        return throwSeconds != savedThrow || priority != savedPriority || ask >= 0 || realism != savedRealism || normal != savedNormal;
     }
 
     @Override
@@ -90,6 +105,9 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
         if (ask >= count) {
             ask = -1;
         }
+        if (normal >= count) {
+            normal = -1;
+        }
         int w = W - 16;
 
         String status = (count == 3 ? "3-way switch · " : "Switch · ")
@@ -99,7 +117,8 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
         String help = priority < 0
                 ? "When two trains want the switch, the nearer one gets it."
                 : "Trains taking the " + names[priority].toLowerCase() + " track get the switch first; others wait for them.";
-        int h = 7 + 12 + lines(status, w) * 10 + 4 + PLAN_H + 6 + 18 + 20 + lines(help, w) * 10 + 4 + 20 + 26;
+        int realismH = realism < 0 ? 0 : 4 + 20 + 18 + lines(REALISM_HELP, w) * 10 + 2;
+        int h = 7 + 12 + lines(status, w) * 10 + 4 + PLAN_H + 6 + 18 + 20 + lines(help, w) * 10 + 4 + 20 + 20 + realismH + 26;
         int x0 = (width - W) / 2;
         int y0 = Math.max(4, height - h - 10);
         FlatUi.rect(c, x0, y0, W, h, 0xF0151518);
@@ -150,6 +169,44 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
             }
             FlatUi.rect(c, bx, y + 4, 6, 8, SwitchOrbs.BRANCH_COLOURS[i % SwitchOrbs.BRANCH_COLOURS.length]);
             bx += bw + 3;
+        }
+
+        y += 20;
+
+        // Which way signals call straight (a home signal's lower head: green straight, yellow diverging).
+        c.drawText(textRenderer, "Straight is", x, y + 4, FlatUi.TEXT_DIM, false);
+        bx = x + 62;
+        int aw = textWidth("Auto") + 10;
+        button(c, mx, my, "Auto", bx, y, aw, 16, normal < 0 ? FlatUi.ButtonStyle.PRIMARY : FlatUi.ButtonStyle.FLAT,
+                true, H_NORMAL, 0);
+        bx += aw + 3;
+        for (int i = 0; i < count; i++) {
+            int bw = textWidth(names[i]) + 18;
+            if (button(c, mx, my, names[i], bx + 8, y, bw - 8, 16,
+                    normal == i ? FlatUi.ButtonStyle.PRIMARY : FlatUi.ButtonStyle.FLAT, true, H_NORMAL, i + 1)) {
+                hoveredBranch = i;
+            }
+            FlatUi.rect(c, bx, y + 4, 6, 8, SwitchOrbs.BRANCH_COLOURS[i % SwitchOrbs.BRANCH_COLOURS.length]);
+            bx += bw + 3;
+        }
+        y += 20;
+        if (realism >= 0) {
+            y += 4;
+            // One click for all the train rules (curve speeds, reds and timers holding trains, switch throws).
+            c.drawText(textRenderer, "Train rules", x, y + 4, FlatUi.TEXT_DIM, false);
+            bx = x + 62;
+            for (int i = 0; i < PRESETS.length; i++) {
+                int bw = textWidth(PRESETS[i]) + 10;
+                button(c, mx, my, PRESETS[i], bx, y, bw, 16, FlatUi.ButtonStyle.FLAT, true, H_PRESET, i);
+                bx += bw + 3;
+            }
+            c.drawText(textRenderer, trim("whole server, at once", w - (bx - x) - 4), bx + 3, y + 4, FlatUi.TEXT_FAINT, false);
+            y += 20;
+            slider(c, mx, my, S_REALISM, "Speed realism", 74, realism, 0, 20,
+                    realism == 20 ? "100% · real physics" : realism == 10 ? "50% · Minecraft scale"
+                            : realism == 0 ? "0% · arcade" : realism * 5 + "%", x, y, w);
+            y += 18;
+            wrap(c, REALISM_HELP, x, y, w, FlatUi.TEXT_FAINT);
         }
 
         int shown = hoveredBranch >= 0 ? hoveredBranch : ask >= 0 ? ask : priority >= 0 ? priority
@@ -247,6 +304,16 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
         switch (id) {
             case H_PRIORITY -> priority = arg - 1;
             case H_ASK -> ask = ask == arg ? -1 : arg;
+            case H_NORMAL -> normal = arg - 1;
+            case H_PRESET -> {
+                PacketByteBuf preset = PacketByteBufs.create();
+                preset.writeVarInt(arg);
+                ClientPlayNetworking.send(com.stationannouncer.mtr.Points.RAIL_PRESET_C2S, preset);
+                if (arg > 0) {
+                    realism = arg == 2 ? 20 : 10;
+                    savedRealism = realism;
+                }
+            }
             case H_SAVE -> save();
             case H_CANCEL -> close();
             default -> {
@@ -258,6 +325,8 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
     protected void onSlider(int key, int value) {
         if (key == S_THROW) {
             throwSeconds = value - 1;
+        } else if (key == S_REALISM) {
+            realism = value;
         }
     }
 
@@ -278,7 +347,13 @@ public class SwitchScreen extends FlatPaScreen implements EscGuard.Guarded {
         buf.writeVarInt(throwSeconds + 1);
         buf.writeVarInt(priority + 1);
         buf.writeVarInt(ask + 1);
+        buf.writeVarInt(normal + 1);
         ClientPlayNetworking.send(com.stationannouncer.mtr.Points.SWITCH_SETTINGS_C2S, buf);
+        if (realism != savedRealism && realism >= 0) {
+            PacketByteBuf curves = PacketByteBufs.create();
+            curves.writeVarInt(realism * 5);
+            ClientPlayNetworking.send(com.stationannouncer.mtr.Points.CURVES_REALISM_C2S, curves);
+        }
         close();
     }
 }

@@ -39,6 +39,12 @@ public final class ShapesClient {
                 resolver.setModel(state, model);
             }
         }));
+        ModelLoadingPlugin.register(context -> context.registerBlockStateResolver(com.stationannouncer.block.combo.Combos.BLOCK, resolver -> {
+            ComboModel model = new ComboModel();
+            for (BlockState state : resolver.block().getStateManager().getStates()) {
+                resolver.setModel(state, model);
+            }
+        }));
         Shapes.OPENER = shape -> MinecraftClient.getInstance().setScreen(new ShapeScreen(shape));
         ShapeWandClient.register();
         CopyToolClient.register();

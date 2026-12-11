@@ -28,8 +28,37 @@ import org.jetbrains.annotations.Nullable;
  * MTR brush: edit; sneak + brush: quarter turn. Pick block copies the shape, placing pastes it.
  */
 public class ShapeBlock extends Block implements BlockEntityProvider {
+    /**
+     * How the stored shape stands in the world: turned from north, and mirrored. Only tools that turn
+     * block STATES set these (Axiom, WorldEdit, structure blocks) — they cannot reach the shape's data;
+     * the first edit bakes the turn into the data and puts the state back to north.
+     */
+    public static final net.minecraft.state.property.DirectionProperty FACING = net.minecraft.state.property.Properties.HORIZONTAL_FACING;
+    public static final net.minecraft.state.property.BooleanProperty FLIPPED = net.minecraft.state.property.BooleanProperty.of("flipped");
+
     public ShapeBlock(Settings settings) {
         super(settings);
+        setDefaultState(getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH).with(FLIPPED, false));
+    }
+
+    @Override
+    protected void appendProperties(net.minecraft.state.StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, FLIPPED);
+    }
+
+    @Override
+    public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return mirror == net.minecraft.util.BlockMirror.NONE ? state : state.with(FACING, mirror.apply(state.get(FACING))).cycle(FLIPPED);
+    }
+
+    /** Which of the 8 ways ({@link com.stationannouncer.block.Turns}) this state turns the stored shape. */
+    public static int way(BlockState state) {
+        return com.stationannouncer.block.Turns.way(state.get(FACING), state.get(FLIPPED));
     }
 
     @Nullable

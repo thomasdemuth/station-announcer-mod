@@ -113,12 +113,6 @@ public final class EsiKit {
     public static final ElCeilingBlock CEILING = new ElCeilingBlock(metal());
     public static final ElCeilingBlock CEILING_LIGHT = new ElCeilingBlock(metal().luminance(state -> 15));
 
-    public static final ItemGroup MODERN = FabricItemGroup.builder()
-            .icon(() -> new ItemStack(WALL_GLASS))
-            .displayName(Text.translatable("itemGroup.station_announcer.modern"))
-            .entries((context, entries) -> ENTRIES.forEach(entries::add))
-            .build();
-
     public static void register() {
         add("esi_roof", ROOF, null);
         add("esi_roof_flat", ROOF_FLAT, null);
@@ -154,7 +148,7 @@ public final class EsiKit {
         // girders frame into ESI columns exactly like classic ones
         ElGirderBlock.COLUMNS.add(STREET_COLUMN);
         ElGirderBlock.COLUMNS.add(STREET_COLUMN_LATTICE);
-        Registry.register(Registries.ITEM_GROUP, StationAnnouncer.id("modern"), MODERN);
+        // The kit shows in the "Elevated & Modern" tab: ModTabs reads ENTRIES.
     }
 
     private static void add(String name, Block block, BlockItem item) {

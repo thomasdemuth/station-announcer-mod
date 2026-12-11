@@ -34,6 +34,8 @@ public final class Points {
     /** Saved settings ({@code -1} = default) and whether a point machine block controls this switch. */
     int setThrow = -1;
     int setPriority = -1;
+    /** The branch chosen as straight for signals, -1 = automatic. */
+    int setNormal = -1;
     boolean block;
 
     Points(Position position, Angle angle, ObjectArrayList<Rail> exits, ObjectArrayList<Position> ends) {

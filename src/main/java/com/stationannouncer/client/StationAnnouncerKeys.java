@@ -1,6 +1,6 @@
 package com.stationannouncer.client;
 
-import com.stationannouncer.client.gui.StationAnnouncerConfigScreen;
+import com.stationannouncer.client.gui.HubScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -16,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
  * mod's own category, alongside the driving HUD's key that the dispatch addon
  * registers.
  *
- * <p>Both ship UNBOUND. A mod that grabs a letter key by default is a mod that
+ * <p>The menu key (the hub screen) ships on O; mute ships UNBOUND. A mod that grabs a letter key by default is a mod that
  * eventually collides with something the player already uses, and neither of
  * these is needed often enough to earn a key without being asked.</p>
  */
@@ -34,7 +34,7 @@ public final class StationAnnouncerKeys {
     public static void register() {
         settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.station_announcer.settings", InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
+                GLFW.GLFW_KEY_O, CATEGORY)); // the hub: the one way into everything, so it earns a key
         muteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.station_announcer.mute", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
@@ -44,7 +44,7 @@ public final class StationAnnouncerKeys {
     private static void tick(MinecraftClient client) {
         while (settingsKey.wasPressed()) {
             if (client.currentScreen == null) {
-                client.setScreen(new StationAnnouncerConfigScreen(null));
+                client.setScreen(new HubScreen(null));
             }
         }
         while (muteKey.wasPressed()) {

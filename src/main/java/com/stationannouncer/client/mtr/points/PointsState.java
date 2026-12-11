@@ -89,6 +89,7 @@ public final class PointsState {
             points.doneAt = receivedAt + wire.remainingMillis();
             points.setThrow = wire.setThrow();
             points.setPriority = wire.setPriority();
+            points.setNormal = wire.setNormal();
             points.block = wire.block();
             list.add(points);
         }

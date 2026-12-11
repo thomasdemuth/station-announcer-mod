@@ -24,6 +24,7 @@ import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mod.Init;
 import org.mtr.mod.client.CustomResourceLoader;
+import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.resource.RailResource;
 
@@ -42,6 +43,44 @@ public final class RenderPoints {
 	 */
 	private static final Object2ObjectOpenHashMap<String, ObjectArrayList<Turnout>> TURNOUTS_BY_RAIL = new Object2ObjectOpenHashMap<>();
 	private static final ObjectArrayList<Turnout> TURNOUTS = new ObjectArrayList<>();
+	/**
+	 * Everything that does not move (which turnout draws which piece of rail, sleepers, frogs) is worked out for all
+	 * turnouts in view together, and only again when the switches or rails in view change, or after this long.
+	 */
+	private static final long REBUILD_MILLIS = 3000;
+	private static long builtSignature;
+	private static long builtAt;
+	/**
+	 * Every sleeper already laid (by a turnout, or by the normal rail rendering next to one): a later one is cut short or
+	 * left out where it would lie across one of these.
+	 */
+	private static final Boxes BOXES = new Boxes();
+	/**
+	 * Where a frog replaces a rail, by rail and side ({@code hexId/side}): {turnout, rail line, from, to}. Any turnout
+	 * drawing that rail leaves the gap, also for a frog that belongs to the turnout next to it.
+	 */
+	private static final HashMap<String, ObjectArrayList<Object[]>> GAPS = new HashMap<>();
+	/**
+	 * Crossing points that already have a frog: {x, z, turnout}
+	 */
+	private static final ObjectArrayList<double[]> FROG_POINTS = new ObjectArrayList<>();
+	/**
+	 * Set by the offline plan dump only: gets every piece instead of the renderer.
+	 */
+	@Nullable
+	static Tracer TRACE;
+
+	interface Tracer {
+
+		void turnout(int order, double x, double z, double length);
+
+		void sleeper(double centreX, double centreZ, double axisX, double axisZ, double minus, double plus, double halfDepth, boolean main);
+
+		/**
+		 * @param kind 0 rail, 1 blade, 2 frog, 3 check rail
+		 */
+		void rail(double x1, double z1, double x2, double z2, int kind);
+	}
 	private static boolean wasUsePressed;
 	private static final double MACHINE_REACH = 5;
 
@@ -65,8 +104,14 @@ public final class RenderPoints {
 	private static final double FAN_MIN = 1.5;
 	private static final double FAN_MAX = 4;
 	// A sleeper is never cut shorter than this from its track centre: it still carries its rail
-	private static final double MIN_SLEEPER_REACH = 0.752 + 0.12;
+	// A short sleeper under one rail only (the other rail stands on another track's sleeper) is at least this long
+	private static final double MIN_SLEEPER_PIECE = 0.5;
 	private static final double NEIGHBOUR_RANGE = 60;
+	// Rails of other tracks are looked at this far around a turnout, and only those about level with it
+	private static final double FOREIGN_MARGIN = 3;
+	private static final double FOREIGN_LEVEL = 0.6;
+	// Two frogs are never built this close together (three rails meeting in one point)
+	private static final double FROG_SPACING = 0.6;
 	/**
 	 * How far an open blade swings away at its tip, and how long its tip takes to reach full thickness (as in Real Train Mod).
 	 */
@@ -118,35 +163,85 @@ public final class RenderPoints {
 	 * Work out which turnouts are drawn this frame. Call before {@link RenderRails#render()}.
 	 */
 	public static void prepare() {
-		TURNOUTS_BY_RAIL.clear();
-		TURNOUTS.clear();
 		final ClientPlayerEntity player = MinecraftClient.getInstance().getPlayerMapped();
 		if (player == null) {
+			TURNOUTS_BY_RAIL.clear();
+			TURNOUTS.clear();
+			builtSignature = 0;
 			return;
 		}
 
 		// Real time, so changing the in-game time never freezes the points
 		final long millis = System.currentTimeMillis();
 		final Vector3d playerPosition = player.getPos();
-
+		final ObjectArrayList<Points> visible = new ObjectArrayList<>();
+		final MinecraftClientData data = MinecraftClientData.getInstance();
+		final long[] signature = {data.rails.size() + 1};
 		PointsState.forEach(points -> {
 			final Position position = points.position;
 			if (Math.abs(position.getX() - playerPosition.getXMapped()) > MAX_RENDER_DISTANCE || Math.abs(position.getZ() - playerPosition.getZMapped()) > MAX_RENDER_DISTANCE) {
 				return;
 			}
-			final ObjectArrayList<RailObjModel> models = new ObjectArrayList<>();
+			visible.add(points);
+			signature[0] = signature[0] * 31 + position.hashCode();
 			for (final Rail rail : points.exits) {
-				final RailObjModel model = getModel(rail);
+				signature[0] = signature[0] * 31 + System.identityHashCode(rail);
+			}
+		});
+		if (signature[0] != builtSignature || millis - builtAt > REBUILD_MILLIS) {
+			builtSignature = signature[0];
+			builtAt = millis;
+			build(visible, data.rails, RenderPoints::getModel, MinecraftClient.getInstance().getWorldMapped(), millis);
+		} else {
+			// Same switches as last time: only how far each is thrown can have changed
+			for (final Turnout turnout : TURNOUTS) {
+				turnout.update(visible.get(turnout.visibleIndex), millis);
+			}
+		}
+	}
+
+	/**
+	 * Work out every turnout in view, together: which one draws each piece of rail two of them share, the frogs (also where
+	 * a route crosses a rail of another turnout or of plain track), and the sleepers, laid in a fixed order so no two cross.
+	 */
+	static void build(java.util.List<Points> visible, Iterable<Rail> allRails, java.util.function.Function<Rail, RailObjModel> modelSource, @Nullable ClientWorld clientWorld, long millis) {
+		TURNOUTS_BY_RAIL.clear();
+		TURNOUTS.clear();
+		BOXES.clear();
+		GAPS.clear();
+		FROG_POINTS.clear();
+		// A fixed order (by position), so the same turnout wins every time two of them want the same spot
+		final ObjectArrayList<int[]> order = new ObjectArrayList<>();
+		for (int i = 0; i < visible.size(); i++) {
+			order.add(new int[]{i});
+		}
+		order.sort((a, b) -> {
+			final Position p1 = visible.get(a[0]).position;
+			final Position p2 = visible.get(b[0]).position;
+			final int x = Long.compare(p1.getX(), p2.getX());
+			final int z = Long.compare(p1.getZ(), p2.getZ());
+			return x != 0 ? x : z != 0 ? z : Long.compare(p1.getY(), p2.getY());
+		});
+		for (final int[] index : order) {
+			final Points points = visible.get(index[0]);
+			final ObjectArrayList<RailObjModel> models = new ObjectArrayList<>();
+			boolean complete = true;
+			for (final Rail rail : points.exits) {
+				final RailObjModel model = modelSource.apply(rail);
 				if (model == null) {
 					// A style that can't be split keeps its normal rendering
-					return;
+					complete = false;
+					break;
 				}
 				models.add(model);
 			}
-			final Turnout turnout = new Turnout(points, models, millis);
+			if (!complete) {
+				continue;
+			}
+			final Turnout turnout = new Turnout(points, models, millis, clientWorld, TURNOUTS.size(), index[0]);
 			TURNOUTS.add(turnout);
 			points.exits.forEach(rail -> TURNOUTS_BY_RAIL.computeIfAbsent(rail.getHexId(), key -> new ObjectArrayList<>()).add(turnout));
-		});
+		}
 		// Crossovers: each turnout's long bearers stop halfway to the next track's own turnout, so the two never overlap
 		for (final Turnout turnout : TURNOUTS) {
 			for (final Turnout other : TURNOUTS) {
@@ -155,6 +250,47 @@ public final class RenderPoints {
 				}
 			}
 		}
+		// Rails of other tracks passing through each turnout, and the sleepers the normal rail rendering lays beside them
+		final ObjectArrayList<Rail> near = new ObjectArrayList<>();
+		for (final Rail rail : allRails) {
+			if (rail.getTransportMode() != TransportMode.TRAIN) {
+				continue;
+			}
+			boolean isNear = false;
+			for (final Turnout turnout : TURNOUTS) {
+				if (turnout.addForeign(rail)) {
+					isNear = true;
+				}
+			}
+			if (isNear || TURNOUTS_BY_RAIL.containsKey(rail.getHexId())) {
+				near.add(rail);
+			}
+		}
+		for (final Rail rail : near) {
+			final RailObjModel model = modelSource.apply(rail);
+			final double halfWidth = model == null ? 1.25 : model.sleeperHalfWidth;
+			final double halfDepth = model == null ? 0.15 : model.sleeperHalfDepth;
+			rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
+				final double centreX = (x1 + x3) / 2;
+				final double centreZ = (z1 + z3) / 2;
+				if (isInTurnout(rail, centreX, centreZ)) {
+					return;
+				}
+				final double lengthX = x3 - x1;
+				final double lengthZ = z3 - z1;
+				final double length = Math.max(1E-6, Math.sqrt(lengthX * lengthX + lengthZ * lengthZ));
+				BOXES.add(new double[]{centreX, centreZ, -lengthZ / length, lengthX / length, halfWidth, halfDepth, -1, 0, (y1 + y2) / 2});
+			}, 0.5, 0, 0);
+		}
+		TURNOUTS.forEach(Turnout::collectSegments);
+		// Frogs: first each turnout's own, then where a route crosses a rail that is not its turnout's
+		TURNOUTS.forEach(Turnout::findOwnFrogs);
+		TURNOUTS.forEach(Turnout::findForeignFrogs);
+		TURNOUTS.forEach(Turnout::finishFrogs);
+		// Sleepers: every through route's (the long bearers) before any diverging route's
+		TURNOUTS.forEach(Turnout::layMainSleepers);
+		TURNOUTS.forEach(Turnout::layOwnSleepers);
+		TURNOUTS.forEach(Turnout::markFrogGaps);
 	}
 
 	/**
@@ -204,6 +340,16 @@ public final class RenderPoints {
 		}
 	}
 
+	/**
+	 * The offline plan dump: sends every piece to {@link #TRACE}
+	 */
+	static void traceAll() {
+		TURNOUTS.forEach(turnout -> {
+			TRACE.turnout(turnout.order, turnout.nodeX, turnout.nodeZ, turnout.turnoutLength);
+			turnout.render(null);
+		});
+	}
+
 	public static void render() {
 		final ClientWorld clientWorld = MinecraftClient.getInstance().getWorldMapped();
 		if (clientWorld != null) {
@@ -240,8 +386,24 @@ public final class RenderPoints {
 
 	private static final class Turnout {
 
-		private final Points points;
+		private Points points;
 		private final ObjectArrayList<RailObjModel> models;
+		// Place in the fixed order of all turnouts in view (the lower one wins a contested spot), and in the list it was built from
+		private final int order;
+		private final int visibleIndex;
+		private final int exitCount;
+		@Nullable
+		private final ClientWorld clientWorld;
+		// For each exit: 1 if the rail's own direction (as the rail maths walks it) runs away from the toe, else -1
+		private final double[] natural;
+		// Rails of other tracks that pass through this turnout
+		private final ObjectArrayList<Foreign> foreign = new ObjectArrayList<>();
+		// Each exit's pieces inside this turnout, worked out once
+		private ObjectArrayList<ObjectArrayList<Segment>> segments = new ObjectArrayList<>();
+		@Nullable
+		private ObjectArrayList<FrogPieces> frogPieces;
+		@Nullable
+		private ObjectArrayList<double[][]> checkRails;
 		private final double nodeX;
 		private final double nodeY;
 		private final double nodeZ;
@@ -263,11 +425,6 @@ public final class RenderPoints {
 		private final double separateSpread;
 		// Other turnouts' straight routes nearby, in this turnout's frame: {along, lateral} sorted by along
 		private final ObjectArrayList<double[][]> neighbours = new ObjectArrayList<>();
-		private final ObjectArrayList<Turnout> nearby = new ObjectArrayList<>();
-		/**
-		 * The straight route's lengthened bearers in world XZ: {centreX, centreZ, lengthwiseX, lengthwiseZ, halfLength, halfDepth}
-		 */
-		private ObjectArrayList<double[]> bearerBoxes;
 		/**
 		 * Blades start this far from the toe; before that only the rails that don't move are drawn.
 		 */
@@ -279,16 +436,19 @@ public final class RenderPoints {
 		private final double machineSide;
 		private final double machineX;
 		private final double machineZ;
-		private ObjectArrayList<Frog> frogs;
+		private final ObjectArrayList<Frog> frogs = new ObjectArrayList<>();
 		private ObjectArrayList<RailLine> railLines;
 		/**
 		 * Each exit's track centre sampled along the turnout: {along, lateral}, sorted by along.
 		 */
 		private final ObjectArrayList<ObjectArrayList<double[]>> centreLines;
 
-		private Turnout(Points points, ObjectArrayList<RailObjModel> models, long millis) {
+		private Turnout(Points points, ObjectArrayList<RailObjModel> models, long millis, @Nullable ClientWorld clientWorld, int order, int visibleIndex) {
 			this.points = points;
 			this.models = models;
+			this.clientWorld = clientWorld;
+			this.order = order;
+			this.visibleIndex = visibleIndex;
 			nodeX = points.position.getX() + 0.5;
 			nodeY = points.position.getY();
 			nodeZ = points.position.getZ() + 0.5;
@@ -297,7 +457,8 @@ public final class RenderPoints {
 			sx = -fz;
 			sz = fx;
 
-			final int exitCount = points.exits.size();
+			exitCount = points.exits.size();
+			natural = new double[exitCount];
 			centreLines = new ObjectArrayList<>();
 			for (int exit = 0; exit < exitCount; exit++) {
 				final ObjectArrayList<double[]> centreLine = new ObjectArrayList<>();
@@ -306,6 +467,7 @@ public final class RenderPoints {
 					final double z = (z1 + z3) / 2 - nodeZ;
 					centreLine.add(new double[]{x * fx + z * fz, x * sx + z * sz, (y1 + y2) / 2});
 				}, 0.5, 0, 0);
+				natural[exit] = centreLine.isEmpty() || centreLine.get(0)[0] <= centreLine.get(centreLine.size() - 1)[0] ? 1 : -1;
 				centreLine.sort((a, b) -> Double.compare(a[0], b[0]));
 				centreLines.add(centreLine);
 			}
@@ -326,7 +488,6 @@ public final class RenderPoints {
 			spreads = new double[exitCount];
 			lengths = new double[exitCount];
 			setAmounts = new double[exitCount];
-			final double progress = smoothStep(points.getThrowProgress(millis));
 			double longest = 0;
 			for (int exit = 0; exit < exitCount; exit++) {
 				final Position end = points.getExitEnd(exit);
@@ -342,13 +503,13 @@ public final class RenderPoints {
 				}
 				spreads[exit] = Math.abs(sideways);
 				lengths[exit] = Math.max(1, ex * fx + ez * fz);
-				setAmounts[exit] = (points.getCurrentExit() == exit ? 1 - progress : 0) + (points.getTargetExit() == exit ? progress : 0);
 				if (exit != mainExit) {
 					longest = Math.max(longest, findSpreadDistance(exit, separateSpread));
 				}
 			}
 			turnoutLength = Math.max(2, longest + CLEARANCE_EXTRA);
 			bladeTip = BLADE_TIP;
+			update(points, millis);
 
 			// The point machine goes on the side away from the first diverging route, unless something is in the way there
 			double firstSide = 0;
@@ -362,6 +523,17 @@ public final class RenderPoints {
 			final double lateral = machineSide * (RAIL_CENTRE + MACHINE_OFFSET + getMaxSpreadOnSide(machineSide, machineAlong));
 			machineX = nodeX + fx * machineAlong + sx * lateral;
 			machineZ = nodeZ + fz * machineAlong + sz * lateral;
+		}
+
+		/**
+		 * The same switch a moment later: how far the blades are set for each exit.
+		 */
+		private void update(Points points, long millis) {
+			this.points = points;
+			final double progress = smoothStep(points.getThrowProgress(millis));
+			for (int exit = 0; exit < exitCount; exit++) {
+				setAmounts[exit] = (points.getCurrentExit() == exit ? 1 - progress : 0) + (points.getTargetExit() == exit ? progress : 0);
+			}
 		}
 
 		/**
@@ -404,9 +576,9 @@ public final class RenderPoints {
 		private double getFirstFrogAlong(int exit, double turnoutSide) {
 			final RailLine rail = getRailLine(exit, turnoutSide);
 			double first = Double.MAX_VALUE;
-			for (final Frog frog : getFrogs()) {
+			for (final Frog frog : frogs) {
 				if (frog.rails[0] == rail || frog.rails[1] == rail) {
-					first = Math.min(first, frog.pu - frog.approach);
+					first = Math.min(first, frog.pu - (frog.isOwn() ? frog.approach : Math.max(frog.approach, frog.nose)));
 				}
 			}
 			return first;
@@ -513,7 +685,6 @@ public final class RenderPoints {
 		}
 
 		private boolean isMachineSpaceFree(double machineSide) {
-			final ClientWorld clientWorld = MinecraftClient.getInstance().getWorldMapped();
 			if (clientWorld == null) {
 				return true;
 			}
@@ -604,7 +775,14 @@ public final class RenderPoints {
 		 * Another turnout's straight route, turned into this turnout's frame
 		 */
 		private void addNeighbour(Turnout other) {
-			nearby.add(other);
+			// Not a rail that is also one of this turnout's own routes (the next switch along a diverging route can have that
+			// route as its through route): the bearers must still reach under it
+			final String otherMain = other.points.exits.get(other.mainExit).getHexId();
+			for (final Rail exit : points.exits) {
+				if (exit.getHexId().equals(otherMain)) {
+					return;
+				}
+			}
 			final ObjectArrayList<double[]> line = other.centreLines.get(other.mainExit);
 			final double[][] points = new double[line.size()][];
 			for (int i = 0; i < line.size(); i++) {
@@ -732,102 +910,228 @@ public final class RenderPoints {
 			return lengths[exit];
 		}
 
-		private ObjectArrayList<double[]> getBearerBoxes() {
-			if (bearerBoxes == null) {
-				bearerBoxes = new ObjectArrayList<>();
-				final RailObjModel model = models.get(mainExit);
-				if (model == null) {
-					return bearerBoxes;
+		/**
+		 * Whether this turnout is the one that draws this spot of one of its exits. Two turnouts can have the same rail as an
+		 * exit (a crossover, a short track between two switches): each draws the part nearer its own toe, never both.
+		 */
+		private boolean owns(Rail rail, double x, double z) {
+			if (!contains(x, z)) {
+				return false;
+			}
+			final ObjectArrayList<Turnout> sharing = TURNOUTS_BY_RAIL.get(rail.getHexId());
+			if (sharing == null) {
+				return false;
+			}
+			final double own = (x - nodeX) * (x - nodeX) + (z - nodeZ) * (z - nodeZ);
+			boolean listed = false;
+			for (final Turnout other : sharing) {
+				if (other == this) {
+					listed = true;
+				} else if (other.contains(x, z)) {
+					final double distance = (x - other.nodeX) * (x - other.nodeX) + (z - other.nodeZ) * (z - other.nodeZ);
+					if (distance < own - 1E-9 || distance <= own + 1E-9 && other.order < order) {
+						return false;
+					}
 				}
-				points.exits.get(mainExit).railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
+			}
+			return listed;
+		}
+
+		private double worldX(double along, double lateral) {
+			return nodeX + fx * along + sx * lateral;
+		}
+
+		private double worldZ(double along, double lateral) {
+			return nodeZ + fz * along + sz * lateral;
+		}
+
+		/**
+		 * Take note of a rail of another track if it passes through this turnout.
+		 *
+		 * @return whether it does
+		 */
+		private boolean addForeign(Rail rail) {
+			final String hexId = rail.getHexId();
+			for (final Rail exit : points.exits) {
+				if (exit == rail || exit.getHexId().equals(hexId)) {
+					return false;
+				}
+			}
+			final double range = turnoutLength + FOREIGN_MARGIN + 16;
+			if (rail.railMath.maxY < nodeY - 3 || rail.railMath.minY > nodeY + 3
+					|| rail.railMath.maxX < nodeX - range || rail.railMath.minX > nodeX + range
+					|| rail.railMath.maxZ < nodeZ - range || rail.railMath.minZ > nodeZ + range) {
+				return false;
+			}
+			final ObjectArrayList<double[]> line = new ObjectArrayList<>();
+			final int[] inside = {-1, -1};
+			rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
+				final double x = (x1 + x3) / 2 - nodeX;
+				final double z = (z1 + z3) / 2 - nodeZ;
+				final double along = x * fx + z * fz;
+				final double lateral = x * sx + z * sz;
+				if (along > -FOREIGN_MARGIN && along < turnoutLength + FOREIGN_MARGIN && Math.abs(lateral) < 16) {
+					if (inside[0] < 0) {
+						inside[0] = line.size();
+					}
+					inside[1] = line.size();
+				}
+				line.add(new double[]{along, lateral, (y1 + y2) / 2});
+			}, 0.5, 0, 0);
+			if (inside[0] < 0) {
+				return false;
+			}
+			final ObjectArrayList<double[]> part = new ObjectArrayList<>();
+			for (int i = Math.max(0, inside[0] - 1); i <= Math.min(line.size() - 1, inside[1] + 1); i++) {
+				part.add(line.get(i));
+			}
+			if (part.size() >= 2) {
+				foreign.add(new Foreign(rail, part));
+			}
+			return true;
+		}
+
+		/**
+		 * The pieces of each exit that this turnout draws
+		 */
+		private void collectSegments() {
+			segments = new ObjectArrayList<>();
+			for (int exit = 0; exit < exitCount; exit++) {
+				final ObjectArrayList<Segment> list = new ObjectArrayList<>();
+				final Rail rail = points.exits.get(exit);
+				rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
 					final double centreX = (x1 + x3) / 2;
 					final double centreZ = (z1 + z3) / 2;
-					if (!contains(centreX, centreZ)) {
-						return;
+					if (owns(rail, centreX, centreZ)) {
+						list.add(new Segment(this, centreX, centreZ, x3 - x1, z3 - z1, y1, y2));
 					}
-					final double lengthX = x3 - x1;
-					final double lengthZ = z3 - z1;
-					final double length = Math.max(1E-6, Math.sqrt(lengthX * lengthX + lengthZ * lengthZ));
-					final double segmentSx = -lengthZ / length;
-					final double segmentSz = lengthX / length;
-					final double localToTurnoutSide = segmentSx * sx + segmentSz * sz >= 0 ? 1 : -1;
-					final double centreAlong = (centreX - nodeX) * fx + (centreZ - nodeZ) * fz;
-					final double reachPositive = getBearerReach(1, centreAlong);
-					final double reachNegative = getBearerReach(-1, centreAlong);
-					if (reachPositive <= 0 && reachNegative <= 0) {
-						return;
-					}
-					// Same mapping as the stretched corners in render(): the model's +x end reaches towards localToTurnoutSide
-					final double plus = model.sleeperHalfWidth + (localToTurnoutSide > 0 ? reachPositive : reachNegative);
-					final double minus = model.sleeperHalfWidth + (localToTurnoutSide > 0 ? reachNegative : reachPositive);
-					final double shift = (plus - minus) / 2;
-					bearerBoxes.add(new double[]{centreX + segmentSx * shift, centreZ + segmentSz * shift, segmentSx, segmentSz, (plus + minus) / 2, model.sleeperHalfDepth});
 				}, 0.5, 0, 0);
+				segments.add(list);
 			}
-			return bearerBoxes;
 		}
 
 		/**
-		 * How far a diverging route's sleeper may reach towards {@code side} (model x) before it would run into a long bearer:
-		 * its own half length unless a bearer is in the way, then cut to butt against it, never shorter than its rail needs
+		 * The through route's sleepers, lengthened into bearers under the routes beside it. One that would lie across a
+		 * sleeper already there (another turnout's, or plain track's) stops short of it.
 		 */
-		private double getSleeperReach(double centreX, double centreZ, double ux, double uz, int side, RailObjModel model, double scale) {
-			final double halfWidth = model.sleeperHalfWidth * scale;
-			final double halfDepth = model.sleeperHalfDepth;
-			if (!hitsBearer(centreX + ux * side * halfWidth / 2, centreZ + uz * side * halfWidth / 2, ux, uz, halfWidth / 2, halfDepth)) {
-				return halfWidth;
+		private void layMainSleepers() {
+			final RailObjModel model = models.get(mainExit);
+			if (model == null) {
+				return;
 			}
-			double low = Math.min(MIN_SLEEPER_REACH, halfWidth);
-			double high = halfWidth;
-			if (hitsBearer(centreX + ux * side * low / 2, centreZ + uz * side * low / 2, ux, uz, low / 2, halfDepth)) {
-				// It lies on a bearer, which already carries this track here
-				return -1;
-			}
-			for (int i = 0; i < 12; i++) {
-				final double middle = (low + high) / 2;
-				if (hitsBearer(centreX + ux * side * middle / 2, centreZ + uz * side * middle / 2, ux, uz, middle / 2, halfDepth)) {
-					high = middle;
-				} else {
-					low = middle;
+			final double halfWidth = model.sleeperHalfWidth;
+			for (final Segment segment : segments.get(mainExit)) {
+				final double reachPositive = getBearerReach(1, segment.along);
+				final double reachNegative = getBearerReach(-1, segment.along);
+				// The model's +x end reaches towards localToTurnoutSide
+				final double[] fit = BOXES.fit(segment, segment.sx, segment.sz, halfWidth + (segment.localToTurnoutSide > 0 ? reachNegative : reachPositive), halfWidth + (segment.localToTurnoutSide > 0 ? reachPositive : reachNegative), RAIL_CENTRE, model.sleeperHalfDepth, order, mainExit);
+				if (fit == null) {
+					// It would lie on another track's sleepers, which carry this track here
+					continue;
 				}
+				segment.setSleeper(segment.sx, segment.sz, 1, fit[1], fit[0]);
+				BOXES.add(segment, model.sleeperHalfDepth, order, mainExit);
 			}
-			return low;
 		}
 
 		/**
-		 * Whether a sleeper centred here, lying along (ux, uz), would cross a long bearer of this turnout or a turnout near it
+		 * A diverging route's own sleepers: wherever no sleeper already laid carries it (the bearers of its own turnout, or of
+		 * the turnout next to it). Just after the bearers a sleeper lies parallel to them, turning to square with its own
+		 * track over 1.5 to 4 m (sharper partings turn faster), as fanned timbers do on a real turnout. One that would run into
+		 * a sleeper already there is cut short to butt against it; where only one rail is carried, the other gets a short one.
 		 */
-		private boolean hitsBearer(double centreX, double centreZ, double ux, double uz, double halfLength, double halfDepth) {
-			for (final double[] box : getBearerBoxes()) {
-				if (overlaps(box, centreX, centreZ, ux, uz, halfLength, halfDepth)) {
-					return true;
+		private void layOwnSleepers() {
+			for (int exit = 0; exit < exitCount; exit++) {
+				final RailObjModel model = models.get(exit);
+				if (exit == mainExit || model == null) {
+					continue;
+				}
+				final double fanStart = findSpreadDistance(exit, separateSpread);
+				final double parting = Math.abs(Math.atan((getLateral(exit, fanStart + 0.25) - getLateral(exit, fanStart - 0.25)) / 0.5)
+						- Math.atan((getLateral(mainExit, fanStart + 0.25) - getLateral(mainExit, fanStart - 0.25)) / 0.5));
+				final double fanLength = Math.max(FAN_MIN, Math.min(FAN_MAX, parting / FAN_TURN_PER_METRE));
+				// Measured as a straight line from where the fan starts: a siding that curves right round stops moving
+				// along the straight route, so the turnout's own frame would never finish the fan
+				final double startLateral = getLateral(exit, fanStart);
+				final double startX = worldX(fanStart, startLateral);
+				final double startZ = worldZ(fanStart, startLateral);
+				for (final Segment segment : segments.get(exit)) {
+					final double along = segment.along;
+					double axisSx = segment.sx;
+					double axisSz = segment.sz;
+					final double fromStart = along < fanStart ? 0 : Math.sqrt((segment.centreX - startX) * (segment.centreX - startX) + (segment.centreZ - startZ) * (segment.centreZ - startZ));
+					final double fan = Math.max(0, Math.min(1, fromStart / fanLength));
+					if (fan < 1) {
+						final double slopeMain = (getLateral(mainExit, along + 0.25) - getLateral(mainExit, along - 0.25)) / 0.5;
+						final double tangentX = fx + sx * slopeMain;
+						final double tangentZ = fz + sz * slopeMain;
+						final double tangentLength = Math.sqrt(tangentX * tangentX + tangentZ * tangentZ);
+						double mainSx = -tangentZ / tangentLength;
+						double mainSz = tangentX / tangentLength;
+						if (mainSx * segment.sx + mainSz * segment.sz < 0) {
+							mainSx = -mainSx;
+							mainSz = -mainSz;
+						}
+						final double blendX = mainSx * (1 - fan) + segment.sx * fan;
+						final double blendZ = mainSz * (1 - fan) + segment.sz * fan;
+						final double blendLength = Math.max(1E-6, Math.sqrt(blendX * blendX + blendZ * blendZ));
+						axisSx = blendX / blendLength;
+						axisSz = blendZ / blendLength;
+					}
+					// A turned sleeper is longer, so it still reaches past both rails and its painted pads sit where the rails cross it
+					final double scale = 1 / Math.max(0.5, Math.abs(axisSx * segment.sx + axisSz * segment.sz));
+					final double[] fit = BOXES.fit(segment, axisSx, axisSz, model.sleeperHalfWidth * scale, model.sleeperHalfWidth * scale, RAIL_CENTRE * scale, model.sleeperHalfDepth, order, exit);
+					if (fit == null) {
+						continue;
+					}
+					segment.setSleeper(axisSx, axisSz, scale, fit[1], fit[0]);
+					BOXES.add(segment, model.sleeperHalfDepth, order, exit);
 				}
 			}
-			for (final Turnout other : nearby) {
-				for (final double[] box : other.getBearerBoxes()) {
-					if (overlaps(box, centreX, centreZ, ux, uz, halfLength, halfDepth)) {
+			// A sleeper left on its own between two that had to be left out only looks lost
+			for (final ObjectArrayList<Segment> list : segments) {
+				for (int i = 0; i < list.size(); i++) {
+					if (list.get(i).sleeper && (i == 0 || !list.get(i - 1).sleeper) && (i == list.size() - 1 || !list.get(i + 1).sleeper) && list.size() > 2) {
+						list.get(i).lone = true;
+					}
+				}
+				list.forEach(segment -> segment.sleeper &= !segment.lone);
+			}
+		}
+
+		/**
+		 * Which pieces of rail a frog replaces: this turnout's own, or one beside it that crosses the same rail
+		 */
+		private void markFrogGaps() {
+			for (int exit = 0; exit < exitCount; exit++) {
+				final String hexId = points.exits.get(exit).getHexId();
+				for (final Segment segment : segments.get(exit)) {
+					segment.gapLeft = isInGap(hexId, -1, segment);
+					segment.gapRight = isInGap(hexId, 1, segment);
+				}
+			}
+		}
+
+		private static boolean isInGap(String hexId, int railSide, Segment segment) {
+			final ObjectArrayList<Object[]> gaps = GAPS.get(hexId + "/" + railSide);
+			if (gaps == null) {
+				return false;
+			}
+			final double x = segment.centreX + segment.sx * railSide * RAIL_CENTRE;
+			final double z = segment.centreZ + segment.sz * railSide * RAIL_CENTRE;
+			for (final Object[] gap : gaps) {
+				final Turnout turnout = (Turnout) gap[0];
+				final RailLine line = (RailLine) gap[1];
+				final double along = (x - turnout.nodeX) * turnout.fx + (z - turnout.nodeZ) * turnout.fz;
+				final double lateral = (x - turnout.nodeX) * turnout.sx + (z - turnout.nodeZ) * turnout.sz;
+				if (line.distanceFrom(along, lateral) < 0.3) {
+					final double distance = line.project(along, lateral);
+					if (distance - 0.25 >= (double) gap[2] && distance + 0.25 <= (double) gap[3]) {
 						return true;
 					}
 				}
 			}
 			return false;
-		}
-
-		/**
-		 * Separating-axis test of two rectangles in the XZ plane
-		 */
-		private static boolean overlaps(double[] box, double centreX, double centreZ, double ux, double uz, double halfLength, double halfDepth) {
-			final double dx = centreX - box[0];
-			final double dz = centreZ - box[1];
-			final double[][] axes = {{box[2], box[3]}, {-box[3], box[2]}, {ux, uz}, {-uz, ux}};
-			for (final double[] axis : axes) {
-				final double radiusBox = box[4] * Math.abs(box[2] * axis[0] + box[3] * axis[1]) + box[5] * Math.abs(-box[3] * axis[0] + box[2] * axis[1]);
-				final double radiusOther = halfLength * Math.abs(ux * axis[0] + uz * axis[1]) + halfDepth * Math.abs(-uz * axis[0] + ux * axis[1]);
-				if (Math.abs(dx * axis[0] + dz * axis[1]) > radiusBox + radiusOther + SLEEPER_GAP) {
-					return false;
-				}
-			}
-			return true;
 		}
 
 		private boolean contains(double x, double z) {
@@ -865,129 +1169,84 @@ public final class RenderPoints {
 			return near <= far ? near : -1;
 		}
 
-		private void render(ClientWorld clientWorld) {
+		private void render(@Nullable ClientWorld clientWorld) {
 			renderStretchers(clientWorld);
 			renderFrogs(clientWorld);
-			for (int exit = 0; exit < points.exits.size(); exit++) {
-				final Rail rail = points.exits.get(exit);
+			for (int exit = 0; exit < exitCount; exit++) {
 				final RailObjModel model = models.get(exit);
 				final int exitIndex = exit;
 				final boolean straight = exit == mainExit;
 
-				rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
-					final double centreX = (x1 + x3) / 2;
-					final double centreZ = (z1 + z3) / 2;
-					if (!contains(centreX, centreZ)) {
-						return;
-					}
-					final double lengthX = x3 - x1;
-					final double lengthZ = z3 - z1;
-					final double length = Math.max(1E-6, Math.sqrt(lengthX * lengthX + lengthZ * lengthZ));
-					final double segmentFx = lengthX / length;
-					final double segmentFz = lengthZ / length;
+				for (final Segment segment : segments.get(exit)) {
+					final double centreX = segment.centreX;
+					final double centreZ = segment.centreZ;
+					final double segmentFx = segment.fx;
+					final double segmentFz = segment.fz;
 					// Model +x points along the segment's own sideways axis; map it onto the turnout's sideways axis
-					final double segmentSx = -segmentFz;
-					final double segmentSz = segmentFx;
-					final double localToTurnoutSide = segmentSx * sx + segmentSz * sz >= 0 ? 1 : -1;
-					final double centreY = (y1 + y2) / 2 + model.yOffset;
-					final double slope = (y2 - y1) / length;
-					final BlockPos blockPos = Init.newBlockPos(centreX, centreY + 0.1, centreZ);
-					final int light = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
-					final double centreAlong = (centreX - nodeX) * fx + (centreZ - nodeZ) * fz;
+					final double segmentSx = segment.sx;
+					final double segmentSz = segment.sz;
+					final double localToTurnoutSide = segment.localToTurnoutSide;
+					final double centreY = segment.y + model.yOffset;
+					final double slope = segment.slope;
+					final double centreAlong = segment.along;
+					if (TRACE != null) {
+						trace(segment, exitIndex, model);
+						continue;
+					}
+					final int light = getLight(clientWorld, centreX, centreY + 0.1, centreZ);
 
 					MainRenderer.scheduleRender(model.texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-						// Sleepers: the straight route's are lengthened into bearers under every track; a diverging route's are left out until it separates
-						// Sleepers follow each route's own rails. A diverging route's are left out only while it still lies on top of the
-						// straight route, and are raised slightly where the two overlap so they don't flicker.
 						// As on a real turnout: until the tracks are a sleeper's length apart, the straight route's sleepers are long
-						// bearers square to it, reaching under every track beside it; only after that does each route get its own
-						if (straight || !isUnderBearers(exitIndex, centreAlong) && !isOnNeighbour(exitIndex, centreAlong)
-								// bearers cut short by a crossover's other track: still too close for sleepers of its own
-								&& getSpread(exitIndex, centreAlong) >= separateSpread) {
+						// bearers square to it, reaching under every track beside it; only after that does each route get its own,
+						// fanned at first. Which sleepers there are, how they lie and where they are cut short was worked out for
+						// all turnouts in view together (layMainSleepers, layOwnSleepers), so no two cross.
+						if (segment.sleeper) {
 							final double lift = straight ? 0 : 0.003;
-							final double reachPositive = straight ? getBearerReach(1, centreAlong) : 0;
-							final double reachNegative = straight ? getBearerReach(-1, centreAlong) : 0;
-							// A diverging route's first own sleepers are cut short where they would run into the last long bearers
-							// (here or of a turnout beside it), so they butt against them with no gap and no crossing
-							// Fanned: just after the bearers a diverging sleeper lies parallel to them, turning to square with its own
-							// track over 1.5 to 4 m (sharper partings turn faster), so neighbouring sleepers never cross and no gap opens
-							double sleeperSx = segmentSx;
-							double sleeperSz = segmentSz;
-							if (!straight) {
-								final double fanStart = findSpreadDistance(exitIndex, separateSpread);
-								final double parting = Math.abs(Math.atan((getLateral(exitIndex, fanStart + 0.25) - getLateral(exitIndex, fanStart - 0.25)) / 0.5)
-										- Math.atan((getLateral(mainExit, fanStart + 0.25) - getLateral(mainExit, fanStart - 0.25)) / 0.5));
-								final double fanLength = Math.max(FAN_MIN, Math.min(FAN_MAX, parting / FAN_TURN_PER_METRE));
-								// Measured as a straight line from where the fan starts: a siding that curves right round stops moving
-								// along the straight route, so the turnout's own frame would never finish the fan
-								final double startLateral = getLateral(exitIndex, fanStart);
-								final double startX = nodeX + fx * fanStart + sx * startLateral;
-								final double startZ = nodeZ + fz * fanStart + sz * startLateral;
-								final double fromStart = centreAlong < fanStart ? 0 : Math.sqrt((centreX - startX) * (centreX - startX) + (centreZ - startZ) * (centreZ - startZ));
-								final double fan = Math.max(0, Math.min(1, fromStart / fanLength));
-								if (fan < 1) {
-									final double slopeMain = (getLateral(mainExit, centreAlong + 0.25) - getLateral(mainExit, centreAlong - 0.25)) / 0.5;
-									final double tangentX = fx + sx * slopeMain;
-									final double tangentZ = fz + sz * slopeMain;
-									final double tangentLength = Math.sqrt(tangentX * tangentX + tangentZ * tangentZ);
-									double mainSx = -tangentZ / tangentLength;
-									double mainSz = tangentX / tangentLength;
-									if (mainSx * segmentSx + mainSz * segmentSz < 0) {
-										mainSx = -mainSx;
-										mainSz = -mainSz;
-									}
-									final double blendX = mainSx * (1 - fan) + segmentSx * fan;
-									final double blendZ = mainSz * (1 - fan) + segmentSz * fan;
-									final double blendLength = Math.max(1E-6, Math.sqrt(blendX * blendX + blendZ * blendZ));
-									sleeperSx = blendX / blendLength;
-									sleeperSz = blendZ / blendLength;
-								}
-							}
-							final double axisSx = sleeperSx;
-							final double axisSz = sleeperSz;
-							final double axisFx = sleeperSz;
-							final double axisFz = -sleeperSx;
-							// A turned sleeper is longer, so it still reaches past both rails and its painted pads sit where the rails cross it
-							final double scale = straight ? 1 : 1 / Math.max(0.5, Math.abs(axisSx * segmentSx + axisSz * segmentSz));
-							final double reachPlus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, axisSx, axisSz, 1, model, scale);
-							final double reachMinus = straight ? Double.MAX_VALUE : getSleeperReach(centreX, centreZ, axisSx, axisSz, -1, model, scale);
+							final double axisSx = segment.axisSx;
+							final double axisSz = segment.axisSz;
+							final double axisFx = axisSz;
+							final double axisFz = -axisSx;
+							final double scale = segment.scale;
+							final double halfWidth = model.sleeperHalfWidth;
 							// In model x, before the sleeper is lengthened
-							final double clipPlus = reachPlus / scale;
-							final double clipMinus = reachMinus / scale;
-							// One lying on a bearer is left out: the bearer already carries this track there
-							final boolean onBearer = clipPlus < 0 || clipMinus < 0;
+							final double endPlus = segment.plus / scale;
+							final double endMinus = segment.minus / scale;
+							final double stretchPlus = straight ? Math.max(0, endPlus - halfWidth) : 0;
+							final double stretchMinus = straight ? Math.max(0, endMinus - halfWidth) : 0;
+							final boolean whole = endPlus >= halfWidth - 1E-6 && endMinus >= halfWidth - 1E-6;
 							model.sleeper.forEach(face -> {
-								if (onBearer) {
-									return;
-								}
 								final RailObjModel.CornerTransform transform = corner -> {
 									final double[] stretched = corner.clone();
 									stretched[0] *= scale;
 									// Only the sleeper's own ends are lengthened: plates and fastenings stay under their rails, and
 									// the top (pads painted on it) keeps its size; sleeperEnds covers the lengthened part
-									if (straight && !face.top && Math.abs(corner[0]) >= model.sleeperHalfWidth - 0.03) {
-										final double cornerSide = Math.signum(corner[0]);
-										stretched[0] += cornerSide * (cornerSide * localToTurnoutSide > 0 ? reachPositive : reachNegative);
+									if (straight && !face.top && Math.abs(corner[0]) >= halfWidth - 0.03) {
+										stretched[0] += corner[0] > 0 ? stretchPlus : -stretchMinus;
 									}
 									final double[] placed = place(centreX, centreY, centreZ, axisFx, axisFz, axisSx, axisSz, slope, stretched, 0);
 									placed[1] += lift;
 									return placed;
 								};
-								if (straight || clipPlus >= model.sleeperHalfWidth && clipMinus >= model.sleeperHalfWidth) {
+								if (whole) {
 									face.draw(graphicsHolder, offset, transform, light);
 								} else {
-									face.drawClipped(graphicsHolder, offset, transform, light, -clipMinus, clipPlus);
+									face.drawClipped(graphicsHolder, offset, transform, light, endMinus >= halfWidth - 1E-6 ? -1E6 : -endMinus, endPlus >= halfWidth - 1E-6 ? 1E6 : endPlus);
 								}
 							});
-							if (straight && (reachPositive > 0 || reachNegative > 0)) {
-								model.sleeperEnds.forEach(face -> face.draw(graphicsHolder, offset, corner -> {
-									final double[] stretched = corner.clone();
-									if (Math.abs(corner[0]) > model.sleeperHalfWidth + 0.0005) {
-										final double cornerSide = Math.signum(corner[0]);
-										stretched[0] += cornerSide * (cornerSide * localToTurnoutSide > 0 ? reachPositive : reachNegative);
+							if (stretchPlus > 0 || stretchMinus > 0) {
+								model.sleeperEnds.forEach(face -> {
+									final double stretch = face.side() > 0 ? stretchPlus : stretchMinus;
+									if (stretch <= 0) {
+										return;
 									}
-									return place(centreX, centreY, centreZ, segmentFx, segmentFz, segmentSx, segmentSz, slope, stretched, 0);
-								}, light));
+									face.draw(graphicsHolder, offset, corner -> {
+										final double[] stretched = corner.clone();
+										if (Math.abs(corner[0]) > halfWidth + 0.0005) {
+											stretched[0] += Math.signum(corner[0]) * stretch;
+										}
+										return place(centreX, centreY, centreZ, segmentFx, segmentFz, segmentSx, segmentSz, slope, stretched, 0);
+									}, light);
+								});
 							}
 						}
 
@@ -1000,8 +1259,8 @@ public final class RenderPoints {
 							if (isBlade && centreAlong < bladeTip) {
 								continue;
 							}
-							// Leave a flangeway gap where this rail crosses another route's rail; the frog is drawn there instead
-							if (isInFrogGap(exitIndex, turnoutSide, getCentreIndex(exitIndex, centreAlong))) {
+							// Leave a flangeway gap where this rail crosses another rail; the frog is drawn there instead
+							if (railSide < 0 ? segment.gapLeft : segment.gapRight) {
 								continue;
 							}
 							final double modelRailCentre = railSide * RAIL_CENTRE;
@@ -1029,8 +1288,36 @@ public final class RenderPoints {
 							}, light));
 						}
 					});
-				}, 0.5, 0, 0);
+				}
 			}
+		}
+
+		/**
+		 * The offline plan dump: what {@link #render} would draw for this piece
+		 */
+		private void trace(Segment segment, int exit, RailObjModel model) {
+			if (segment.sleeper) {
+				TRACE.sleeper(segment.centreX, segment.centreZ, segment.axisSx, segment.axisSz, segment.minus, segment.plus, model.sleeperHalfDepth, exit == mainExit);
+			}
+			for (int railSide = -1; railSide <= 1; railSide += 2) {
+				final double turnoutSide = railSide * segment.localToTurnoutSide;
+				final boolean isBlade = isBlade(exit, turnoutSide);
+				if (isBlade && segment.along < bladeTip || (railSide < 0 ? segment.gapLeft : segment.gapRight)) {
+					continue;
+				}
+				final double amount = isBlade ? getBladeOffset(exit, turnoutSide, segment.along) : 0;
+				final double x = segment.centreX + segment.sx * railSide * RAIL_CENTRE + sx * amount;
+				final double z = segment.centreZ + segment.sz * railSide * RAIL_CENTRE + sz * amount;
+				TRACE.rail(x - segment.fx * 0.27, z - segment.fz * 0.27, x + segment.fx * 0.27, z + segment.fz * 0.27, isBlade ? 1 : 0);
+			}
+		}
+
+		private static int getLight(@Nullable ClientWorld clientWorld, double x, double y, double z) {
+			if (clientWorld == null) {
+				return 0;
+			}
+			final BlockPos blockPos = Init.newBlockPos(x, y, z);
+			return LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
 		}
 
 		/**
@@ -1044,6 +1331,37 @@ public final class RenderPoints {
 			private final double[] u;
 			private final double[] v;
 			private final double[] s;
+
+			@Nullable
+			private RailLine reversed;
+
+			/**
+			 * The same line traced the other way
+			 */
+			private RailLine reversed() {
+				if (reversed == null) {
+					reversed = new RailLine(this);
+				}
+				return reversed;
+			}
+
+			private double length() {
+				return s.length == 0 ? 0 : s[s.length - 1];
+			}
+
+			private RailLine(RailLine other) {
+				exit = other.exit;
+				side = other.side;
+				final int count = other.u.length;
+				u = new double[count];
+				v = new double[count];
+				s = new double[count];
+				for (int i = 0; i < count; i++) {
+					u[i] = other.u[count - 1 - i];
+					v[i] = other.v[count - 1 - i];
+					s[i] = other.length() - other.s[count - 1 - i];
+				}
+			}
 
 			private RailLine(ObjectArrayList<double[]> centreLine, int exit, double side, double offset) {
 				this.exit = exit;
@@ -1137,40 +1455,107 @@ public final class RenderPoints {
 		}
 
 		/**
-		 * Where a rail of one route crosses a rail of another: the crossing point, where it is along each rail and each rail's direction there,
-		 * and how far the frog reaches back along the rails and forward past the crossing.
+		 * Where a rail of one route crosses another rail: the crossing point, where it is along each rail and each rail's direction there,
+		 * and how far the frog reaches back along the rails and forward past the crossing. The other rail is another route of this
+		 * turnout, or a rail of another track passing through (a crossing of two tracks, a scissors crossover).
 		 */
 		private static final class Frog {
 
 			private final RailLine[] rails;
 			private final double[] distances;
+			// Which way along each rail the frog's nose leg runs: 1 = as the rail line is traced, -1 = against it
+			private final int[] ways;
+			// The same rails traced so that the nose legs run forwards, and the crossing's distance along those
+			private final RailLine[] legs;
+			private final double[] legDistances;
 			private final double[][] directions;
+			// A rail the normal rail rendering draws: it runs through unbroken, and nothing is drawn on top of it
+			private final boolean[] plain = new boolean[2];
+			private final boolean own;
 			private final double pu;
 			private final double pv;
 			private final double sine;
 			private double approach = FROG_APPROACH;
 			private double nose = FROG_NOSE_LENGTH;
 
-			private Frog(RailLine rail1, RailLine rail2, double distance1, double distance2, double pu, double pv) {
+			private Frog(RailLine rail1, RailLine rail2, double distance1, double distance2, int way1, int way2, double pu, double pv, boolean own) {
 				rails = new RailLine[]{rail1, rail2};
 				distances = new double[]{distance1, distance2};
-				directions = new double[][]{rail1.at(distance1), rail2.at(distance2)};
+				ways = new int[]{way1, way2};
+				legs = new RailLine[]{way1 > 0 ? rail1 : rail1.reversed(), way2 > 0 ? rail2 : rail2.reversed()};
+				legDistances = new double[]{way1 > 0 ? distance1 : rail1.length() - distance1, way2 > 0 ? distance2 : rail2.length() - distance2};
+				directions = new double[][]{legs[0].at(legDistances[0]), legs[1].at(legDistances[1])};
 				this.pu = pu;
 				this.pv = pv;
+				this.own = own;
 				sine = Math.abs(directions[0][2] * directions[1][3] - directions[0][3] * directions[1][2]);
+			}
+
+			private boolean isOwn() {
+				return own;
 			}
 
 			private double distanceOn(RailLine rail) {
 				return rails[0] == rail ? distances[0] : rails[1] == rail ? distances[1] : Double.NaN;
 			}
+
+			/**
+			 * The stretch of rail {@code i} this frog replaces, as distances along that rail line
+			 */
+			private double from(int i) {
+				return distances[i] - (ways[i] > 0 ? approach : nose);
+			}
+
+			private double to(int i) {
+				return distances[i] + (ways[i] > 0 ? nose : approach);
+			}
+
+			private double fromOn(RailLine rail) {
+				return rails[0] == rail ? from(0) : rails[1] == rail ? from(1) : Double.NaN;
+			}
+
+			private double toOn(RailLine rail) {
+				return rails[0] == rail ? to(0) : rails[1] == rail ? to(1) : Double.NaN;
+			}
 		}
 
+		/**
+		 * A rail of another track passing through this turnout: its centre line in the turnout frame {along, lateral, height},
+		 * in the order the rail maths walks it.
+		 */
+		private static final class Foreign {
+
+			private final Rail rail;
+			private final ObjectArrayList<double[]> centreLine;
+
+			private Foreign(Rail rail, ObjectArrayList<double[]> centreLine) {
+				this.rail = rail;
+				this.centreLine = centreLine;
+			}
+		}
+
+		private static final class FrogPieces {
+
+			private final ObjectArrayList<double[]> pieces = new ObjectArrayList<>();
+			private final ObjectArrayList<double[]> pointedPieces = new ObjectArrayList<>();
+			private double pu;
+			private double pv;
+		}
+
+		/**
+		 * This turnout's routes' rails first (two for each exit), then the rails of other tracks passing through.
+		 */
 		private ObjectArrayList<RailLine> getRailLines() {
 			if (railLines == null) {
 				railLines = new ObjectArrayList<>();
-				for (int exit = 0; exit < sides.length; exit++) {
+				for (int exit = 0; exit < exitCount; exit++) {
 					for (int side = -1; side <= 1; side += 2) {
 						railLines.add(new RailLine(centreLines.get(exit), exit, side, side * RAIL_CENTRE));
+					}
+				}
+				for (int i = 0; i < foreign.size(); i++) {
+					for (int side = -1; side <= 1; side += 2) {
+						railLines.add(new RailLine(foreign.get(i).centreLine, exitCount + i, side, side * RAIL_CENTRE));
 					}
 				}
 			}
@@ -1181,109 +1566,193 @@ public final class RenderPoints {
 			return getRailLines().get(exit * 2 + (side > 0 ? 1 : 0));
 		}
 
+		private Rail getRail(RailLine line) {
+			return line.exit < exitCount ? points.exits.get(line.exit) : foreign.get(line.exit - exitCount).rail;
+		}
+
 		/**
-		 * Every place past the blades where a rail of one route crosses a rail of another, at a real angle.
+		 * Which of a rail's two rails this line is, in the rail's own terms (-1 left, 1 right, as its model is drawn)
 		 */
-		private ObjectArrayList<Frog> getFrogs() {
-			if (frogs == null) {
-				frogs = new ObjectArrayList<>();
-				final ObjectArrayList<RailLine> lines = getRailLines();
-				final double firstAlong = bladeTip + 0.2;
-				for (int i = 0; i < lines.size(); i++) {
-					for (int j = i + 1; j < lines.size(); j++) {
-						final RailLine line1 = lines.get(i);
-						final RailLine line2 = lines.get(j);
-						if (line1.exit == line2.exit) {
-							continue;
+		private int getRailSide(RailLine line) {
+			return (int) (line.exit < exitCount ? line.side * natural[line.exit] : line.side);
+		}
+
+		private interface Crossing {
+
+			void accept(int a, int b, double distance1, double distance2, double pu, double pv);
+		}
+
+		/**
+		 * Every point where two rail lines cross
+		 */
+		private static void forEachCrossing(RailLine line1, RailLine line2, Crossing crossing) {
+			for (int a = 1; a < line1.u.length; a++) {
+				for (int b = 1; b < line2.u.length; b++) {
+					final double au = line1.u[a] - line1.u[a - 1];
+					final double av = line1.v[a] - line1.v[a - 1];
+					final double bu = line2.u[b] - line2.u[b - 1];
+					final double bv = line2.v[b] - line2.v[b - 1];
+					final double denominator = au * bv - av * bu;
+					if (Math.abs(denominator) < 1E-9) {
+						continue;
+					}
+					final double wu = line2.u[b - 1] - line1.u[a - 1];
+					final double wv = line2.v[b - 1] - line1.v[a - 1];
+					final double t = (wu * bv - wv * bu) / denominator;
+					final double r = (wu * av - wv * au) / denominator;
+					if (t < 0 || t >= 1 || r < 0 || r >= 1) {
+						continue;
+					}
+					crossing.accept(a, b, line1.s[a - 1] + (line1.s[a] - line1.s[a - 1]) * t, line2.s[b - 1] + (line2.s[b] - line2.s[b - 1]) * r, line1.u[a - 1] + au * t, line1.v[a - 1] + av * t);
+				}
+			}
+		}
+
+		/**
+		 * @return whether a frog may be built here: inside this turnout, past the blade tips, and not where another frog already is
+		 */
+		private boolean isFrogSpotFree(double pu, double pv, boolean alsoOwn) {
+			if (pu < bladeTip + 0.2 || pu >= turnoutLength) {
+				return false;
+			}
+			final double x = worldX(pu, pv);
+			final double z = worldZ(pu, pv);
+			for (final double[] point : FROG_POINTS) {
+				if ((alsoOwn || point[2] != order) && (point[0] - x) * (point[0] - x) + (point[1] - z) * (point[1] - z) < FROG_SPACING * FROG_SPACING) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/**
+		 * Every place past the blades where a rail of one route crosses a rail of another route of this turnout, at a real
+		 * angle, in the part of both rails that this turnout draws.
+		 */
+		private void findOwnFrogs() {
+			final ObjectArrayList<RailLine> lines = getRailLines();
+			for (int i = 0; i < exitCount * 2; i++) {
+				for (int j = i + 1; j < exitCount * 2; j++) {
+					final RailLine line1 = lines.get(i);
+					final RailLine line2 = lines.get(j);
+					if (line1.exit == line2.exit) {
+						continue;
+					}
+					forEachCrossing(line1, line2, (a, b, distance1, distance2, pu, pv) -> {
+						final Frog frog = new Frog(line1, line2, distance1, distance2, 1, 1, pu, pv, true);
+						// Every crossing past the blade tips is a frog. Rails that only touch where their routes leave the toe
+						// together meet at almost no angle, and rails meeting almost square get a plain crossing instead.
+						if (frog.sine > MIN_FROG_SINE && frog.sine < MAX_FROG_SINE && isFrogSpotFree(pu, pv, false)
+								&& owns(getRail(line1), worldX(pu, pv), worldZ(pu, pv)) && owns(getRail(line2), worldX(pu, pv), worldZ(pu, pv))) {
+							frogs.add(frog);
+							FROG_POINTS.add(new double[]{worldX(pu, pv), worldZ(pu, pv), order});
 						}
-						for (int a = 1; a < line1.u.length; a++) {
-							for (int b = 1; b < line2.u.length; b++) {
-								final double au = line1.u[a] - line1.u[a - 1];
-								final double av = line1.v[a] - line1.v[a - 1];
-								final double bu = line2.u[b] - line2.u[b - 1];
-								final double bv = line2.v[b] - line2.v[b - 1];
-								final double denominator = au * bv - av * bu;
-								if (Math.abs(denominator) < 1E-9) {
-									continue;
-								}
-								final double wu = line2.u[b - 1] - line1.u[a - 1];
-								final double wv = line2.v[b - 1] - line1.v[a - 1];
-								final double t = (wu * bv - wv * bu) / denominator;
-								final double r = (wu * av - wv * au) / denominator;
-								if (t < 0 || t >= 1 || r < 0 || r >= 1) {
-									continue;
-								}
-								final double pu = line1.u[a - 1] + au * t;
-								final double pv = line1.v[a - 1] + av * t;
-								final Frog frog = new Frog(line1, line2, line1.s[a - 1] + (line1.s[a] - line1.s[a - 1]) * t, line2.s[b - 1] + (line2.s[b] - line2.s[b - 1]) * r, pu, pv);
-								// Every crossing past the blade tips is a frog. Rails that only touch where their routes leave the toe
-								// together meet at almost no angle, and rails meeting almost square get a plain crossing instead.
-								if (pu >= firstAlong && frog.sine > MIN_FROG_SINE && frog.sine < MAX_FROG_SINE) {
-									frogs.add(frog);
+					});
+				}
+			}
+		}
+
+		/**
+		 * Where a rail of one of this turnout's routes crosses a rail of another track: the routes of two turnouts crossing
+		 * each other (a scissors crossover, a double junction), or a route crossing plain track. The frog's nose legs run
+		 * into the corner that lies outside both tracks, as on a real crossing. If the other rail belongs to a turnout too,
+		 * the one earlier in the fixed order builds the frog and both leave the gap for it.
+		 */
+		private void findForeignFrogs() {
+			final ObjectArrayList<RailLine> lines = getRailLines();
+			for (int i = 0; i < exitCount * 2; i++) {
+				for (int j = exitCount * 2; j < lines.size(); j++) {
+					final RailLine line1 = lines.get(i);
+					final RailLine line2 = lines.get(j);
+					final Foreign other = foreign.get(line2.exit - exitCount);
+					forEachCrossing(line1, line2, (a, b, distance1, distance2, pu, pv) -> {
+						final double x = worldX(pu, pv);
+						final double z = worldZ(pu, pv);
+						if (Math.abs(other.centreLine.get(b - 1)[2] - getHeight(pu, pv)) > FOREIGN_LEVEL || !isFrogSpotFree(pu, pv, true) || !owns(getRail(line1), x, z)) {
+							return;
+						}
+						Turnout otherOwner = null;
+						final ObjectArrayList<Turnout> sharing = TURNOUTS_BY_RAIL.get(other.rail.getHexId());
+						if (sharing != null) {
+							for (final Turnout turnout : sharing) {
+								if (turnout.owns(other.rail, x, z)) {
+									otherOwner = turnout;
 								}
 							}
 						}
-					}
+						if (otherOwner != null && otherOwner.order < order && otherOwner.canBuildFrogAt(x, z)) {
+							return;
+						}
+						// Each rail's own track lies to one side of it; the nose legs run where the other rail leads away from that
+						final double[] direction1 = line1.at(distance1);
+						final double[] direction2 = line2.at(distance2);
+						final double towards1 = -line1.side * (-direction1[3] * direction2[2] + direction1[2] * direction2[3]);
+						final double towards2 = -line2.side * (-direction2[3] * direction1[2] + direction2[2] * direction1[3]);
+						final Frog frog = new Frog(line1, line2, distance1, distance2, towards2 > 0 ? -1 : 1, towards1 > 0 ? -1 : 1, pu, pv, false);
+						if (frog.sine > MIN_FROG_SINE && frog.sine < MAX_FROG_SINE) {
+							frog.plain[1] = otherOwner == null;
+							frogs.add(frog);
+							FROG_POINTS.add(new double[]{x, z, order});
+						}
+					});
 				}
-				// Each frog reaches as far as a real one would, but no further than halfway to the next frog on either of its rails, and not into the blades
-				for (final Frog frog : frogs) {
-					for (int i = 0; i < 2; i++) {
-						final RailLine rail = frog.rails[i];
+			}
+		}
+
+		private boolean canBuildFrogAt(double x, double z) {
+			final double along = (x - nodeX) * fx + (z - nodeZ) * fz;
+			return along >= bladeTip + 0.2 && along < turnoutLength;
+		}
+
+		/**
+		 * Each frog reaches as far as a real one would, but no further than halfway to the next frog on either of its rails,
+		 * and not into the blades. Then every rail it replaces is noted, for whichever turnout draws that rail.
+		 */
+		private void finishFrogs() {
+			final double firstAlong = bladeTip + 0.2;
+			for (final Frog frog : frogs) {
+				for (int i = 0; i < 2; i++) {
+					final RailLine rail = frog.rails[i];
+					if (rail.exit < exitCount) {
 						for (int k = 0; k < rail.u.length; k++) {
 							if (rail.u[k] >= firstAlong) {
-								frog.approach = Math.min(frog.approach, frog.distances[i] - rail.s[k]);
+								final double room = frog.distances[i] - rail.s[k];
+								if (frog.ways[i] > 0) {
+									frog.approach = Math.min(frog.approach, room);
+								} else {
+									frog.nose = Math.min(frog.nose, room);
+								}
 								break;
 							}
 						}
 					}
-					for (final Frog other : frogs) {
-						if (other != frog) {
-							for (int i = 0; i < 2; i++) {
-								final double otherDistance = other.distanceOn(frog.rails[i]);
-								if (!Double.isNaN(otherDistance)) {
-									final double gap = otherDistance - frog.distances[i];
-									if (gap > 0) {
-										frog.nose = Math.min(frog.nose, gap / 2);
-									} else {
-										frog.approach = Math.min(frog.approach, -gap / 2);
-									}
+				}
+				for (final Frog other : frogs) {
+					if (other != frog) {
+						for (int i = 0; i < 2; i++) {
+							final double otherDistance = other.distanceOn(frog.rails[i]);
+							if (!Double.isNaN(otherDistance)) {
+								final double gap = (otherDistance - frog.distances[i]) * frog.ways[i];
+								if (gap > 0) {
+									frog.nose = Math.min(frog.nose, gap / 2);
+								} else {
+									frog.approach = Math.min(frog.approach, -gap / 2);
 								}
 							}
 						}
 					}
-					frog.approach = Math.max(0, frog.approach);
+				}
+				frog.approach = Math.max(0, frog.approach);
+				frog.nose = Math.max(0, frog.nose);
+			}
+			for (final Frog frog : frogs) {
+				for (int i = 0; i < 2; i++) {
+					if (!frog.plain[i]) {
+						final RailLine rail = frog.rails[i];
+						GAPS.computeIfAbsent(getRail(rail).getHexId() + "/" + getRailSide(rail), key -> new ObjectArrayList<>()).add(new Object[]{this, rail, frog.from(i), frog.to(i)});
+					}
 				}
 			}
-			return frogs;
-		}
-
-		/**
-		 * Whether the rail segment of a route centred level with this point of its centre line is replaced by a frog.
-		 */
-		private boolean isInFrogGap(int exit, double turnoutSide, double centreIndex) {
-			final RailLine rail = getRailLine(exit, turnoutSide);
-			final double distance = rail.distanceAtIndex(centreIndex);
-			for (final Frog frog : getFrogs()) {
-				final double frogDistance = frog.distanceOn(rail);
-				if (!Double.isNaN(frogDistance) && distance - 0.25 >= frogDistance - frog.approach && distance + 0.25 <= frogDistance + frog.nose) {
-					return true;
-				}
-			}
-			return false;
-		}
-
-		/**
-		 * Index (with fraction) of the point of a route's centre line at this distance along the turnout.
-		 */
-		private double getCentreIndex(int exit, double along) {
-			final ObjectArrayList<double[]> centreLine = centreLines.get(exit);
-			for (int i = 1; i < centreLine.size(); i++) {
-				if (along <= centreLine.get(i)[0]) {
-					final double span = centreLine.get(i)[0] - centreLine.get(i - 1)[0];
-					return i - 1 + (span < 1E-9 ? 0 : Math.max(0, (along - centreLine.get(i - 1)[0]) / span));
-				}
-			}
-			return Math.max(0, centreLine.size() - 1);
 		}
 
 		/**
@@ -1298,46 +1767,78 @@ public final class RenderPoints {
 		 * the rail approaching on each line becomes a wing rail, bent out at the throat to run a flangeway away from the other line's nose leg,
 		 * and flared away at its end.
 		 */
-		private void renderFrogs(ClientWorld clientWorld) {
+		private ObjectArrayList<FrogPieces> getFrogPieces() {
+			if (frogPieces == null) {
+				frogPieces = new ObjectArrayList<>();
+				for (final Frog frog : frogs) {
+					final FrogPieces result = new FrogPieces();
+					result.pu = frog.pu;
+					result.pv = frog.pv;
+					// The nose begins where its legs are a rail head apart
+					final double noseStart = Math.min(frog.nose * 0.5, Math.max(0.1, RAIL_HEAD / frog.sine));
+					final ObjectArrayList<double[]> pieces = result.pieces;
+					for (int i = 0; i < 2; i++) {
+						final RailLine rail = frog.legs[i];
+						final double distance = frog.legDistances[i];
+						final double[] other = frog.directions[1 - i];
+						final double[] own = frog.directions[i];
+						final double throat = Math.min(frog.approach, FLANGEWAY / frog.sine);
+						if (!frog.plain[i]) {
+							// Nose leg: this rail itself, from the nose point to the end of the frog
+							addPieces(rail, distance + noseStart, distance + frog.nose, result.pointedPieces, pieces);
+							// Wing rail: this rail up to where it is a flangeway from the other line, then alongside the other leg, then flared away
+							addPieces(rail, distance - frog.approach, distance - throat, null, pieces);
+						}
+						final double[] knuckle = rail.at(distance - throat);
+						double outU = -other[3];
+						double outV = other[2];
+						if (outU * own[2] + outV * own[3] > 0) {
+							outU = -outU;
+							outV = -outV;
+						}
+						final double alongOther = (knuckle[0] - frog.pu) * other[2] + (knuckle[1] - frog.pv) * other[3];
+						final double wingLength = Math.max(0, Math.min(noseStart + WING_LENGTH, frog.nose - WING_FLARE_LENGTH) - alongOther);
+						final double endU = knuckle[0] + other[2] * wingLength;
+						final double endV = knuckle[1] + other[3] * wingLength;
+						pieces.add(new double[]{knuckle[0], knuckle[1], endU, endV});
+						pieces.add(new double[]{endU, endV, endU + other[2] * WING_FLARE_LENGTH + outU * WING_FLARE, endV + other[3] * WING_FLARE_LENGTH + outV * WING_FLARE});
+					}
+					frogPieces.add(result);
+				}
+			}
+			return frogPieces;
+		}
+
+		private void renderFrogs(@Nullable ClientWorld clientWorld) {
 			final RailObjModel model = models.get(0);
 			final double y = nodeY + model.yOffset;
-			for (final Frog frog : getFrogs()) {
-				final BlockPos blockPos = Init.newBlockPos(nodeX + fx * frog.pu + sx * frog.pv, nodeY + 0.5, nodeZ + fz * frog.pu + sz * frog.pv);
-				final int light = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
-				// The nose begins where its legs are a rail head apart
-				final double noseStart = Math.min(frog.nose * 0.5, Math.max(0.1, RAIL_HEAD / frog.sine));
-				final ObjectArrayList<double[]> pieces = new ObjectArrayList<>();
-				final ObjectArrayList<double[]> pointedPieces = new ObjectArrayList<>();
-				for (int i = 0; i < 2; i++) {
-					final RailLine rail = frog.rails[i];
-					final double distance = frog.distances[i];
-					final double[] other = frog.directions[1 - i];
-					final double[] own = frog.directions[i];
-					// Nose leg: this rail itself, from the nose point to the end of the frog
-					addPieces(rail, distance + noseStart, distance + frog.nose, pointedPieces, pieces);
-					// Wing rail: this rail up to where it is a flangeway from the other line, then alongside the other leg, then flared away
-					final double throat = Math.min(frog.approach, FLANGEWAY / frog.sine);
-					addPieces(rail, distance - frog.approach, distance - throat, null, pieces);
-					final double[] knuckle = rail.at(distance - throat);
-					double outU = -other[3];
-					double outV = other[2];
-					if (outU * own[2] + outV * own[3] > 0) {
-						outU = -outU;
-						outV = -outV;
-					}
-					final double alongOther = (knuckle[0] - frog.pu) * other[2] + (knuckle[1] - frog.pv) * other[3];
-					final double wingLength = Math.max(0, Math.min(noseStart + WING_LENGTH, frog.nose - WING_FLARE_LENGTH) - alongOther);
-					final double endU = knuckle[0] + other[2] * wingLength;
-					final double endV = knuckle[1] + other[3] * wingLength;
-					pieces.add(new double[]{knuckle[0], knuckle[1], endU, endV});
-					pieces.add(new double[]{endU, endV, endU + other[2] * WING_FLARE_LENGTH + outU * WING_FLARE, endV + other[3] * WING_FLARE_LENGTH + outV * WING_FLARE});
+			for (final FrogPieces frog : getFrogPieces()) {
+				if (TRACE != null) {
+					frog.pieces.forEach(piece -> TRACE.rail(worldX(piece[0], piece[1]), worldZ(piece[0], piece[1]), worldX(piece[2], piece[3]), worldZ(piece[2], piece[3]), 2));
+					frog.pointedPieces.forEach(piece -> TRACE.rail(worldX(piece[0], piece[1]), worldZ(piece[0], piece[1]), worldX(piece[2], piece[3]), worldZ(piece[2], piece[3]), 2));
+					continue;
 				}
+				final int light = getLight(clientWorld, worldX(frog.pu, frog.pv), nodeY + 0.5, worldZ(frog.pu, frog.pv));
 				MainRenderer.scheduleRender(model.texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-					pieces.forEach(piece -> drawRawPiece(graphicsHolder, offset, model, light, y, piece[0], piece[1], piece[2], piece[3], false, 1));
-					pointedPieces.forEach(piece -> drawRawPiece(graphicsHolder, offset, model, light, y, piece[0], piece[1], piece[2], piece[3], true, 1));
+					frog.pieces.forEach(piece -> drawRawPiece(graphicsHolder, offset, model, light, y, piece[0], piece[1], piece[2], piece[3], false, 1));
+					frog.pointedPieces.forEach(piece -> drawRawPiece(graphicsHolder, offset, model, light, y, piece[0], piece[1], piece[2], piece[3], true, 1));
 				});
 			}
-			renderCheckRails(clientWorld, model, y);
+			for (final double[][] checkRail : getCheckRails()) {
+				final double[] middle = checkRail[checkRail.length / 2];
+				if (TRACE != null) {
+					for (int j = 0; j + 1 < checkRail.length; j++) {
+						TRACE.rail(worldX(checkRail[j][0], checkRail[j][1]), worldZ(checkRail[j][0], checkRail[j][1]), worldX(checkRail[j + 1][0], checkRail[j + 1][1]), worldZ(checkRail[j + 1][0], checkRail[j + 1][1]), 3);
+					}
+					continue;
+				}
+				final int light = getLight(clientWorld, worldX(middle[0], middle[1]), nodeY + 0.5, worldZ(middle[0], middle[1]));
+				MainRenderer.scheduleRender(model.texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
+					for (int j = 0; j + 1 < checkRail.length; j++) {
+						drawRawPiece(graphicsHolder, offset, model, light, y, checkRail[j][0], checkRail[j][1], checkRail[j + 1][0], checkRail[j + 1][1], false, CHECK_HEIGHT);
+					}
+				});
+			}
 		}
 
 		/**
@@ -1356,15 +1857,23 @@ public final class RenderPoints {
 		}
 
 		/**
-		 * Check rails: inside the running rail opposite each frog, on every route through it, holding the wheels away from the frog nose.
-		 * Check rails on the same rail that would overlap become one; a check rail is left out wherever it would meet the blades,
-		 * a frog on its own rail, or another route's rails.
+		 * Check rails: inside the running rail opposite each frog of the turnout's own, on every route through it, holding the
+		 * wheels away from the frog nose. Check rails on the same rail that would overlap become one; a check rail is left
+		 * out wherever it would meet the blades, a frog on its own rail, another track's rails, or a part of the rail another
+		 * turnout draws. Each is a row of points in the turnout frame.
 		 */
-		private void renderCheckRails(ClientWorld clientWorld, RailObjModel model, double y) {
+		private ObjectArrayList<double[][]> getCheckRails() {
+			if (checkRails != null) {
+				return checkRails;
+			}
+			checkRails = new ObjectArrayList<>();
 			// Key: exit * 2 + (check rail side > 0 ? 1 : 0); value: list of {start, end} along the check rail line
 			final HashMap<Integer, ObjectArrayList<double[]>> ranges = new HashMap<>();
 			final HashMap<Integer, RailLine> checkLines = new HashMap<>();
-			for (final Frog frog : getFrogs()) {
+			for (final Frog frog : frogs) {
+				if (!frog.isOwn()) {
+					continue;
+				}
 				for (int i = 0; i < 2; i++) {
 					final int exit = frog.rails[i].exit;
 					final double checkSide = -frog.rails[i].side;
@@ -1398,28 +1907,29 @@ public final class RenderPoints {
 						if (clear && Double.isNaN(runStart)) {
 							runStart = distance;
 						} else if (!clear && !Double.isNaN(runStart)) {
-							drawCheckRail(clientWorld, model, y, checkLine, runStart, distance - step);
+							addCheckRail(checkLine, runStart, distance - step);
 							runStart = Double.NaN;
 						}
 					}
 				}
 			});
+			return checkRails;
 		}
 
 		private boolean isCheckRailClear(RailLine checkLine, RailLine runningRail, double distance) {
 			final double[] point = checkLine.at(distance);
-			if (point[0] < getSwitchEnd() + 0.3) {
+			if (point[0] < getSwitchEnd() + 0.3 || !owns(points.exits.get(checkLine.exit), worldX(point[0], point[1]), worldZ(point[0], point[1]))) {
 				return false;
 			}
 			// Not where its own running rail is part of a frog
 			final double runningDistance = runningRail.project(point[0], point[1]);
-			for (final Frog frog : getFrogs()) {
-				final double frogDistance = frog.distanceOn(runningRail);
-				if (!Double.isNaN(frogDistance) && runningDistance > frogDistance - frog.approach - 0.2 && runningDistance < frogDistance + frog.nose + 0.2) {
+			for (final Frog frog : frogs) {
+				final double from = frog.fromOn(runningRail);
+				if (!Double.isNaN(from) && runningDistance > from - 0.2 && runningDistance < frog.toOn(runningRail) + 0.2) {
 					return false;
 				}
 			}
-			// Not near any other route's rails
+			// Not near any other route's rails, or another track's
 			for (final RailLine line : getRailLines()) {
 				if (line.exit != checkLine.exit && line.distanceFrom(point[0], point[1]) < CHECK_CLEARANCE) {
 					return false;
@@ -1428,7 +1938,7 @@ public final class RenderPoints {
 			return true;
 		}
 
-		private void drawCheckRail(ClientWorld clientWorld, RailObjModel model, double y, RailLine checkLine, double start, double end) {
+		private void addCheckRail(RailLine checkLine, double start, double end) {
 			if (end - start < 0.8) {
 				return;
 			}
@@ -1442,14 +1952,7 @@ public final class RenderPoints {
 				final double flare = fromEnd < CHECK_FLARE ? -checkLine.side * CHECK_FLARE_WIDTH * (1 - fromEnd / CHECK_FLARE) : 0;
 				points[j] = new double[]{point[0] - point[3] * flare, point[1] + point[2] * flare};
 			}
-			final double[] middle = checkLine.at((start + end) / 2);
-			final BlockPos blockPos = Init.newBlockPos(nodeX + fx * middle[0] + sx * middle[1], nodeY + 0.5, nodeZ + fz * middle[0] + sz * middle[1]);
-			final int light = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
-			MainRenderer.scheduleRender(model.texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				for (int j = 0; j < steps; j++) {
-					drawRawPiece(graphicsHolder, offset, model, light, y, points[j][0], points[j][1], points[j + 1][0], points[j + 1][1], false, CHECK_HEIGHT);
-				}
-			});
+			checkRails.add(points);
 		}
 
 		/**
@@ -1485,14 +1988,16 @@ public final class RenderPoints {
 		 * between the bearers and tie the two blades together, and a drive rod runs from the machine under the near stock
 		 * rail to the first of them. All of them sit at the blades' real positions, so they move exactly with the blades.
 		 */
-		private void renderStretchers(ClientWorld clientWorld) {
+		private void renderStretchers(@Nullable ClientWorld clientWorld) {
+			if (TRACE != null) {
+				return;
+			}
 			final RailObjModel machine = RailObjModel.getWhole(POINT_MACHINE_MODEL);
 			if (machine == null) {
 				return;
 			}
 			final double machineY = getHeight(bladeTip + 0.3, 0);
-			final BlockPos blockPos = Init.newBlockPos(machineX, machineY + 0.5, machineZ);
-			final int light = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
+			final int light = getLight(clientWorld, machineX, machineY + 0.5, machineZ);
 			// Model +x points away from the track
 			final double awayX = sx * machineSide;
 			final double awayZ = sz * machineSide;
@@ -1587,6 +2092,192 @@ public final class RenderPoints {
 					centreY + corner[1] + slope * along,
 					centreZ + segmentSz * across + segmentFz * along,
 			};
+		}
+	}
+
+	/**
+	 * One piece of an exit rail that a turnout draws (the rail maths cuts every rail into pieces half a block long), with what
+	 * was worked out for it: its sleeper, if it has one, and which of its two rails a frog replaces.
+	 */
+	private static final class Segment {
+
+		private final double centreX;
+		private final double centreZ;
+		private final double y;
+		private final double slope;
+		private final double fx;
+		private final double fz;
+		private final double sx;
+		private final double sz;
+		private final double localToTurnoutSide;
+		private final double along;
+		private boolean sleeper;
+		// The way the sleeper lies (model +x), how much longer than the model it is, and how far it reaches each way
+		private double axisSx;
+		private double axisSz;
+		private double scale = 1;
+		private double plus;
+		private double minus;
+		private boolean lone;
+		private boolean gapLeft;
+		private boolean gapRight;
+
+		private Segment(Turnout turnout, double centreX, double centreZ, double lengthX, double lengthZ, double y1, double y2) {
+			this.centreX = centreX;
+			this.centreZ = centreZ;
+			final double length = Math.max(1E-6, Math.sqrt(lengthX * lengthX + lengthZ * lengthZ));
+			fx = lengthX / length;
+			fz = lengthZ / length;
+			sx = -fz;
+			sz = fx;
+			localToTurnoutSide = sx * turnout.sx + sz * turnout.sz >= 0 ? 1 : -1;
+			y = (y1 + y2) / 2;
+			slope = (y2 - y1) / length;
+			along = (centreX - turnout.nodeX) * turnout.fx + (centreZ - turnout.nodeZ) * turnout.fz;
+		}
+
+		private void setSleeper(double axisSx, double axisSz, double scale, double plus, double minus) {
+			sleeper = true;
+			this.axisSx = axisSx;
+			this.axisSz = axisSz;
+			this.scale = scale;
+			this.plus = plus;
+			this.minus = minus;
+		}
+	}
+
+	/**
+	 * The sleepers laid so far, as rectangles in the XZ plane: {centreX, centreZ, lengthwiseX, lengthwiseZ, halfLength,
+	 * halfDepth, turnout (-1 = plain track), exit, height}, in a grid so a new one is only tested against those near it.
+	 */
+	private static final class Boxes {
+
+		private static final double CELL = 4;
+		private final HashMap<Long, ObjectArrayList<double[]>> cells = new HashMap<>();
+
+		private void clear() {
+			cells.clear();
+		}
+
+		private void add(double[] box) {
+			final double extentX = Math.abs(box[2]) * box[4] + Math.abs(box[3]) * box[5];
+			final double extentZ = Math.abs(box[3]) * box[4] + Math.abs(box[2]) * box[5];
+			for (long cellX = (long) Math.floor((box[0] - extentX) / CELL); cellX <= (long) Math.floor((box[0] + extentX) / CELL); cellX++) {
+				for (long cellZ = (long) Math.floor((box[1] - extentZ) / CELL); cellZ <= (long) Math.floor((box[1] + extentZ) / CELL); cellZ++) {
+					cells.computeIfAbsent(cellX << 32 ^ cellZ & 0xFFFFFFFFL, key -> new ObjectArrayList<>()).add(box);
+				}
+			}
+		}
+
+		private void add(Segment segment, double halfDepth, int turnout, int exit) {
+			final double shift = (segment.plus - segment.minus) / 2;
+			add(new double[]{segment.centreX + segment.axisSx * shift, segment.centreZ + segment.axisSz * shift, segment.axisSx, segment.axisSz, (segment.plus + segment.minus) / 2, halfDepth, turnout, exit, segment.y});
+		}
+
+		/**
+		 * Whether a sleeper centred here, lying along (ux, uz), would cross one already laid. The same route's own are not
+		 * counted (they are its neighbours along the track), nor those on another level.
+		 */
+		private boolean hits(double centreX, double centreZ, double y, double ux, double uz, double halfLength, double halfDepth, int turnout, int exit) {
+			final double extentX = Math.abs(ux) * halfLength + Math.abs(uz) * halfDepth;
+			final double extentZ = Math.abs(uz) * halfLength + Math.abs(ux) * halfDepth;
+			for (long cellX = (long) Math.floor((centreX - extentX) / CELL); cellX <= (long) Math.floor((centreX + extentX) / CELL); cellX++) {
+				for (long cellZ = (long) Math.floor((centreZ - extentZ) / CELL); cellZ <= (long) Math.floor((centreZ + extentZ) / CELL); cellZ++) {
+					final ObjectArrayList<double[]> boxes = cells.get(cellX << 32 ^ cellZ & 0xFFFFFFFFL);
+					if (boxes != null) {
+						for (final double[] box : boxes) {
+							if ((box[6] != turnout || box[7] != exit) && Math.abs(box[8] - y) <= 1 && overlaps(box, centreX, centreZ, ux, uz, halfLength, halfDepth)) {
+								return true;
+							}
+						}
+					}
+				}
+			}
+			return false;
+		}
+
+		/**
+		 * Whether the stretch of a sleeper from {@code from} to {@code to} along the way it lies (0 = its track centre) is clear
+		 */
+		private boolean isFree(Segment segment, double ux, double uz, double from, double to, double halfDepth, int turnout, int exit) {
+			final double middle = (from + to) / 2;
+			return !hits(segment.centreX + ux * middle, segment.centreZ + uz * middle, segment.y, ux, uz, Math.abs(to - from) / 2, halfDepth, turnout, exit);
+		}
+
+		/**
+		 * The furthest a sleeper that is clear from {@code from} to {@code start} can go on towards {@code limit}
+		 */
+		private double extend(Segment segment, double ux, double uz, double from, double start, double limit, double halfDepth, int turnout, int exit) {
+			if (isFree(segment, ux, uz, from, limit, halfDepth, turnout, exit)) {
+				return limit;
+			}
+			double low = start;
+			double high = limit;
+			for (int i = 0; i < 12; i++) {
+				final double middle = (low + high) / 2;
+				if (isFree(segment, ux, uz, from, middle, halfDepth, turnout, exit)) {
+					low = middle;
+				} else {
+					high = middle;
+				}
+			}
+			return low;
+		}
+
+		/**
+		 * Fit a sleeper among those already laid. It wants to lie from {@code -wantedMinus} to {@code wantedPlus} along
+		 * (ux, uz), its rails standing on it at {@code -rail} and {@code rail}. Where another sleeper is in the way it is cut
+		 * to butt against that. A rail that already stands on another sleeper needs none here: then only the other rail gets
+		 * a short one.
+		 *
+		 * @return {minus, plus}: it lies from {@code -minus} to {@code plus} (one of them below zero for a short one under
+		 * one rail), or {@code null} if both rails are carried already
+		 */
+		@Nullable
+		private double[] fit(Segment segment, double ux, double uz, double wantedMinus, double wantedPlus, double rail, double halfDepth, int turnout, int exit) {
+			if (isFree(segment, ux, uz, -wantedMinus, wantedPlus, halfDepth, turnout, exit)) {
+				return new double[]{wantedMinus, wantedPlus};
+			}
+			// The seat of each rail
+			final double seat = 0.12;
+			final boolean plusFree = isFree(segment, ux, uz, rail - seat, rail + seat, halfDepth, turnout, exit);
+			final boolean minusFree = isFree(segment, ux, uz, -rail - seat, -rail + seat, halfDepth, turnout, exit);
+			if (plusFree && minusFree && isFree(segment, ux, uz, -rail - seat, rail + seat, halfDepth, turnout, exit)) {
+				return new double[]{
+						-extend(segment, ux, uz, rail + seat, -rail - seat, -wantedMinus, halfDepth, turnout, exit),
+						extend(segment, ux, uz, -rail - seat, rail + seat, wantedPlus, halfDepth, turnout, exit),
+				};
+			}
+			double[] best = null;
+			for (int side = -1; side <= 1; side += 2) {
+				if (side > 0 ? plusFree : minusFree) {
+					// Outwards as far as wanted, inwards no further than the other rail's seat
+					final double outer = extend(segment, ux, uz, side * (rail - seat), side * (rail + seat), side * (side > 0 ? wantedPlus : wantedMinus), halfDepth, turnout, exit);
+					final double inner = extend(segment, ux, uz, side * (rail + seat), side * (rail - seat), -side * (rail - seat), halfDepth, turnout, exit);
+					final double[] piece = side > 0 ? new double[]{-inner, outer} : new double[]{-outer, inner};
+					if (piece[0] + piece[1] >= MIN_SLEEPER_PIECE && (best == null || piece[0] + piece[1] > best[0] + best[1])) {
+						best = piece;
+					}
+				}
+			}
+			return best;
+		}
+
+		/**
+		 * Separating-axis test of two rectangles in the XZ plane
+		 */
+		private static boolean overlaps(double[] box, double centreX, double centreZ, double ux, double uz, double halfLength, double halfDepth) {
+			final double dx = centreX - box[0];
+			final double dz = centreZ - box[1];
+			final double[][] axes = {{box[2], box[3]}, {-box[3], box[2]}, {ux, uz}, {-uz, ux}};
+			for (final double[] axis : axes) {
+				final double radiusBox = box[4] * Math.abs(box[2] * axis[0] + box[3] * axis[1]) + box[5] * Math.abs(-box[3] * axis[0] + box[2] * axis[1]);
+				final double radiusOther = halfLength * Math.abs(ux * axis[0] + uz * axis[1]) + halfDepth * Math.abs(-uz * axis[0] + ux * axis[1]);
+				if (Math.abs(dx * axis[0] + dz * axis[1]) > radiusBox + radiusOther + SLEEPER_GAP) {
+					return false;
+				}
+			}
+			return true;
 		}
 	}
 }

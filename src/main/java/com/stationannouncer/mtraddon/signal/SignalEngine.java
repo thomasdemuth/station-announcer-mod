@@ -94,6 +94,21 @@ public final class SignalEngine {
     /** Debug: vehicle ticks an automatic train was held short of a red block signal. */
     private static final java.util.concurrent.atomic.AtomicLong HELD = new java.util.concurrent.atomic.AtomicLong();
 
+    /** A standing train (dwelling, or already waiting) is held by a red block signal this close ahead, metres. */
+    private static final double STOPPED_HOLD = 15.0;
+    public static final int PROBLEM_NO_TRACK = 1;
+    public static final int PROBLEM_LINK_GONE = 2;
+    public static final int PROBLEM_SAME_SPOT = 3;
+    public static final int PROBLEM_NO_SIGNAL_AHEAD = 4;
+    /**
+     * A signal with no signal of ours ahead (and no linked block end) guards only this far: left to the full
+     * search distance it would hold trains for anything within 1.5 km, which reads as "stuck at red".
+     * {@code signals.openBlockMeters}, 400 by default. Track with no signals at all is never held by signals.
+     */
+    private static double openBlock() {
+        return Math.max(50, Math.min(MAX_BLOCK, AddonServerConfig.get().signals.openBlockMeters));
+    }
+
     private static final double BIND_RADIUS = 5.0;
     private static final double MAX_BLOCK = 1_500.0;
     private static final double LOOKAHEAD = MAX_SECTION + 350.0;
@@ -132,12 +147,18 @@ public final class SignalEngine {
         public volatile long[] route = new long[0];
         public volatile double routeFrom;
         public volatile double routeTo;
+        /** What is wrong with how the signal stands, for the overlay: one of the {@code PROBLEM_} codes, 0 = nothing. */
+        public volatile int problem;
 
         // --- simulator thread only ---
         Rail rail;
         Position start;
         Position end;
         double along;
+        /** Automatic binding: squared distance to the bound rail, and whether another track lies on its other side. */
+        double bindDistance;
+        boolean hasOtherSide;
+        boolean sideKnown;
         /** Posted speed in m/ms and timed length in metres, resolved. */
         double speed;
         double section;
@@ -579,17 +600,46 @@ public final class SignalEngine {
      * is left to the switch lock, which stops the train at the points.
      */
     private static boolean holds(Signal signal, long id) {
-        return signal.rail != null && signal.occupied && signal.config.mode() != MODE_ST
-                && (signal.occupant != id || signal.occupantMany);
+        if (signal.rail == null || signal.config.mode() == MODE_ST) {
+            return false;
+        }
+        return signal.occupied && (signal.occupant != id || signal.occupantMany) || roomTaken(signal, id);
+    }
+
+    /** {@code signals.clearBlocks} clamped to 0..3. */
+    public static int clearBlocks() {
+        return Math.max(0, Math.min(3, AddonServerConfig.get().signals.clearBlocks));
+    }
+
+    /**
+     * Is a train (other than {@code id}; 0 = any) in one of the blocks that must stay empty beyond this signal's
+     * own block: the next {@code signals.clearBlocks} blocks down the line?
+     */
+    private static boolean roomTaken(Signal signal, long id) {
+        Signal ahead = signal.next;
+        for (int i = clearBlocks(); i > 0 && ahead != null && ahead != signal; i--) {
+            if (ahead.rail != null && ahead.occupied && (id == 0 || ahead.occupant != id || ahead.occupantMany)) {
+                return true;
+            }
+            ahead = ahead.next;
+        }
+        return false;
     }
 
     /**
      * MTR's "track blocked {@code original} metres ahead" ({@code < 0} = clear), tightened so an automatic
      * train stops a metre short of a red block signal ({@link #holds}). Manual trains are not held (they are
-     * tripped when they pass one, {@link #track}).
+     * tripped when they pass one, {@link #track}). A standing train is only kept standing by a red right in
+     * front of it ({@link #STOPPED_HOLD}).
      */
-    public static double stopAtRed(Rec rec, boolean manual, double original) {
+    public static double stopAtRed(Rec rec, boolean manual, boolean stopped, double original) {
         if (rec == null || rec.redAt < 0 || manual) {
+            return original;
+        }
+        // MTR asks a STOPPED train "is anything blocked ahead at all" and keeps it standing on any answer but
+        // clear. A red further off must not do that (the train would wait a whole clear block short of it, at a
+        // signal showing green or yellow): it starts, runs up to the red and stops there.
+        if (stopped && rec.redAt > STOPPED_HOLD) {
             return original;
         }
         double blocked = Math.max(0, rec.redAt - 1);
@@ -638,7 +688,7 @@ public final class SignalEngine {
                 signal.dirty = false;
                 Rail before = signal.rail;
                 Position startBefore = signal.start;
-                bind(simulator, signal);
+                bind(simulator, signal, signals.values());
                 changed |= before != signal.rail || startBefore != signal.start
                         && (startBefore == null || !startBefore.equals(signal.start));
                 changed |= rebindAll;
@@ -690,7 +740,27 @@ public final class SignalEngine {
         }
         for (Signal signal : signals.values()) {
             signal.result = aspect(signal, now);
+            signal.problem = problem(dim, signal);
         }
+    }
+
+    /** What the overlay should warn about (the signal still works as well as it can). */
+    private static int problem(Dim dim, Signal signal) {
+        Config config = signal.config;
+        if (signal.rail == null) {
+            return config.trackA() != NO_LINK && config.trackB() != NO_LINK ? PROBLEM_LINK_GONE : PROBLEM_NO_TRACK;
+        }
+        List<Signal> here = dim.byRail.get(signal.rail);
+        if (here != null) {
+            for (int i = 0; i < here.size(); i++) {
+                Signal other = here.get(i);
+                if (other != signal && other.start != null && other.start.equals(signal.start)
+                        && Math.abs(other.along - signal.along) < 1.0) {
+                    return PROBLEM_SAME_SPOT;
+                }
+            }
+        }
+        return signal.next == null && config.endSignal() == NO_LINK ? PROBLEM_NO_SIGNAL_AHEAD : 0;
     }
 
     private static int aspect(Signal signal, long now) {
@@ -700,7 +770,7 @@ public final class SignalEngine {
         }
         // Yellow = the next signal shows red (a train in its block, a timer still timing, points not set).
         Signal next = signal.next;
-        int block = signal.occupied ? RED : next != null && (next.occupied || bound(next.result) && top(next.result) == RED) ? YELLOW : GREEN;
+        int block = signal.occupied || roomTaken(signal, 0) ? RED : next != null && (next.occupied || bound(next.result) && top(next.result) == RED) ? YELLOW : GREEN;
         boolean cleared = now - signal.clearedAt < CLEAR_HOLD_MILLIS;
         if (cleared && signal.occupied && !signal.occupantMany && signal.occupant == signal.clearedBy) {
             // The train it cleared for has passed: red behind it straight away.
@@ -743,7 +813,7 @@ public final class SignalEngine {
     }
 
     /** Finds the signal's rail and its place on it: the linked rail if there is one, else the nearest. */
-    private static void bind(Simulator simulator, Signal signal) {
+    private static void bind(Simulator simulator, Signal signal, java.util.Collection<Signal> all) {
         Config config = signal.config;
         Best best = new Best();
         if (config.trackA() != NO_LINK && config.trackB() != NO_LINK) {
@@ -761,14 +831,61 @@ public final class SignalEngine {
                 }
             }
         } else {
-            best.distance = BIND_RADIUS * BIND_RADIUS;
+            // Every rail in reach (its nearest point each), nearest first.
+            List<Best> found = new ArrayList<>(4);
             Position near = new Position((long) Math.floor(config.x()), (long) Math.floor(config.y()),
                     (long) Math.floor(config.z()));
             for (Map.Entry<Position, Object2ObjectOpenHashMap<Position, Rail>> from : simulator.positionsToRail.entrySet()) {
                 for (Map.Entry<Position, Rail> to : from.getValue().entrySet()) {
                     Rail rail = to.getValue();
                     if (rail.closeTo(near, BIND_RADIUS + 1)) {
-                        consider(best, config, rail, from.getKey(), to.getKey(), 6, false);
+                        Best one = new Best();
+                        one.distance = BIND_RADIUS * BIND_RADIUS;
+                        consider(one, config, rail, from.getKey(), to.getKey(), 6, false);
+                        if (one.rail != null) {
+                            found.add(one);
+                        }
+                    }
+                }
+            }
+            found.sort(java.util.Comparator.comparingDouble(one -> one.distance));
+            best = found.isEmpty() ? best : found.get(0);
+            // Two signals side by side (one each side of a track, between two tracks) would both take the track
+            // between them. The one that has another track on its OTHER side takes that one instead; when both
+            // have, the one standing further from the shared track does.
+            Best other = null;
+            if (best.rail != null) {
+                Vector mine = point(best.rail, best.start, best.along);
+                for (int i = 1; i < found.size() && other == null; i++) {
+                    Best candidate = found.get(i);
+                    Vector theirs = point(candidate.rail, candidate.start, candidate.along);
+                    double ax = mine.x - config.x();
+                    double az = mine.z - config.z();
+                    double bx = theirs.x - config.x();
+                    double bz = theirs.z - config.z();
+                    if (ax * bx + az * bz < 0 && Math.hypot(theirs.x - mine.x, theirs.z - mine.z) > 1.5) {
+                        other = candidate;
+                    }
+                }
+            }
+            signal.hasOtherSide = other != null;
+            signal.sideKnown = true;
+            signal.bindDistance = best.distance;
+            if (best.rail != null) {
+                for (Signal rival : all) {
+                    if (rival == signal || rival.rail != best.rail || rival.start == null || !rival.start.equals(best.start)
+                            || Math.abs(rival.along - best.along) > 4
+                            || rival.config.trackA() != NO_LINK && rival.config.trackB() != NO_LINK) {
+                        continue;
+                    }
+                    boolean rivalYields = rival.hasOtherSide && (!signal.hasOtherSide
+                            || rival.bindDistance > signal.bindDistance + 0.01
+                            || Math.abs(rival.bindDistance - signal.bindDistance) <= 0.01 && rival.pos > signal.pos);
+                    if (!rival.sideKnown || rivalYields) {
+                        rival.dirty = true; // it binds again next tick and moves over (or learns its sides)
+                    } else if (other != null) {
+                        best = other;
+                        break;
                     }
                 }
             }
@@ -879,6 +996,10 @@ public final class SignalEngine {
         boolean switchSeen = false;
         boolean unset = false;
         Signal next = null;
+        double openBlock = openBlock();
+        boolean nearOccupied = false;
+        long nearOccupant = 0;
+        boolean nearMany = false;
 
         Config config = signal.config;
         long endLink = config.endSignal();
@@ -924,6 +1045,14 @@ public final class SignalEngine {
                             occupantMany = true;
                         }
                         isOccupied = true;
+                        if (walked + Math.max(f, from) - from <= openBlock) {
+                            if (!nearOccupied) {
+                                nearOccupant = occ.id();
+                            } else if (occ.id() != nearOccupant) {
+                                nearMany = true;
+                            }
+                            nearOccupied = true;
+                        }
                     }
                 }
             }
@@ -989,10 +1118,11 @@ public final class SignalEngine {
                 if (points != null) {
                     if (path != null) {
                         unset = points.isMoving() || points.set() != exits.get(chosen);
+                        diverging = points.diverging(exits.get(chosen));
                     } else {
                         unset = points.isMoving();
                         chosen = points.setEnd();
-                        diverging = points.position() != 0;
+                        diverging = points.diverging();
                     }
                 }
             }
@@ -1006,9 +1136,15 @@ public final class SignalEngine {
             // The linked switch is not on the line ahead (or past where the walk stopped): show how it lies.
             PointsEngine.Points points = PointsEngine.first(simulator, switchLink);
             if (points != null) {
-                diverging = points.position() != 0;
+                diverging = points.diverging();
                 unset = points.isMoving();
             }
+        }
+        if (next == null && endLink == NO_LINK) {
+            // No signal ahead: only what is close counts (fail-safe, flagged by the overlay).
+            isOccupied = nearOccupied;
+            occupant = nearOccupant;
+            occupantMany = nearMany;
         }
         long[] route = new long[nodes.size()];
         for (int i = 0; i < route.length; i++) {

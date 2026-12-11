@@ -603,7 +603,7 @@
   "gui.station_announcer.config.offline_maps.tip": "Keep a copy of Map+ for each world on this computer (updated every 10 minutes while you play). It opens without the game and goes live when the server is back.",
   "gui.station_announcer.config.offline_maps.open": "Open offline maps",
   "gui.station_announcer.config.offline_maps.open.tip": "The folder with the saved Map+ pages — open one in your browser.",
-  "key.station_announcer.settings": "Open settings",
+  "key.station_announcer.settings": "Open menu",
   "key.station_announcer.mute": "Mute spoken announcements",
   "msg.station_announcer.speech_on": "Spoken announcements ON",
   "msg.station_announcer.speech_off": "Spoken announcements MUTED",
@@ -1820,5 +1820,18 @@
   "msg.station_announcer.copy.empty": "Copy something first",
   "msg.station_announcer.copy.no_curve": "A curve needs at least two points",
   "msg.station_announcer.copy.too_big": "Too big: a copy is at most %s blocks a side, a curve %s blocks long",
-  "msg.station_announcer.copy.mode": "Copy Tool: %s"
+  "msg.station_announcer.copy.mode": "Copy Tool: %s",
+  "block.station_announcer.combo_block": "Combined Block",
+  "msg.station_announcer.combo.added": "%s things share this block now (left-click takes one out)",
+  "msg.station_announcer.combo.removed": "Took out %s (%s left)",
+  "msg.station_announcer.combo.full": "This block is full (%s things)",
+  "tooltip.station_announcer.nudge_tool.select": "Sneak + left-click: select several blocks, then push, pull or reset any one of them to move them all",
+  "tooltip.station_announcer.nudge_tool.clear": "Sneak + right-click the air: let the selection go",
+  "msg.station_announcer.nudge.selection_added": "%s selected — push or pull one of them to move them all",
+  "msg.station_announcer.nudge.selection_removed": "Taken out — %s selected",
+  "msg.station_announcer.nudge.selection_cleared": "Selection let go (%s blocks)",
+  "msg.station_announcer.nudge.selection_moved": "Moved %s blocks",
+  "msg.station_announcer.nudge.selection_reset": "%s blocks back on the grid",
+  "msg.station_announcer.nudge.selection_full": "A selection holds %s blocks at most",
+  "msg.station_announcer.nudge.selection_box_big": "That box is too big to search — select it in parts"
 }

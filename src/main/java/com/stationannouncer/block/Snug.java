@@ -34,6 +34,8 @@ public final class Snug {
     public static final Direction[] FLOOR = {Direction.DOWN};
 
     private static final Map<Block, Function<BlockState, Direction[]>> RULES = new IdentityHashMap<>();
+    /** Two-cell things (vanilla {@code half}) whose upper cell slides exactly as its lower cell does. */
+    private static final java.util.Set<Block> WHOLE = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     /** Gaps smaller than this are not worth a shifted shape; larger than MAX means "nothing there". */
     private static final double MIN = 1.0 / 64.0;
     private static final double MAX = 15.0 / 16.0;
@@ -57,6 +59,15 @@ public final class Snug {
         RULES.put(block, state -> FLOOR);
     }
 
+    /**
+     * A two-block-high thing hung on what is behind it (a poster frame on a column): the
+     * lower cell measures the gap, the upper cell goes with it, so the thing never splits.
+     */
+    public static void registerHung(Block block, Function<BlockState, Direction> back) {
+        RULES.put(block, state -> new Direction[]{back.apply(state)});
+        WHOLE.add(block);
+    }
+
     public static boolean applies(Block block) {
         return RULES.containsKey(block);
     }
@@ -66,6 +77,15 @@ public final class Snug {
         Function<BlockState, Direction[]> rule = RULES.get(state.getBlock());
         if (rule == null || world == null) {
             return Vec3d.ZERO;
+        }
+        if (WHOLE.contains(state.getBlock())
+                && state.get(net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF)
+                == net.minecraft.block.enums.DoubleBlockHalf.UPPER) {
+            BlockState lower = world.getBlockState(pos.down());
+            if (lower.isOf(state.getBlock())) {
+                pos = pos.down();
+                state = lower;
+            }
         }
         double x = 0;
         double y = 0;

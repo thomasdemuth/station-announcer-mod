@@ -62,7 +62,11 @@ public final class PointsEngine {
     private static final int REBUILD_EVERY = 80;
 
     /** What a point machine block asks for; immutable. {@code priority}: the branch whose trains go first, -1 = nearest train first. */
-    public record Config(double x, double y, double z, int throwSeconds, int priority) {
+    public record Config(double x, double y, double z, int throwSeconds, int priority, int normal) {
+        /** {@code normal}: the branch that counts as straight for signals, -1 = the straightest one (branch 0). */
+        public Config(double x, double y, double z, int throwSeconds, int priority) {
+            this(x, y, z, throwSeconds, priority, -1);
+        }
     }
 
     /** One point machine block, or the settings saved for one switch (brush orb; {@link #node} set). */
@@ -158,6 +162,23 @@ public final class PointsEngine {
             return position;
         }
 
+        /** The branch that counts as straight (a home signal's lower head shows green for it): chosen in the switch's settings, else 0. */
+        public int normal() {
+            Machine m = machine;
+            int chosen = m == null ? -1 : m.config.normal();
+            return chosen >= 0 && chosen < branches.length ? chosen : 0;
+        }
+
+        /** Whether the points lie for a diverging route now. */
+        public boolean diverging() {
+            return position != normal();
+        }
+
+        /** Whether this way out of the points is a diverging route. */
+        public boolean diverging(Rail rail) {
+            return indexOf(rail) != normal();
+        }
+
         boolean heldByOther(long id, long now) {
             if (holder == NONE || holder == id) {
                 return false;
@@ -175,7 +196,7 @@ public final class PointsEngine {
     public record View(double x, double y, double z, int branches, float[] geometry, int position, int target,
                        int remainingMillis, int throwMillis, boolean locked,
                        boolean hasMachine, double mx, double my, double mz, long[] node, long[] ends,
-                       int setThrow, int setPriority, boolean block) {
+                       int setThrow, int setPriority, boolean block, int setNormal) {
     }
 
     private static final class Hold {
@@ -285,10 +306,10 @@ public final class PointsEngine {
      * Settings saved for one switch (no block): keeps them applied. Call at least every few seconds while they exist;
      * a block point machine bound to the same switch wins.
      */
-    public static Machine touchSwitch(String dimension, long[] node, long[] end, int throwSeconds, int priority) {
+    public static Machine touchSwitch(String dimension, long[] node, long[] end, int throwSeconds, int priority, int normal) {
         long key = switchKey(node, end);
         Map<Long, Machine> map = MACHINES.computeIfAbsent(dimension, k -> new ConcurrentHashMap<>());
-        Config config = new Config(node[0] + 0.5, node[1], node[2] + 0.5, throwSeconds, priority);
+        Config config = new Config(node[0] + 0.5, node[1], node[2] + 0.5, throwSeconds, priority, normal);
         Machine machine = map.get(key);
         if (machine == null || machine.node == null) {
             machine = new Machine(key, config, new Position(node[0], node[1], node[2]), new Position(end[0], end[1], end[2]));
@@ -428,6 +449,66 @@ public final class PointsEngine {
         }
         return stuck() + "; " + count + " points known, " + dim.recs.size() + " trains followed, " + throwsStarted + " throws, "
                 + waitTicks + " wait ticks, " + forcedThrough + " forced through" + line;
+    }
+
+    /**
+     * For {@code /trainwhy}: the train whose front is nearest the given spot (within 64 blocks) and, in words, what
+     * it is doing or waiting for. Read from the server thread without locking: a torn read costs one answer.
+     */
+    public static String whyNearest(String dimension, double x, double y, double z) {
+        Dim dim = DIMS.get(dimension);
+        if (dim == null) {
+            return "no trains are being followed here (switches off, or no train has run yet)";
+        }
+        try {
+            Rec best = null;
+            double bestDistance = 64 * 64;
+            long now = System.currentTimeMillis();
+            for (Rec rec : new ArrayList<>(dim.recs.values())) {
+                ObjectImmutableList<PathData> path = rec.path;
+                if (path == null || rec.index < 0 || rec.index >= path.size() || now - rec.seenAt > 2_000) {
+                    continue;
+                }
+                PathData pathData = path.get(rec.index);
+                Rail rail = pathData.getRail();
+                if (rail == null) {
+                    continue;
+                }
+                Vector front = SignalEngine.point(rail, SignalEngine.entry(pathData),
+                        Math.max(0, rec.head - pathData.getStartDistance()));
+                double d = (front.x - x) * (front.x - x) + (front.y - y) * (front.y - y) + (front.z - z) * (front.z - z);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = rec;
+                }
+            }
+            if (best == null) {
+                return "no train's front within 64 blocks";
+            }
+            PathData pathData = best.path.get(best.index);
+            String id = Long.toHexString(best.id);
+            int kmh = (int) Math.round(best.speed * 3600);
+            int curve = CurveSpeed.limitKmh(pathData.getRail(), null,
+                    CurveSpeed.Settings.of(AddonServerConfig.get().curves));
+            if (kmh > 0) {
+                return id + " is moving at " + kmh + " km/h (rail limit " + pathData.getSpeedLimitKilometersPerHour()
+                        + (curve > 0 ? ", curve limit " + curve : "") + " km/h)";
+            }
+            double red = SignalEngine.redAhead(dimension, best.id);
+            if (red >= 0 && red < 20) {
+                return id + " is stopped at a red signal " + (int) Math.round(red) + " m ahead (a train is in the block beyond it)";
+            }
+            if (best.waitSince != 0) {
+                return id + " is waiting for a switch (" + best.why + ")";
+            }
+            if (pathData.getDwellTime() > 0 && pathData.getEndDistance() - best.head < 2) {
+                return id + " is standing at its platform (dwell, or waiting for its departure time)";
+            }
+            return id + " is stopped by MTR itself: a train close ahead, or its schedule"
+                    + (red >= 0 ? " (next red signal " + (int) Math.round(red) + " m ahead)" : "");
+        } catch (RuntimeException e) {
+            return "could not read the trains just now, try again";
+        }
     }
 
     /** Debug: this train's last points wait reason and its locks (simulator thread). */
@@ -926,6 +1007,15 @@ public final class PointsEngine {
         return result.isEmpty() ? NO_POINTS : result.toArray(new Points[0]);
     }
 
+    /** Bigger = straighter: a straight rail is the straightest, else its tightest radius. */
+    private static double straightness(Rail rail) {
+        var radii = rail.railMath.getHorizontalRadii();
+        double a = radii.leftDouble();
+        double b = radii.rightDouble();
+        double radius = a <= 0 ? b : b <= 0 ? a : Math.min(a, b);
+        return radius <= 0 ? Double.MAX_VALUE : radius;
+    }
+
     private static void addPoints(List<Points> result, Position node, Vector origin, List<Arm> branches, List<Arm> stems, Points[] old) {
         if (branches.size() < 2 || branches.size() > MAX_BRANCHES || stems.isEmpty()) {
             return;
@@ -947,6 +1037,12 @@ public final class PointsEngine {
             int byLine = Double.compare(b.dx * inX + b.dz * inZ, a.dx * inX + a.dz * inZ);
             if (Math.abs((b.dx - a.dx) * inX + (b.dz - a.dz) * inZ) > 1.0e-4) {
                 return byLine;
+            }
+            // Both leave the node along the same line (MTR rails are tangent there): the one that bends least is
+            // the straight one. It used to fall to the end's X, so "straight" was a coin toss at such a switch.
+            int byBend = Double.compare(straightness(b.rail), straightness(a.rail));
+            if (byBend != 0) {
+                return byBend;
             }
             int byX = Long.compare(a.end.getX(), b.end.getX());
             return byX != 0 ? byX : byY(a, b);
@@ -1121,7 +1217,8 @@ public final class PointsEngine {
                         config == null ? 0 : config.z(),
                         new long[]{points.node.getX(), points.node.getY(), points.node.getZ()}, endsOf(points),
                         config == null ? -1 : config.throwSeconds(), config == null ? -1 : config.priority(),
-                        machine != null && machine.node == null));
+                        machine != null && machine.node == null, config == null ? -1 : config.normal()));
+                signature = signature * 31 + (config == null ? 0 : config.normal() + 1);
                 signature = signature * 31 + points.node.hashCode();
                 signature = signature * 31 + points.position * 16 + points.target * 4 + (locked ? 2 : 0) + (config != null ? 1 : 0);
                 signature = signature * 31 + (config == null ? 0 : config.throwSeconds() * 8 + config.priority() + 1);
@@ -1150,6 +1247,14 @@ public final class PointsEngine {
             for (Points candidate : at(simulator, dim, machine.node)) {
                 if (candidate.ends[0].equals(machine.end)) {
                     return candidate;
+                }
+            }
+            // Saved before the branch order changed (3.4.47: the straighter rail is branch 0): any of its ends will do.
+            for (Points candidate : at(simulator, dim, machine.node)) {
+                for (Position end : candidate.ends) {
+                    if (end.equals(machine.end)) {
+                        return candidate;
+                    }
                 }
             }
             return null;

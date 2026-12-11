@@ -443,64 +443,6 @@ public final class ModContent {
     public static final List<ItemConvertible> DECORATION_ENTRIES = new ArrayList<>();
     public static final List<ItemConvertible> OPERATIONS_ENTRIES = new ArrayList<>();
 
-    public static final ItemGroup DECORATION = FabricItemGroup.builder()
-            .icon(() -> new ItemStack(BENCH_ITEM))
-            .displayName(Text.translatable("itemGroup.station_announcer.decoration"))
-            .entries((context, entries) -> DECORATION_ENTRIES.stream()
-                    .sorted(java.util.Comparator.comparingInt(ModContent::decorationFamily)) // stable: families keep their order
-                    .forEach(entries::add))
-            .build();
-
-    /**
-     * Groups the Decoration tab by what you build with (items are registered
-     * from several files, so their raw order was scattered): floors → material
-     * shapes → tile walls → columns → platform → stairs, rails, ramps → fare
-     * control → street entrance → signs → el kit → the rest.
-     */
-    private static int decorationFamily(ItemConvertible item) {
-        String id = net.minecraft.registry.Registries.ITEM.getId(item.asItem()).getPath();
-        if (id.startsWith("material_")) {
-            return 1;
-        }
-        if (id.contains("_floor") && !id.startsWith("el_")) {
-            return 0;
-        }
-        if (id.startsWith("subway_tile") || id.startsWith("no_clearance") || id.equals("subway_name_tablet")
-                || id.equals("station_name_mosaic")) {
-            return 2;
-        }
-        if (id.startsWith("column_iron")) {
-            return 3;
-        }
-        if (id.equals("platform_edge") || id.equals("curved_platform_edge") || id.equals("platform_barrier")
-                || id.equals("bench") || id.startsWith("zebra_board") || id.startsWith("stop_marker")) {
-            return 4;
-        }
-        if (id.startsWith("subway_stair") || id.startsWith("subway_handrail") || id.startsWith("ramp_")) {
-            return 5;
-        }
-        if (id.startsWith("turnstile") || id.equals("fare_machine") || id.startsWith("emergency_exit")
-                || id.startsWith("employee_door") || id.startsWith("gate_") || id.startsWith("track_warning")) {
-            return 6;
-        }
-        if (id.startsWith("entrance_railing") || id.startsWith("globe_lamp")) {
-            return 7;
-        }
-        if (id.startsWith("mta_sign")) {
-            return 8;
-        }
-        if (id.startsWith("el_")) {
-            return 9;
-        }
-        return 10;
-    }
-
-    public static final ItemGroup OPERATIONS = FabricItemGroup.builder()
-            .icon(() -> new ItemStack(CONTROL_BOX_ITEM))
-            .displayName(Text.translatable("itemGroup.station_announcer.operations"))
-            .entries((context, entries) -> OPERATIONS_ENTRIES.forEach(entries::add))
-            .build();
-
     private ModContent() {
     }
 
@@ -666,8 +608,8 @@ public final class ModContent {
             }
         }
 
-        Registry.register(Registries.ITEM_GROUP, StationAnnouncer.id("decoration"), DECORATION);
-        Registry.register(Registries.ITEM_GROUP, StationAnnouncer.id("operations"), OPERATIONS);
+        // The creative tabs themselves (six, by job) are built from these lists in ModTabs.
+        ModTabs.register();
 
         // --- decoration: floors first, then what stands on them
         DECORATION_ENTRIES.add(PLATFORM_TILE_FLOOR_ITEM);

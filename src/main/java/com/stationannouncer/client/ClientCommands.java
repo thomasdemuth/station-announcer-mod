@@ -1,6 +1,6 @@
 package com.stationannouncer.client;
 
-import com.stationannouncer.client.gui.StationAnnouncerConfigScreen;
+import com.stationannouncer.client.gui.HubScreen;
 import com.stationannouncer.client.mtraddon.ClientDispatchInfo;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -16,7 +16,7 @@ import net.minecraft.util.Formatting;
 /**
  * Client-only commands, so the settings screen and the web map are reachable
  * without Mod Menu, a keybind or the MTR dashboard:
- * {@code /stationannouncer} opens the settings, {@code /mapplus} prints a
+ * {@code /sa} (or {@code /stationannouncer}) opens the menu (hub screen), {@code /mapplus} prints a
  * clickable link to this server's Map+ (system map + journey planner).
  */
 @Environment(EnvType.CLIENT)
@@ -26,12 +26,14 @@ public final class ClientCommands {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommandManager.literal("stationannouncer").executes(context -> {
-                MinecraftClient client = MinecraftClient.getInstance();
-                // after the chat screen has closed, or it would replace ours
-                client.send(() -> client.setScreen(new StationAnnouncerConfigScreen(null)));
-                return 1;
-            }));
+            for (String name : new String[]{"stationannouncer", "sa"}) {
+                dispatcher.register(ClientCommandManager.literal(name).executes(context -> {
+                    MinecraftClient client = MinecraftClient.getInstance();
+                    // after the chat screen has closed, or it would replace ours
+                    client.send(() -> client.setScreen(new HubScreen(null)));
+                    return 1;
+                }));
+            }
             dispatcher.register(ClientCommandManager.literal("mapplus").executes(context -> {
                 if (!ClientDispatchInfo.isAvailable()) {
                     context.getSource().sendFeedback(Text.translatable("msg.station_announcer.mapplus.unavailable")

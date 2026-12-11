@@ -64,6 +64,7 @@ public final class AddonInit {
 
     public static void register() {
         AddonNetworking.registerServerReceivers();
+        WorldSettings.registerServerReceivers(); // hub screen → World settings
         PlatformSchedule.register(); // the platform screen's occupancy data
         DisruptionNetworking.registerServerReceivers();
         // Interline tooling: depot delays, groups, section analysis, suggestions, Apply.

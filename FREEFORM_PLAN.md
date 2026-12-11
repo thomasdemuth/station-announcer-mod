@@ -14,6 +14,8 @@ everything easy to revert / change / edit.
 - "Several blocks in one cell" is solved by SLIDING, not by a container block: the turnstile/bench/PIDS stays
   its own block in its own cell and slides into the empty part of the neighbour's cell (slab floor, half
   wall, half ceiling). A real multi-part container would have to re-host every block's logic — too big.
+  **2026-12-10: Thomas — "its still not possible to place multiple things inside one block".** A container now
+  exists for LOOKS only (Combined Block, §4): parts keep model, shape and light, not behaviour.
 
 ## Phases (each one small and shippable)
 1. **Snug (built, javac only)** — `block/Snug` + `client/render/SnugModel`. A registered block slides onto
@@ -191,3 +193,137 @@ Thomas: "do copy/paste next. i want a tool to copy anything and put it on a curv
 
 ## Not verified
 Phase 1 shipped in 3.4.38; seen in a scratch dev client (bench on a slab), never with Sodium + Indium.
+
+## 4. Offsets that survive Axiom / WorldEdit + Combined Block (2026-12-10; whole-tree javac + scratch server with WorldEdit 7.3.0; NOT built/deployed, nothing seen in a client, no click tried)
+
+Thomas: "make it easier to select and edit with axiom/world edit the new nudged blocks" and "its still not possible
+to place multiple things inside one block".
+
+**Offsets travel with the block.** The per-world table stays what shapes and meshes read; three things feed it:
+- `mixin/BlockEntityNudgeMixin`: a nudged block WITH a block entity also writes its offset into the block entity's
+  saved data (`Nudges.NBT_KEY` = `station_announcer:nudge`, packed int, only when not 0) and takes it back on
+  `readNbt` (or at `setWorld` when read before it had a world). Everything that copies block data carries it:
+  Axiom, WorldEdit, /clone, structure blocks, blueprints, schematics. `Nudges.set` marks the chunk for saving so
+  the copy in the chunk never outlives a reset.
+- `mixin/WorldEditNudgeMixin` (@Pseudo on `com.sk89q.worldedit.fabric.FabricWorld`, compile-only jar in `libs/`,
+  `require = 0`): `getFullBlock` hands out the offset as block data also for blocks WITHOUT a block entity,
+  `setBlock` applies it (no data = on the grid). `FabricWorld.getWorld()` by reflection (its type is a Minecraft
+  class the jar names in intermediary).
+- `Nudges.sweep` (every 20 ticks, loaded chunks only): an offset whose block is gone is dropped, so a block of the
+  same kind put there later does not jump.
+- `/nudge get <pos>` prints a block's offset.
+- Scratch server: /clone carried a chest's offset (not a fence's: vanilla has no data for it); WorldEdit //move,
+  //undo, //stack carried chest AND fence, //set air cleared; delete + place again = on the grid.
+- **Limits:** Axiom carries offsets only for blocks with a block entity (Shape Blocks, Combined Blocks, signs,
+  chests, PIDS…). A plain nudged fence/lantern moved with Axiom lands on the grid: Axiom computes its edits on
+  the client and sends finished block buffers; hooking that needs mixins into two closed Axiom versions (4.9.0
+  and 5.4.2 differ) — not done. Workaround: combine it with something (a Combined Block carries its parts'
+  offsets) or move it with WorldEdit / the Copy Tool. //rotate and //flip (and Axiom's) turn the blocks but not
+  the direction of the offsets. A block entity whose `readNbt` never calls `super` is not covered. Ctrl + pick
+  block on a nudged block entity gives an item that places nudged. Axiom itself was never run with this.
+- NOT built: a marker showing a nudged block's real cell (it can sit up to a block away from where it is drawn —
+  box selections must include the real cell), and clicking the part of a nudged block that sticks out of its cell.
+
+**Combined Block** (`block/combo/*`, `client/shape/ComboModel`, `mixin/BlockItemComboMixin`; id `combo_block`,
+no item, 16 states = `light`, block entity with no renderer/ticker, mesh via `emitBlockQuads` → needs Indium):
+- Placing a block where vanilla refuses because the cell is taken (`BlockItem.place` HEAD, `!context.canPlace()`)
+  joins the two in that cell when both may share: movable by the Nudge tool, one cell big, no block entity.
+  Creative / op only. The first block keeps its nudge as its part offset. Same state at the same offset twice is
+  refused (a held button would stack copies). `ComboData.MAX_PARTS` 16.
+- Left-click = the part looked at comes out; one left = back to the plain block (with its offset as a nudge).
+  Nudge tool = moves / resets the part clicked. Survival break drops one item per part.
+- Parts keep model (own render layer, own tint), outline + collision shape and light. They do NOT connect, open,
+  tick or hold data; neighbours do not connect to them. Not waterloggable. The Copy Tool's turn/mirror does not
+  turn the parts.
+- Scratch server: /setblock with Parts data, /data get, WorldEdit //move kept both parts and offsets, light state.
+  NOT verified: the placement hook, taking a part out, nudging a part (all need a player), and the whole look.
+- Build: `build.gradle` has `compileOnly files("libs/worldedit-mod-7.3.0.jar")`; `libs/` is untracked (GPL jar —
+  decide before committing). Scratch javac needs the jar on the classpath.
+
+### 4b. Axiom: offsets on every block + all our blocks turn and flip (2026-12-10; whole-tree javac + scratch server: `/turnaudit`, WorldEdit //rotate; Axiom itself NEVER run, nothing seen in a client; NOT built/deployed)
+
+Thomas: "do axiom integration" + "as many of our blocks as possible should be rotateable and flippable with axiom".
+- **Turning** (`block/Turns` + `mixin/AbstractBlockStateTurnMixin` on `BlockState.rotate/mirror` RETURN, our namespace only): what a
+  block's own method left undone is filled in from its properties — horizontal direction / axis, `ElRun`, `rotation` 0–15,
+  north/east/south/west families (also `edge_north`…), and on a flip of a block with a facing the `left`↔`right` properties and
+  enum values (`wall_left`). A block whose own method changed a non-direction property is trusted. `/turnaudit` (level 2):
+  275 blocks / 150,307 states — 215 turn, 32 have properties but nothing directional (floors, slabs, litter), 21 turn but look
+  the same flipped (axis-only girders, poles), 1 "broken" = `material_mixed_slab[facing=up, all slots 0]`, a state its own `of()`
+  never produces (not from this change). Round trips checked: 4 quarter turns, turn and back, half turn, two flips, flip + half turn = other flip.
+- **Shape Block / Combined Block**: `facing` + `flipped` (8 / 128 states) say how the STORED data stands (tools turn states, not
+  block entity data); `data()` returns it turned (cached per state), the first edit bakes it and resets the state.
+  `ShapeData.mirrored()/turned(way)`, `ComboData.turned(way)` (parts turned with their own rotate/mirror, offsets too).
+- **Offsets turn with the block**: beside `station_announcer:nudge` rides `…:nudge_state` (SNBT of the state it was taken from);
+  on arrival the 8 ways are tried to see which turns that state into the one now there (`Nudges.carry(…, fingerprint)`).
+  Scratch: WorldEdit //rotate 90 turned a chest's (5,0,-3) into (3,0,5). A block that looks the same from every side (fence)
+  keeps its offset unturned under WorldEdit; under Axiom the other blocks of the same paste settle it (`Nudges.carryAll`).
+- **Axiom** (4.9.0 and 5.4.2 read with javap; all `@Pseudo`, `require = 0`, the rest by reflection in `block/AxiomNudges`,
+  `client/render/AxiomCopy`): client — `SelectionBuffer$CopyResult.<init>` gets an entry in its block-entity map for every nudged
+  block in the copy (blocks without a block entity get a made-up entry marked `…:nudge_only`; coordinates = world + `realOffset`);
+  Axiom's own rotate/flip/move carry that map along. Server — after `AxiomServerboundSetBuffer.applyBlockBufferServer`
+  (v5 4-arg, v4 2-arg) and v4 `Dispatcher.applyBlockBufferSingleplayer` the entries are read and applied (Axiom itself ignores
+  data on a block without a block entity). Schematic export skips the made-up entries (`AxiomSchematicNudgeMixin`; it looks up a
+  block entity type without a null check). Undo: offsets dropped by the sweep are kept 10 min and come back when an Axiom buffer
+  puts the same kind of block back in that section (`Nudges.revive`).
+- Compile-only jars in `libs/` (untracked; do NOT commit or ship them): `worldedit-mod-7.3.0.jar` (GPL), `Axiom-5.4.2-for-MC1.20.4.jar`
+  (closed source). A build needs both present.
+- Not verified / limits: any Axiom action in a client (copy, paste, rotate, flip, undo, blueprint save/load); a blueprint saved
+  with made-up entries then loaded; block entities Axiom serialises client-side; Axiom tools other than the selection clipboard
+  (clone/stamp go through the same CopyResult? not checked); the look of a turned Shape / Combined Block.
+
+### 4c. Nudge several blocks at once (2026-12-10; whole-tree javac ONLY — needs a player, so not even the scratch server ran it; NOT built/deployed)
+
+Thomas: "select multiple blocks and nudge at the same time". `block/NudgeSelection` (per player, server-side, gone on logout /
+dimension change; S2C `nudge_selection` → amber boxes in `NudgeClient.drawSelection` while the tool is held, OverlayBuffers lines):
+- Nudge Tool: **sneak + left-click** a block = into / out of the selection; **right-click** (sneak = pull) a selected block moves
+  every selected block one pixel from where each already is; **left-click** a selected block = all back on the grid;
+  **sneak + right-click the air** = let the selection go. A block that is not selected still moves alone.
+- `/nudge select <from> <to>` (adds every nudgeable block in the box), `/nudge select move <x> <y> <z>` (pixels, relative),
+  `/nudge select reset`, `/nudge select clear`. Players only.
+- Multi-cell things move once (`Cells`); gone blocks drop out; one publish + packets per edit (`Nudges.begin/end`).
+  Bounds: 4096 blocks per selection (one packet), box search 262,144 cells.
+- Not checked: every gesture, the overlay, the held-button guard on sneak + left-click (creative re-clicks every few ticks).
+
+**RELEASE 3.4.49** (2026-12-10 15:31; scratchpad APFS clone, `./gradlew build --offline`): §4, §4b, §4c; in build/libs + releases/, deployed to both profiles with `tools/deploy_jar.sh`. First run in a real client (Sodium + Indium + Axiom + WorldEdit) is Thomas's.
+
+### 4d. Shape Wand + Nudge Tool in Axiom's builder-tool slot (2026-12-10; whole-tree javac + Axiom 4.9 / 5.4 bytecode read; NEVER run with Axiom, NOT built/deployed — 3.4.49 does not have it)
+
+Thomas: "if axiom is installed, add the shape wand and nudge tools to the axiom menu 0 hotbar slot". Axiom's slot left of the hotbar
+holds `BuilderToolManager.tools` (Move, Clone, Stack, Smear, Extrude, Erase, Mirror); ours are entries 8 and 9.
+- `mixin/AxiomToolsMixin` (`@Pseudo`, `<clinit>` TAIL, `@Mutable tools`) → `client/axiom/AxiomMenu.extend`: two `java.lang.reflect.Proxy`
+  instances of Axiom's `BuilderTool` (its methods differ between 4 and 5, so nothing is compiled against it; calls answered by name,
+  default methods via `InvocationHandler.invokeDefault`, `requiredPermissions` = none).
+- With one picked and the slot active (`client/axiom/VirtualTools`), clicks do what the item in hand does, hand empty:
+  Shape Wand right-click = `ShapeWandItem.CLICK` / `USE_AIR` (all client-side already); Nudge Tool = C2S `nudge_click`
+  (left / right / air; `Nudges.use/attack/useAir`, shared with the item, checked for creative-or-op, loaded, ≤64 blocks). Their
+  overlays show for the virtual tool too.
+- Icons: Axiom draws tool icons from a fixed sprite sheet (u = 46 + 16·index), which ends after its own seven →
+  `AxiomToolIconsMixin` (switcher) and `AxiomHotbarIconMixin` (slot) draw our item icons at Axiom's coordinates.
+- Not checked: everything in a client — the list really growing, the switcher's background strip for 9 entries (its texture may
+  end after 7), icons' place, clicks arriving (Axiom passes the crosshair target), scroll order, a left-handed layout.
+
+### 4e. Glass of every colour, see-through, in panels and shapes (2026-12-10; whole-tree javac ONLY; NOT built/deployed, never seen)
+
+Thomas: "allow for my panes and other custom block shapes to use glass of all colors with transparency".
+- **Material blocks** (panel, panel edge, ramp, stairs, slabs, vertical slab, wall, fence — everything on `client/material/ShapeModel`,
+  also the code-drawn edges): the block's one render layer is cutout, which draws stained glass as a solid colour. `ShapeModel` now
+  answers `emitBlockQuads` (`isVanillaAdapter` false): same quads, but when the state's material (or a mixed slab's second one) is a
+  block the game draws blended (`RenderLayers.getBlockLayer == translucent`: stained + tinted glass, ice, slime, honey) they go out
+  with a TRANSLUCENT material. Needs a Fabric renderer (Indium beside Sodium); without one nothing changes. Items in the hand /
+  inventory still draw cutout.
+- **Shape Block**: already blended per texture. Fixed: (1) see-through whole cubes can be carved, picked as texture and are what a
+  full one-texture shape turns back into (`ShapeEdits.wholeBlock`: full cube, no block entity, no fluid — was opaque cubes only);
+  (2) inside one block a face behind a see-through texture is now drawn (stone seen through glass; the mesher only drew faces next to empty pixels).
+- Not checked: any of it on screen; sorting of several glass layers behind each other; two glass shape blocks side by side still
+  show the face between them.
+
+### 4f. Placing into the free part of a taken cell (2026-12-10; whole-tree javac ONLY; NOT built/deployed, never clicked)
+
+Thomas: "why cant i place things in a cell where theres a top slab" (a light under a slab ceiling went to the cell below, or
+nowhere when that cell was taken). `Combos.placeInside` (first test in `BlockItemComboMixin`): a click on a face INSIDE a cell
+(1..15 px from its boundary: underside of a top slab, top of a bottom slab, face of a half wall) puts the block into THAT cell
+as a Combined Block part, slid along the face normal until it rests on the clicked face, when it then fits in the cell whole.
+Only blocks of ours, creative / op (`Nudges.allowed`), both blocks `combinable` (one cell, no block entity). Does not fit
+(a full-height pole under a top slab) or a boundary face → vanilla placement as before. As every part: look, shape and light
+only (a light in a slab cell has no night switch). Not done: a cell taken by a block WITH a block entity (a sign) still refuses.
+

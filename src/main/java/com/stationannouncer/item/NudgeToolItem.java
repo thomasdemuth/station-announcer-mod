@@ -18,6 +18,7 @@ import java.util.List;
 /**
  * Pushes a block off the grid, one pixel per click ({@link com.stationannouncer.block.Nudge}).
  * Right-click a face = away from you, sneaking = toward you, left-click = back on the grid.
+ * Sneak + left-click picks blocks that then move together ({@link com.stationannouncer.block.NudgeSelection}).
  */
 public class NudgeToolItem extends Item {
     public NudgeToolItem() {
@@ -30,10 +31,22 @@ public class NudgeToolItem extends Item {
             return ActionResult.PASS;
         }
         if (context.getWorld() instanceof ServerWorld world) {
-            Direction push = context.getSide().getOpposite();
-            Nudges.nudge(world, context.getBlockPos(), context.getPlayer().isSneaking() ? push.getOpposite() : push, context.getPlayer());
+            Nudges.use(world, context.getPlayer(), context.getBlockPos(), context.getSide(), context.getHitPos());
         }
         return ActionResult.SUCCESS;
+    }
+
+    /** Sneak + right-click the air: the selection is let go. */
+    @Override
+    public net.minecraft.util.TypedActionResult<ItemStack> use(World world, net.minecraft.entity.player.PlayerEntity player, net.minecraft.util.Hand hand) {
+        ItemStack stack = player.getStackInHand(hand);
+        if (!player.isSneaking()) {
+            return net.minecraft.util.TypedActionResult.pass(stack);
+        }
+        if (world instanceof ServerWorld server) {
+            Nudges.useAir(server, player);
+        }
+        return net.minecraft.util.TypedActionResult.success(stack, world.isClient);
     }
 
     @Override
@@ -41,5 +54,7 @@ public class NudgeToolItem extends Item {
         tooltip.add(Text.translatable("tooltip.station_announcer.nudge_tool.push").formatted(Formatting.GRAY));
         tooltip.add(Text.translatable("tooltip.station_announcer.nudge_tool.pull").formatted(Formatting.GRAY));
         tooltip.add(Text.translatable("tooltip.station_announcer.nudge_tool.reset").formatted(Formatting.GRAY));
+        tooltip.add(Text.translatable("tooltip.station_announcer.nudge_tool.select").formatted(Formatting.GRAY));
+        tooltip.add(Text.translatable("tooltip.station_announcer.nudge_tool.clear").formatted(Formatting.GRAY));
     }
 }

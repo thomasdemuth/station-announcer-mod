@@ -31,6 +31,8 @@ public final class SwitchSettings {
         public long[] end;
         public int throwSeconds = -1;
         public int priority = -1;
+        /** The branch that counts as straight for signals, -1 = the straightest. */
+        public int normal = -1;
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -71,9 +73,9 @@ public final class SwitchSettings {
     }
 
     /** Stores (or, back at both defaults, forgets) one switch's settings and saves. */
-    public static void set(String dimension, long[] node, long[] end, int throwSeconds, int priority) {
+    public static void set(String dimension, long[] node, long[] end, int throwSeconds, int priority, int normal) {
         String key = key(dimension, node, end);
-        if (throwSeconds < 0 && priority < 0) {
+        if (throwSeconds < 0 && priority < 0 && normal < 0) {
             ENTRIES.remove(key);
         } else {
             Entry entry = new Entry();
@@ -82,17 +84,18 @@ public final class SwitchSettings {
             entry.end = end.clone();
             entry.throwSeconds = Math.min(throwSeconds, PointsEngine.MAX_THROW_SECONDS);
             entry.priority = Math.min(priority, PointsEngine.MAX_BRANCHES - 1);
+            entry.normal = Math.min(normal, PointsEngine.MAX_BRANCHES - 1);
             ENTRIES.put(key, entry);
         }
         // Applied at once, so the reply to the player already shows them.
-        PointsEngine.touchSwitch(dimension, node, end, throwSeconds, priority);
+        PointsEngine.touchSwitch(dimension, node, end, throwSeconds, priority, normal);
         save();
     }
 
     /** Every second: keeps every saved switch's settings live in the engine. */
     public static void tick() {
         for (Entry entry : ENTRIES.values()) {
-            PointsEngine.touchSwitch(entry.dimension, entry.node, entry.end, entry.throwSeconds, entry.priority);
+            PointsEngine.touchSwitch(entry.dimension, entry.node, entry.end, entry.throwSeconds, entry.priority, entry.normal);
         }
     }
 

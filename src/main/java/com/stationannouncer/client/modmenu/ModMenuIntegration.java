@@ -17,6 +17,6 @@ import net.fabricmc.api.Environment;
 public class ModMenuIntegration implements ModMenuApi {
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return StationAnnouncerConfigScreen::new;
+        return com.stationannouncer.client.gui.HubScreen::new;
     }
 }

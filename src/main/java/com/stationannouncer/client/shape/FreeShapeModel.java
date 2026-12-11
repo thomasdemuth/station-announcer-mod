@@ -81,6 +81,10 @@ public final class FreeShapeModel implements UnbakedModel, BakedModel {
         Mesh mesh = new Mesh();
         List<float[]> inner = new ArrayList<>();
         int[] mask = new int[256];
+        boolean[] seeThrough = new boolean[Math.max(1, data.paletteSize())];
+        for (int m = 0; m < seeThrough.length; m++) {
+            seeThrough[m] = !data.material(m).getDefaultState().isOpaque();
+        }
         for (Direction dir : DIRS) {
             int d = dir.ordinal();
             boolean positive = dir.getDirection() == Direction.AxisDirection.POSITIVE;
@@ -107,8 +111,15 @@ public final class FreeShapeModel implements UnbakedModel, BakedModel {
                                 z = i;
                             }
                         }
-                        boolean shown = data.get(x, y, z)
-                                && !data.get(x + dir.getOffsetX(), y + dir.getOffsetY(), z + dir.getOffsetZ());
+                        int nx = x + dir.getOffsetX(), ny = y + dir.getOffsetY(), nz = z + dir.getOffsetZ();
+                        boolean inside = (nx | ny | nz) >= 0 && nx < 16 && ny < 16 && nz < 16;
+                        boolean shown = data.get(x, y, z);
+                        if (shown && inside && data.get(nx, ny, nz)) {
+                            // behind another texture of this block: seen only through one that is see-through (glass)
+                            int mine = data.materialIndex(x, y, z);
+                            int theirs = data.materialIndex(nx, ny, nz);
+                            shown = mine != theirs && seeThrough[theirs];
+                        }
                         mask[j * 16 + i] = shown ? data.materialIndex(x, y, z) + 1 : 0;
                         any |= shown;
                     }

@@ -31,7 +31,9 @@ import org.joml.Matrix4f;
  * a bright square with a paler core. On a pole (mount POLE) the head stands in
  * front of the pole, which the block model draws, on two clamp straps. A post
  * or drop rod that meets a pole (or a pole-carrying marker or signal) above or
- * below runs straight into it, at the pole's 2 px gauge, without a foot plate.</p>
+ * below runs straight into it, at the pole's 2 px gauge, without a foot plate;
+ * one on the far side of the head (a marker above a floor signal) is carried
+ * on to the head too. A vertical head's timer plate hangs under it on a strap.</p>
  */
 @Environment(EnvType.CLIENT)
 public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
@@ -114,8 +116,11 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
         net.minecraft.world.World world = entity.getWorld();
         boolean poleBelow = world != null && carriesPole(world.getBlockState(entity.getPos().down()));
         boolean poleAbove = world != null && carriesPole(world.getBlockState(entity.getPos().up()));
+        // A vertical head's timer plate hangs under it (on a floor signal the head stands higher to make room).
+        boolean plateUnder = timer && !horizontal;
         float cy = switch (mount) {
-            case FLOOR -> dwarf ? halfHeight + 0.5f : Math.max(halfHeight + 3.0f, horizontal ? 11.0f : 0.0f);
+            case FLOOR -> dwarf ? halfHeight + 0.5f + (plateUnder ? 3.8f : 0.0f)
+                    : Math.max(halfHeight + (plateUnder ? 4.4f : 3.0f), horizontal ? 11.0f : 0.0f);
             case CEILING -> 16.0f - halfHeight - (dwarf ? 0.5f : 2.5f);
             default -> 8.0f;
         };
@@ -149,15 +154,19 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
         }
         float plateBottom = 0;
         float plateX = 0;
+        float plateBack = -depth + 0.7f;
         if (timer) {
-            // Timer plate: below a vertical head, beside the red end of a horizontal one.
+            // Timer plate: below a vertical head, beside the red end of a horizontal one, hung from the housing
+            // on a short strap behind it so it never floats.
             if (horizontal) {
                 plateX = -half - 3.3f;
                 plateBottom = cy - 1.6f;
+                box(buffer, matrix, -half - 0.35f, cy - 0.6f, plateBack, -half, cy + 0.6f, plateBack + 0.6f, steel);
             } else {
-                plateBottom = mount == SignalBlock.Mount.FLOOR ? cy + half + 0.4f : cy - half - 3.6f;
+                plateBottom = cy - half - 3.6f;
+                box(buffer, matrix, -0.6f, plateBottom + 3.2f, plateBack, 0.6f, cy - half, plateBack + 0.6f, steel);
             }
-            box(buffer, matrix, plateX - 3.0f, plateBottom, -depth + 0.2f, plateX + 3.0f, plateBottom + 3.2f, -depth + 0.7f, plate);
+            box(buffer, matrix, plateX - 3.0f, plateBottom, -depth + 0.2f, plateX + 3.0f, plateBottom + 3.2f, plateBack, plate);
         }
         matrices.pop();
         matrix = matrices.peek().getPositionMatrix();
@@ -172,6 +181,16 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
                         box(buffer, matrix, -2.0f, 0, -2.0f, 2.0f, 0.5f, 2.0f, steel);
                     }
                 }
+                if (poleAbove && cy + hy < 16.0f) {
+                    // A pole, marker or pole signal above: its pole comes down to the top of the head.
+                    box(buffer, matrix, -POLE_R, cy + hy, -POLE_R, POLE_R, 16, POLE_R, pole);
+                }
+                float postFront = poleBelow ? -POLE_R : -0.9f;
+                if (plateUnder && plateBack < postFront) {
+                    // The plate is also bolted back to the post it hangs in front of.
+                    float y = plateBottom + 1.6f;
+                    box(buffer, matrix, -0.6f, y - 0.4f, plateBack, 0.6f, y + 0.4f, postFront, steel);
+                }
             }
             case CEILING -> {
                 if (poleAbove) {
@@ -179,6 +198,10 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
                 } else {
                     box(buffer, matrix, -0.9f, cy + hy, -0.9f, 0.9f, 16, 0.9f, steel);
                     box(buffer, matrix, -2.0f, 15.5f, -2.0f, 2.0f, 16, 2.0f, steel);
+                }
+                if (poleBelow && cy - hy > 0.0f) {
+                    // A pole, marker or pole signal below: its pole runs up to the bottom of the head.
+                    box(buffer, matrix, -POLE_R, 0, -POLE_R, POLE_R, cy - hy, POLE_R, pole);
                 }
             }
             case POLE -> {
@@ -188,6 +211,12 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
                 for (float y : new float[]{cy + strap, cy - strap}) {
                     box(buffer, matrix, -0.7f, y - 0.5f, back, 0.7f, y + 0.5f, -POLE_R, steel);
                     box(buffer, matrix, -POLE_R - 0.35f, y - 0.65f, -POLE_R - 0.35f, POLE_R + 0.35f, y + 0.65f, POLE_R + 0.35f, steel);
+                }
+                if (plateUnder) {
+                    // The timer plate under the head gets its own strap and clamp on the pole.
+                    float y = plateBottom + 1.6f;
+                    box(buffer, matrix, -0.6f, y - 0.4f, hz + plateBack, 0.6f, y + 0.4f, -POLE_R, steel);
+                    box(buffer, matrix, -POLE_R - 0.35f, y - 0.55f, -POLE_R - 0.35f, POLE_R + 0.35f, y + 0.55f, POLE_R + 0.35f, steel);
                 }
             }
             case WALL_LEFT -> {
@@ -257,13 +286,29 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
     }
 
     /**
-     * Holding the MTR brush: the block this signal guards, as a line along its rails in the aspect's colour, and a
+     * Holding the MTR brush or a signal item: the block this signal guards, as a line along its rails in the aspect's colour, and a
      * leader from the signal to where it is bound - a signal bound to the wrong track shows at a glance.
      */
     private static void drawRoute(SignalBlockEntity entity, MatrixStack matrices, VertexConsumerProvider consumers) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || !client.player.getMainHandStack().isOf(org.mtr.mod.Items.BRUSH.get().data)) {
+        if (client.player == null || !showsBlocks(client.player.getMainHandStack())
+                && !showsBlocks(client.player.getOffHandStack())) {
             return;
+        }
+        // What is wrong with it, in words above the signal (text first: no vertex consumer is held across it).
+        String problem = switch (entity.getProblem()) {
+            case SignalEngine.PROBLEM_NO_TRACK -> "No track within 5 blocks: not working";
+            case SignalEngine.PROBLEM_LINK_GONE -> "Its linked track is gone: not working";
+            case SignalEngine.PROBLEM_SAME_SPOT -> "Same spot as another signal";
+            case SignalEngine.PROBLEM_NO_SIGNAL_AHEAD -> "No signal ahead: guards a short block only";
+            default -> null;
+        };
+        if (problem != null) {
+            // Drawn by the overlay pass (SwitchOrbs), through everything: a label inside a block entity pass is
+            // dimmed by the world's light and hidden by trains.
+            net.minecraft.util.math.BlockPos at = entity.getPos();
+            com.stationannouncer.client.mtr.points.SwitchOrbs.label(at.getX() + 0.5, at.getY() + 1.9, at.getZ() + 0.5,
+                    problem, true);
         }
         long[] route = entity.getRoute();
         if (route.length < 2) {
@@ -316,6 +361,26 @@ public class SignalRenderer implements BlockEntityRenderer<SignalBlockEntity> {
                 QuadLines.segment(matrix, buffer, x, y - 0.3, z, x, y + 1.2, z, 0.06, r, g, b);
             }
         }
+    }
+
+    /** The MTR brush, or any signal item (a signal, the signal pole, the point machine): the blocks show while it is held. */
+    public static boolean holdsSignalTool(net.minecraft.entity.player.PlayerEntity player) {
+        return player != null && (showsBlocks(player.getMainHandStack()) || showsBlocks(player.getOffHandStack()));
+    }
+
+    private static boolean showsBlocks(net.minecraft.item.ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (stack.isOf(org.mtr.mod.Items.BRUSH.get().data)) {
+            return true;
+        }
+        if (stack.getItem() instanceof net.minecraft.item.BlockItem item) {
+            net.minecraft.block.Block block = item.getBlock();
+            return block instanceof com.stationannouncer.mtr.SignalBlock || block == com.stationannouncer.mtr.Signals.POLE
+                    || block instanceof com.stationannouncer.mtr.PointMachineBlock;
+        }
+        return false;
     }
 
     private static org.mtr.core.data.Position position(long packed) {

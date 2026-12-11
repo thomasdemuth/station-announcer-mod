@@ -35,6 +35,9 @@ import org.mtr.mod.block.IBlock;
  * entity renderer from the {@code ServicePoster} the sign was assigned — pick
  * one by right-clicking the frame.
  *
+ * <p>Snug ({@code block/Snug.registerHung}): in front of anything thinner than its
+ * cell (our columns, posts, a half wall) the frame slides back until it touches.</p>
+ *
  * <p>Door-style two-block multiblock like the railroad PIDS: the lower half is
  * the data half (block entity, loot, renderer); breaking either half takes the
  * other.</p>
@@ -81,8 +84,10 @@ public class ServicePosterBlock extends Block implements BlockEntityProvider {
                 || !context.getWorld().getBlockState(above).isReplaceable()) {
             return null; // needs two blocks of room
         }
+        // Clicked the side of a column or wall: hang on that face, whatever angle the player stands at.
+        Direction side = context.getSide();
         return getDefaultState()
-                .with(FACING, context.getHorizontalPlayerFacing().getOpposite())
+                .with(FACING, side.getAxis().isHorizontal() ? side : context.getHorizontalPlayerFacing().getOpposite())
                 .with(HALF, DoubleBlockHalf.LOWER);
     }
 

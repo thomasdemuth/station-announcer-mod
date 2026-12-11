@@ -312,6 +312,13 @@ public final class RailObjModel {
 			return max;
 		}
 
+		/**
+		 * Which end of the sleeper this face is nearer to (model x): 1 or -1
+		 */
+		double side() {
+			return centreX >= 0 ? 1 : -1;
+		}
+
 		double maxAbsX() {
 			double max = 0;
 			for (final double[] corner : corners) {

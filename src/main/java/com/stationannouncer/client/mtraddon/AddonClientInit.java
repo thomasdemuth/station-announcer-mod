@@ -58,6 +58,7 @@ public final class AddonClientInit {
     }
 
     public static void register() {
+        com.stationannouncer.client.gui.WorldSettingsScreen.registerClient();
         // Server → client hold-rule sync (join + after each edit).
         ClientPlayNetworking.registerGlobalReceiver(AddonNetworking.HOLD_RULES_S2C,
                 (client, handler, buf, responseSender) -> {
